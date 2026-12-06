@@ -12,7 +12,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -20,16 +19,22 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ai.prompix.android.discover.LocalRecommendations
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.staggeredgrid.items
+import ai.prompix.android.LocalArtworkSourcesEnabled
+import ai.prompix.android.discover.ArtworkCard
+import ai.prompix.android.discover.ArtworkGrid
+import ai.prompix.android.discover.GalleryWallMemory
+import ai.prompix.android.discover.LocalGalleryWallMemory
+import ai.prompix.android.discover.WallViewport
 import ai.prompix.android.discover.LocalAction
 import ai.prompix.android.R
-import ai.prompix.android.artworkPlaceholder
-import ai.prompix.android.artworkOpen
-import ai.prompix.android.workArtworkSource
 import ai.prompix.android.data.*
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
@@ -124,70 +129,66 @@ internal fun relatedFeedQuery(work: Work, facets: List<String>, locale: String):
     if (facets.isNotEmpty()) FeedQuery(like = work.id, locale = locale)
     else FeedQuery(kind = work.kind, sort = "curated", locale = locale)
 
-@Composable
-internal fun RelatedWorks(id: String, query: FeedQuery, repo: PrompixRepository, library: LibraryState, onOpen: (Work) -> Unit) {
-    var openAll by rememberSaveable { mutableStateOf(false) }
-    var related by remember(id, query) { mutableStateOf(emptyList<Work>()) }
-    var failed by remember { mutableStateOf(false) }
-    var attempt by remember { mutableIntStateOf(0) }
-    LaunchedEffect(id, query, attempt) {
-        try { failed = false; related = repo.feed(query).items.filter { it.id != id } }
-        catch (e: CancellationException) { throw e }
-        catch (_: Exception) { failed = true }
-    }
-    val visible = related.filter { library.allows(it) }
-    if (visible.isNotEmpty() || failed) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Text(stringResource(R.string.reader_related), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-            if (visible.isNotEmpty()) TextButton(onClick = { openAll = true }) { Text(stringResource(R.string.reader_more)) }
-        }
-        if (failed) TextButton(onClick = { attempt++ }, modifier = Modifier.padding(horizontal = 12.dp)) { Text(stringResource(R.string.reader_retry)) }
-        else LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(visible, key = { it.id }) { item ->
-                var decoded by remember(item.previewUrl) { mutableStateOf<coil3.Image?>(null) }
-                val returning = artworkPlaceholder(item.id, source = true)
-                OutlinedCard(onClick = artworkOpen(item.id, decoded) { onOpen(item) }, modifier = Modifier.width(160.dp)) {
-                    if (!item.previewUrl.isNullOrEmpty()) Box(Modifier.fillMaxWidth().height(124.dp).workArtworkSource(item.id)) {
-                        if (decoded == null && returning != null) androidx.compose.foundation.Image(returning, null,
-                            Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                        AsyncImage(item.previewUrl, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
-                            onSuccess = { decoded = it.result.image })
-                    }
-                    Text(item.title, Modifier.padding(10.dp), maxLines = 2, overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-        }
-    }
-    if (openAll) FilteredWorks(stringResource(R.string.reader_related), query, repo, library, { openAll = false },
-        { card -> openAll = false; onOpen(card) }, excluding = id)
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun FilteredWorks(title: String, query: FeedQuery, repo: PrompixRepository, library: LibraryState,
-                           onDismiss: () -> Unit, onOpen: (Work) -> Unit, excluding: String? = null) {
-    var cards by remember(query) { mutableStateOf(emptyList<Work>()) }
-    var cursor by remember(query) { mutableStateOf<String?>(null) }
-    var release by remember(query) { mutableStateOf<String?>(null) }
-    var loading by remember { mutableStateOf(true) }
+                           onDismiss: () -> Unit, onOpen: (Work) -> Unit, excluding: String? = null, openingPage: Page<Work>? = null,
+                           galleryMemory: GalleryWallMemory? = null, onPageLoaded: (Page<Work>) -> Unit = {},
+                           sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    var cards by remember(query) { mutableStateOf(openingPage?.items.orEmpty()) }
+    var cursor by remember(query) { mutableStateOf(openingPage?.nextCursor) }
+    var release by remember(query) { mutableStateOf(openingPage?.release) }
+    var loading by remember(query) { mutableStateOf(openingPage == null) }
     var failed by remember { mutableStateOf(false) }
     var request by remember(query) { mutableIntStateOf(0) }
     LaunchedEffect(query, request) {
+        if (request == 0 && openingPage != null) return@LaunchedEffect
         loading = true; failed = false
         try {
             val page = repo.feed(query, cursor, release)
-            cards = (cards + page.items).distinctBy(Work::id)
-            cursor = page.nextCursor
+            cards = if (cursor == null) page.items else (cards + page.items).distinctBy(Work::id)
+            cursor = page.nextCursor?.takeUnless { it == cursor }
+            onPageLoaded(page.copy(items = cards, nextCursor = cursor))
             release = page.release
         } catch (e: CancellationException) { throw e }
-          catch (_: SnapshotExpired) { cursor = null; release = null; cards = emptyList(); failed = true }
+          catch (_: SnapshotExpired) { cursor = null; release = null; failed = true }
           catch (_: Exception) { failed = true }
         finally { loading = false }
     }
     val visible = cards.filter { it.id != excluding && library.allows(it) }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        androidx.compose.foundation.lazy.LazyColumn(contentPadding = PaddingValues(vertical = 12.dp)) {
+    // The catalogue already leaves headroom above its drag handle. Applying the status bar
+    // inset inside its fractional height changes its first measurement as the sheet anchors.
+    // Read the host window's safe sides and bottom before entering the separate dialog window.
+    val catalogueInsets = if (galleryMemory != null) {
+        WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+    } else null
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState,
+        contentWindowInsets = { catalogueInsets ?: BottomSheetDefaults.windowInsets }) {
+        val footer: @Composable () -> Unit = {
+            if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+            else if (failed || cursor != null) TextButton(onClick = { request++ }) {
+                Text(stringResource(if (failed) R.string.reader_retry else R.string.reader_more))
+            } else if (visible.isEmpty()) Text(stringResource(R.string.reader_no_works), Modifier.padding(16.dp))
+        }
+        if (galleryMemory != null) {
+            Column(Modifier.fillMaxHeight(.90f).testTag("related-catalogue")) {
+                Text(title, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp).semantics { heading() },
+                    style = MaterialTheme.typography.titleLarge)
+                // A modal sheet is a separate window. Only an in-page card can own the shared transition.
+                CompositionLocalProvider(LocalArtworkSourcesEnabled provides false, LocalGalleryWallMemory provides galleryMemory) {
+                    WallViewport(query) { grid, retain ->
+                        ArtworkGrid(grid) {
+                            items(visible, key = { it.id }, contentType = { "work" }) { work ->
+                                ArtworkCard(work, onOpen = { retain(); onOpen(work) })
+                            }
+                            item(key = "catalogue-footer", span = StaggeredGridItemSpan.FullLine) {
+                                Box(Modifier.fillMaxWidth().heightIn(min = 56.dp), contentAlignment = Alignment.Center) { footer() }
+                            }
+                        }
+                    }
+                }
+            }
+        } else androidx.compose.foundation.lazy.LazyColumn(contentPadding = PaddingValues(vertical = 12.dp)) {
             item { Text(title, Modifier.padding(horizontal = 16.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge) }
             items(visible, key = { it.id }) { work ->
                 ListItem(headlineContent = { Text(work.title, maxLines = 3, overflow = TextOverflow.Ellipsis) },
@@ -195,15 +196,11 @@ internal fun FilteredWorks(title: String, query: FeedQuery, repo: PrompixReposit
                     leadingContent = work.previewUrl?.let { image -> { AsyncImage(image, null, Modifier.size(56.dp).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop) } },
                     modifier = Modifier.clickable { onOpen(work) })
             }
-            item {
-                if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-                else if (failed || cursor != null) TextButton(onClick = { request++ }) {
-                    Text(stringResource(if (failed) R.string.reader_retry else R.string.reader_more))
-                } else if (visible.isEmpty()) Text(stringResource(R.string.reader_no_works), Modifier.padding(16.dp))
-            }
+            item { footer() }
         }
     }
 }
 
-private fun LibraryState.allows(work: Work): Boolean = work.id !in removed && work.id !in dismissed &&
+internal fun LibraryState.allows(work: Work): Boolean = work.id !in removed && work.id !in dismissed &&
+    missingRevisions[work.id] != work.revision &&
     hiddenCreators.none { it.id == work.creator?.id }

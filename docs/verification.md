@@ -1,5 +1,17 @@
 # Android verification
 
+## Detail reader for 1.0.0-rc.5
+
+Compare a single portrait work in both apps. Capture the cover, the first screen of text, the related preview and the return from a second-page work. Keep captures in the session archive outside the repository.
+
+1. Open the portrait in light and dark appearance. Check the system clock against the image, tap each toolbar control and scroll until the title takes over. The compact toolbar should remain legible over the first related image.
+2. Open the pencil, return and copy the prompt. Watch the text above the shelf as the copy label changes. Scroll down, reverse direction and open another work. On return, check the width of the action on the first frame. Repeat at 200% type and with motion disabled. [Action tests](../app/src/androidTest/java/ai/prompix/android/reader/ReaderActionsTest.kt)
+3. Scroll to related works before the server replies. Exercise zero, one, two and many results. Compare the related heading and the reader scroll offset on each side of the response. Open the full gallery, load another page, open a work and return. Compare the selected card's bounds during return as well as after the screen settles. [Related works tests](../app/src/androidTest/java/ai/prompix/android/reader/RelatedWorksTest.kt)
+
+On the Android 16 Xiaomi, the previous horizontal strip on the sampled portrait kept the same height at ten swipe positions. The in-page preview now reserves each artwork's space from its media proportions and available width. The automated delayed-response checks cover result counts and title lengths beyond that live sample.
+
+A first-frame check on Android 15 caught a 21.5 dp jump in the restored catalogue even though settled screenshots matched. The modal was measuring its fractional height with a changing status-bar inset. It now uses its own top clearance and the host's side and bottom insets. The device test freezes the animation clock at the first measurable return frame, then compares the same second-page artwork again after 300 ms.
+
 ## Gallery and reader stability for 1.0.0-rc.4
 
 Record from before the tap until after the wall settles. On the Android 16 Xiaomi, two settled screenshots of the previous version could be identical while intervening return frames showed neighboring artworks in the opposite columns. Check the selected card and its visible neighbors on the first frame in which the wall can be recognized, through the shared transition, and after the catalogue and images finish loading.
