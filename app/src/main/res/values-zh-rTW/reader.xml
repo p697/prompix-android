@@ -74,4 +74,8 @@
   <string name="reader_no_works">目前沒有作品。</string>
   <string name="reader_zoom_reset">還原圖片大小</string>
   <string name="reader_zoom_in">放大</string>
+  <string name="reader_creator_rights">版權歸原作者</string>
+  <string name="reader_published">發布於 %1$s</string>
+  <string name="reader_original_text">原文</string>
+  <string name="reader_translation">AI 譯文</string>
 </resources>

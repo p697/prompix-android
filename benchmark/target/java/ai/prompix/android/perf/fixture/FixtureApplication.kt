@@ -12,13 +12,15 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import okhttp3.OkHttpClient
 
 class FixtureApplication : PrompixApplication(), SingletonImageLoader.Factory {
+    private val imageClient by lazy { OkHttpClient.Builder().withCatalogueTransport().build() }
+
     override fun onCreate() {
         super.onCreate()
         FixtureCatalogue.assets = assets
     }
 
     override fun newImageLoader(context: PlatformContext): ImageLoader = ImageLoader.Builder(context)
-        .components { add(OkHttpNetworkFetcherFactory(callFactory = { OkHttpClient.Builder().withCatalogueTransport().build() })) }
+        .components { add(OkHttpNetworkFetcherFactory(callFactory = { imageClient })) }
         .build()
 }
 

@@ -295,8 +295,35 @@ class PrompixRepository internal constructor(
         id
     }
 
+    suspend fun saveFilledVersion(work: Work, existingId: String?, name: String, template: FilledTemplate): String = database.write {
+        requireAvailable(work.id)
+        val values = android.content.ContentValues().apply {
+            put("text", template.render())
+            put("template_data", template.encode())
+            put("modified", System.currentTimeMillis())
+        }
+        if (existingId == null) {
+            putWork(work)
+            val id = UUID.randomUUID().toString()
+            values.put("id", id)
+            values.put("work", work.id)
+            values.put("name", name.cleanName())
+            insertOrThrow("versions", null, values)
+            id
+        } else {
+            if (update("versions", values, "id=? AND work=? AND template_data IS NOT NULL", arrayOf(existingId, work.id)) == 0) {
+                throw IOException("This template version is no longer available")
+            }
+            existingId
+        }
+    }
+
     suspend fun updateVersion(id: String, text: String) = database.write {
-        val values = android.content.ContentValues().apply { put("text", text); put("modified", System.currentTimeMillis()) }
+        val values = android.content.ContentValues().apply {
+            put("text", text)
+            put("modified", System.currentTimeMillis())
+            putNull("template_data")
+        }
         if (update("versions", values, "id=? AND work NOT IN (SELECT id FROM withheld)", arrayOf(id)) == 0) {
             throw IOException("This version is no longer available")
         }

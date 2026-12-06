@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
-internal class LibraryDatabase(context: Context, name: String = "prompix-library.db") : SQLiteOpenHelper(context, name, null, 2) {
+internal class LibraryDatabase(context: Context, name: String = "prompix-library.db") : SQLiteOpenHelper(context, name, null, 3) {
     private val generation = MutableStateFlow(0L)
     val library: Flow<LibraryState> = generation.map { snapshot() }.flowOn(Dispatchers.IO)
 
@@ -24,7 +24,7 @@ internal class LibraryDatabase(context: Context, name: String = "prompix-library
         db.execSQL("CREATE TABLE works (id TEXT PRIMARY KEY, locale TEXT NOT NULL, data TEXT NOT NULL, saved INTEGER NOT NULL DEFAULT 0, saved_at INTEGER NOT NULL DEFAULT 0)")
         db.execSQL("CREATE TABLE decks (id TEXT PRIMARY KEY, name TEXT NOT NULL)")
         db.execSQL("CREATE TABLE members (deck TEXT REFERENCES decks(id) ON DELETE CASCADE, work TEXT REFERENCES works(id) ON DELETE CASCADE, PRIMARY KEY (deck,work))")
-        db.execSQL("CREATE TABLE versions (id TEXT PRIMARY KEY, work TEXT NOT NULL REFERENCES works(id) ON DELETE CASCADE, name TEXT NOT NULL, text TEXT NOT NULL, modified INTEGER NOT NULL)")
+        db.execSQL("CREATE TABLE versions (id TEXT PRIMARY KEY, work TEXT NOT NULL REFERENCES works(id) ON DELETE CASCADE, name TEXT NOT NULL, text TEXT NOT NULL, modified INTEGER NOT NULL, template_data TEXT)")
         db.execSQL("CREATE TABLE creators (id TEXT PRIMARY KEY, data TEXT NOT NULL, saved INTEGER NOT NULL DEFAULT 0, hidden INTEGER NOT NULL DEFAULT 0)")
         db.execSQL("CREATE TABLE dismissed (id TEXT PRIMARY KEY)")
         db.execSQL("CREATE TABLE removed (id TEXT PRIMARY KEY)")
@@ -35,9 +35,9 @@ internal class LibraryDatabase(context: Context, name: String = "prompix-library
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        if (oldVersion == 1 && newVersion == 2) {
-            db.execSQL("CREATE TABLE IF NOT EXISTS withheld (id TEXT PRIMARY KEY)")
-        } else error("Unexpected library schema transition " + oldVersion + " to " + newVersion)
+        require(oldVersion in 1 until newVersion && newVersion == 3)
+        if (oldVersion < 2) db.execSQL("CREATE TABLE IF NOT EXISTS withheld (id TEXT PRIMARY KEY)")
+        db.execSQL("ALTER TABLE versions ADD COLUMN template_data TEXT")
     }
 
     suspend fun <T> read(action: SQLiteDatabase.() -> T): T = withContext(Dispatchers.IO) { readableDatabase.action() }
@@ -58,8 +58,8 @@ internal class LibraryDatabase(context: Context, name: String = "prompix-library
         val byId = all.associate { it.first.id to it.first }
         val members = rows("SELECT deck,work FROM members WHERE work NOT IN (SELECT id FROM withheld) ORDER BY rowid DESC") { getString(0) to getString(1) }.groupBy({ it.first }, { it.second })
         val decks = rows("SELECT id,name FROM decks ORDER BY rowid") { Deck(getString(0), getString(1), members[getString(0)].orEmpty()) }
-        val versions = rows("SELECT id,work,name,text,modified FROM versions WHERE work NOT IN (SELECT id FROM withheld) ORDER BY modified DESC,rowid DESC") {
-            Version(getString(0), getString(1), getString(2), getString(3), getLong(4), byId.getValue(getString(1)))
+        val versions = rows("SELECT id,work,name,text,modified,template_data FROM versions WHERE work NOT IN (SELECT id FROM withheld) ORDER BY modified DESC,rowid DESC") {
+            Version(getString(0), getString(1), getString(2), getString(3), getLong(4), byId.getValue(getString(1)), FilledTemplate.decode(getString(5)))
         }
         val excluded = strings("SELECT id FROM removed UNION SELECT id FROM withheld").toSet()
         fun creators(column: String) = rows("SELECT data FROM creators WHERE " + column + "=1 ORDER BY rowid DESC") {

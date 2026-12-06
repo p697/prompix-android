@@ -72,6 +72,60 @@ class OfflineLibraryTest {
         context.deleteDatabase(dbName)
     }
 
+    @Test fun filledFieldsSurviveReopeningAndFreeformEditingClearsThem() = runBlocking {
+        val work = repo.detail(workId)
+        val template = FilledTemplate("A [subject] in [place]",
+            listOf(Variable("[subject]", "Subject", ""), Variable("[place]", "Place", "")),
+            mapOf("[subject]" to "bird"))
+        val id = repo.saveFilledVersion(work, null, "Bird", template)
+        repo.renameVersion(id, "Sketch")
+        db.close()
+        db = LibraryDatabase(context, dbName)
+        repo = PrompixRepository(context, db, transport)
+        val reopened = repo.library.first().versions.single()
+        assertEquals(template, reopened.template)
+        assertEquals("A bird in [place]", reopened.text)
+        val revision = template.copy(values = mapOf("[subject]" to "bird", "[place]" to "snow"))
+        assertEquals(id, repo.saveFilledVersion(work, id, "Unused name", revision))
+        val changed = repo.library.first().versions.single()
+        assertEquals("A bird in snow", changed.text)
+        assertEquals("Sketch", changed.name)
+        assertEquals(revision, changed.template)
+        repo.updateVersion(id, "My own sentence")
+        val freeform = repo.library.first().versions.single()
+        assertNull(freeform.template)
+        assertEquals("My own sentence", freeform.text)
+        try {
+            repo.saveFilledVersion(work, id, "Old field editor", template)
+            fail("A stale field editor cannot overwrite a freeform edit")
+        } catch (_: IOException) {}
+        assertEquals("My own sentence", repo.library.first().versions.single().text)
+    }
+
+    @Test fun oldSchemasMigrateWithoutChangingPrivateVersionText() {
+        for (version in 1..2) {
+            val oldName = "legacy-template-" + UUID.randomUUID() + ".db"
+            try {
+                context.openOrCreateDatabase(oldName, Context.MODE_PRIVATE, null).use { old ->
+                    old.execSQL("CREATE TABLE versions (id TEXT PRIMARY KEY, work TEXT NOT NULL, name TEXT NOT NULL, text TEXT NOT NULL, modified INTEGER NOT NULL)")
+                    if (version == 2) old.execSQL("CREATE TABLE withheld (id TEXT PRIMARY KEY)")
+                    old.execSQL("INSERT INTO versions VALUES ('v','work','Title','Private words',1)")
+                    old.version = version
+                }
+                LibraryDatabase(context, oldName).use { upgraded ->
+                    val db = upgraded.writableDatabase
+                    db.rawQuery("SELECT text,template_data FROM versions WHERE id='v'", null).use {
+                        assertTrue(it.moveToFirst())
+                        assertEquals("Private words", it.getString(0))
+                        assertTrue(it.isNull(1))
+                    }
+                    assertEquals("withheld", db.one("SELECT name FROM sqlite_master WHERE name='withheld'"))
+                    assertEquals(3, db.version)
+                }
+            } finally { context.deleteDatabase(oldName) }
+        }
+    }
+
     @Test fun invalidCollectionRollsBackImplicitSave() {
         runBlocking {
             val work = repo.detail(workId)

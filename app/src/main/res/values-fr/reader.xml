@@ -74,4 +74,8 @@
   <string name="reader_no_works">Aucune œuvre pour le moment.</string>
   <string name="reader_zoom_reset">Rétablir le zoom</string>
   <string name="reader_zoom_in">Agrandir</string>
+  <string name="reader_creator_rights">Droits réservés au créateur</string>
+  <string name="reader_published">Publication le %1$s</string>
+  <string name="reader_original_text">Texte original</string>
+  <string name="reader_translation">Traduction par IA</string>
 </resources>

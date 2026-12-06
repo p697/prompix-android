@@ -74,4 +74,8 @@
     <string name="reader_no_works">No works here yet.</string>
     <string name="reader_zoom_reset">Reset zoom</string>
     <string name="reader_zoom_in">Zoom in</string>
+    <string name="reader_creator_rights">Rights held by the creator</string>
+    <string name="reader_published">Published %1$s</string>
+    <string name="reader_original_text">Original text</string>
+    <string name="reader_translation">AI translation</string>
 </resources>

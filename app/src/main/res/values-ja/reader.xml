@@ -74,4 +74,8 @@
   <string name="reader_no_works">まだ作品がありません。</string>
   <string name="reader_zoom_reset">元の大きさに戻す</string>
   <string name="reader_zoom_in">拡大</string>
+  <string name="reader_creator_rights">権利は作者に帰属</string>
+  <string name="reader_published">公開日：%1$s</string>
+  <string name="reader_original_text">原文</string>
+  <string name="reader_translation">AI翻訳</string>
 </resources>

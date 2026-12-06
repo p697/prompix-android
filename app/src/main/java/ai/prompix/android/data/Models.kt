@@ -77,7 +77,7 @@ data class Issue(val date: String, val title: String, val items: List<Work>, val
 data class Facet(val id: String, val name: String, val count: Int, val coverUrl: String?)
 data class Browse(val uses: List<Facet>, val styles: List<Facet>, val subjects: List<Facet>, val models: List<Facet>)
 data class Deck(val id: String, val name: String, val workIds: List<String>)
-data class Version(val id: String, val workId: String, val name: String, val text: String, val updatedAt: Long, val work: Work)
+data class Version(val id: String, val workId: String, val name: String, val text: String, val updatedAt: Long, val work: Work, val template: FilledTemplate? = null)
 data class LibraryState(
     val works: List<Work> = emptyList(),
     val decks: List<Deck> = emptyList(),

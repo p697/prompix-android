@@ -74,4 +74,8 @@
   <string name="reader_no_works">아직 작품이 없습니다.</string>
   <string name="reader_zoom_reset">원래 크기로</string>
   <string name="reader_zoom_in">확대</string>
+  <string name="reader_creator_rights">권리는 원작자에게 있습니다</string>
+  <string name="reader_published">게시일 %1$s</string>
+  <string name="reader_original_text">원문</string>
+  <string name="reader_translation">AI 번역</string>
 </resources>

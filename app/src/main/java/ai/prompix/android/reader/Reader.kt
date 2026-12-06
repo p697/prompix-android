@@ -31,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ai.prompix.android.discover.facetName
 import ai.prompix.android.discover.LocalRecommendations
 import ai.prompix.android.discover.LocalAction
 import ai.prompix.android.R
@@ -104,11 +105,20 @@ private fun WorkReader(work: Work, repo: PrompixRepository, onBack: () -> Unit, 
         }
     }
     val media = detail ?: work
+    val appLocale = context.resources.configuration.locales[0]
+    val metadata = remember(media, appLocale) { readingMetadata(media, appLocale) }
     val ready = detail != null && !removed
     val versions = library.versions.filter { it.workId == work.id }
     var selectedId by rememberSaveable { mutableStateOf(initialVersionId) }
     val selected = versions.firstOrNull { it.id == selectedId }
     val prompt = selected?.text ?: detail?.prompt.orEmpty()
+    val template = remember(selected, media, prompt) {
+        selected?.template ?: if (selected == null) {
+            val variables = media.variables.filter { it.key.isNotEmpty() && prompt.contains(it.key) }
+                .distinctBy(Variable::key).sortedBy { prompt.indexOf(it.key) }.take(16)
+            if (variables.isEmpty()) null else FilledTemplate(prompt, variables, emptyMap())
+        } else null
+    }
     val saved = library.works.any { it.id == work.id }
     var sheet by rememberSaveable { mutableStateOf<String?>(null) }
     var menu by remember { mutableStateOf(false) }
@@ -203,9 +213,14 @@ private fun WorkReader(work: Work, repo: PrompixRepository, onBack: () -> Unit, 
             item("title") {
                 Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     val model = media.model.takeUnless { it.isBlank() || it.equals("unspecified", true) }
-                    if (model != null) Text(model, modifier = Modifier.clickable(role = androidx.compose.ui.semantics.Role.Button) { filter("model", model, model) }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (model != null) Text(model, modifier = Modifier.clickable(role = androidx.compose.ui.semantics.Role.Button) { filter("model", model, model) }
                         .heightIn(min = 48.dp).wrapContentHeight(), style = MaterialTheme.typography.labelMedium, fontFamily = FontFamily.Monospace,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (metadata.parameters.isNotEmpty()) Text(metadata.parameters.joinToString(" · "),
+                            style = MaterialTheme.typography.labelMedium, fontFamily = FontFamily.Monospace,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     Text(media.title, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.SemiBold)
                 }
@@ -252,12 +267,14 @@ private fun WorkReader(work: Work, repo: PrompixRepository, onBack: () -> Unit, 
                                 Text(stringResource(if (expanded) R.string.reader_less else R.string.reader_read_more))
                             }
                         }
-                        if (selected == null && media.variables.any { it.key.isNotBlank() && prompt.contains(it.key) })
+                        if (template != null)
                             OutlinedButton(onClick = { sheet = "blank" }) { Text(stringResource(R.string.reader_fill)) }
-                        val tags = media.tags.filter(String::isNotBlank).distinct().take(4)
+                        val taggedFacets = metadata.facets.isNotEmpty()
+                        val tags = if (taggedFacets) metadata.facets else media.tags.filter(String::isNotBlank).distinct().take(4)
                         if (tags.isNotEmpty()) LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             items(tags, key = { it }) { tag ->
-                                AssistChip(onClick = { filter("tag", tag, tag) }, label = { Text(tag) })
+                                val name = facetName(tag, tag)
+                                AssistChip(onClick = { filter(if (taggedFacets) "facet" else "tag", tag, name) }, label = { Text(name) })
                             }
                         }
                         val playUrl = media.demoUrl
@@ -268,12 +285,18 @@ private fun WorkReader(work: Work, repo: PrompixRepository, onBack: () -> Unit, 
                 }
                 item("attribution") {
                     HorizontalDivider(Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp))
-                    ListItem(headlineContent = { Text(creator?.name ?: stringResource(R.string.reader_information)) },
-                        supportingContent = media.license?.let { { Text(it) } }, trailingContent = {
+                    ListItem(headlineContent = { Text(metadata.credit ?: stringResource(R.string.reader_information)) },
+                        supportingContent = media.license?.let { license -> { Text(if (license == "Source-author-rights" || license == "X-API-Terms")
+                            stringResource(R.string.reader_creator_rights) else license) } }, trailingContent = {
                             Icon(if (info) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, stringResource(R.string.reader_information))
                         }, modifier = Modifier.clickable { info = !info })
                     if (info) Column(Modifier.padding(horizontal = 20.dp)) {
-                        val source = media.sourceUrl
+                        metadata.published?.let { date ->
+                            Text(stringResource(R.string.reader_published, date), style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text(stringResource(if (loadedLocale == "original") R.string.reader_original_text else R.string.reader_translation),
+                            style = MaterialTheme.typography.bodySmall)
+                        val source = metadata.source
                         if (source != null && safeWeb(source) != null) TextButton(onClick = { openWeb(context, source) }) { Text(stringResource(R.string.reader_source)) }
                         if (creator != null) {
                             TextButton(onClick = { filter("creator", creator.id, creator.name) }) { Text(creator.name) }
@@ -295,6 +318,7 @@ private fun WorkReader(work: Work, repo: PrompixRepository, onBack: () -> Unit, 
         "wall" -> FilteredWorks(filterTitle, when (filterType) {
             "creator" -> FeedQuery(creator = filterValue)
             "model" -> FeedQuery(model = filterValue)
+            "facet" -> FeedQuery(kind = media.kind, facet = filterValue)
             else -> FeedQuery(tag = filterValue)
         }, repo, library, { sheet = null }, { next -> sheet = null; onOpen(next) })
         "feedback" -> FeedbackSheet(work = media) { sheet = null }
@@ -306,8 +330,8 @@ private fun WorkReader(work: Work, repo: PrompixRepository, onBack: () -> Unit, 
                 sheet = null
             }
         }
-        "blank" -> if (actual != null) FillSheet(actual, prompt, busy, { sheet = null }) { text, name ->
-            change { selectedId = repo.createVersion(actual, name, text); sheet = null }
+        "blank" -> if (actual != null && template != null) FillSheet(template, selected != null, busy, { sheet = null }) { next, name ->
+            change { selectedId = repo.saveFilledVersion(actual, selected?.id, name, next); sheet = null }
         }
         "decks" -> if (actual != null) DeckSheet(actual, library, saved, busy, { sheet = null }, { change(it) }, repo)
         "version-actions" -> if (selected != null) ModalBottomSheet(onDismissRequest = { sheet = null }) {

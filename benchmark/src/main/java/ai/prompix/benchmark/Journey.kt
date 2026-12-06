@@ -10,7 +10,7 @@ private const val timeout = 10_000L
 
 internal fun MacrobenchmarkScope.prepareFixture(returning: Boolean) {
     check(packageName in setOf("ai.prompix.android.profilegen", "ai.prompix.android.benchmark"))
-    val result = device.executeShellCommand("am broadcast -n " + packageName +
+    val result = device.executeShellCommand("am broadcast --include-stopped-packages -n " + packageName +
         "/ai.prompix.android.perf.fixture.PrepareFixture --ez returning " + returning)
     check(result.contains("result=1")) { "Could not prepare synthetic target: " + result }
     killProcess()

@@ -65,21 +65,11 @@ internal fun DeckSheet(work: Work, library: LibraryState, saved: Boolean, busy: 
     }
 }
 
-// Match the source text once, so user-entered text can contain literal tokens.
-internal fun fillPrompt(text: String, fills: Map<String, String>): String {
-    val tokens = fills.keys.filter(String::isNotEmpty).sortedByDescending(String::length)
-    if (tokens.isEmpty()) return text
-    val pattern = tokens.joinToString("|") { Regex.escape(it) }.toRegex()
-    return pattern.replace(text) { match -> fills[match.value]?.trim()?.takeIf { it.isNotBlank() } ?: match.value }
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun FillSheet(work: Work, prompt: String, busy: Boolean, dismiss: () -> Unit, save: (String, String) -> Unit) {
-    val vars = remember(work, prompt) {
-        work.variables.filter { it.key.isNotEmpty() && it.key in prompt }.distinctBy { it.key }.sortedBy { prompt.indexOf(it.key) }
-    }
-    val fills = vars.map { variable -> rememberSaveable(variable.key) { mutableStateOf("") } }
+internal fun FillSheet(template: FilledTemplate, editing: Boolean, busy: Boolean, dismiss: () -> Unit, save: (FilledTemplate, String) -> Unit) {
+    val vars = template.variables
+    val fills = vars.map { variable -> rememberSaveable(variable.key) { mutableStateOf(template.values[variable.key].orEmpty()) } }
     ModalBottomSheet(onDismissRequest = dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -89,11 +79,11 @@ internal fun FillSheet(work: Work, prompt: String, busy: Boolean, dismiss: () ->
                     label = { Text(variable.label.ifBlank { variable.key }) }, placeholder = { Text(variable.value) })
             }
             val fallback = stringResource(R.string.reader_version)
-            Button(enabled = !busy && fills.any { it.value.isNotBlank() }, onClick = {
-                val values = vars.mapIndexed { index, variable -> variable.key to fills[index].value }.toMap()
+            val values = vars.mapIndexed { index, variable -> variable.key to fills[index].value.trim() }.toMap().filterValues(String::isNotBlank)
+            Button(enabled = !busy && values != template.values, onClick = {
                 val name = values.values.map(String::trim).filter(String::isNotEmpty).take(2).joinToString(" · ") { it.take(20) }
-                save(fillPrompt(prompt, values), name.ifBlank { fallback })
-            }) { Text(stringResource(R.string.reader_save_version)) }
+                save(template.copy(values = values), name.ifBlank { fallback })
+            }) { Text(stringResource(if (editing) R.string.reader_save else R.string.reader_save_version)) }
         }
     }
 }
