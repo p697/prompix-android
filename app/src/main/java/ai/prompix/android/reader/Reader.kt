@@ -25,6 +25,9 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -167,37 +170,32 @@ private fun WorkReader(work: Work, repo: PrompixRepository, onBack: () -> Unit, 
     }
     LaunchedEffect(copied) { if (copied) { delay(1600); copied = false } }
     val state = rememberLazyListState()
-    val showToolbarTitle by remember(state) { derivedStateOf { state.firstVisibleItemIndex > 0 } }
+    var coverHeight by remember(work.id) { mutableIntStateOf(0) }
     val creator = media.creator
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { if (showToolbarTitle) Text(media.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = { IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.reader_back))
-                } },
-                actions = { if (!removed) {
-                    IconButton(enabled = ready && !busy, onClick = {
-                        if (saved) sheet = "decks" else change { detail?.let { repo.save(it); LocalRecommendations.get(context).record(it, LocalAction.SAVED) } }
-                    }) { Icon(if (saved) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
-                        stringResource(if (saved) R.string.reader_collections else R.string.reader_save)) }
-                    IconButton(onClick = {
-                        val share = media.shareUrl.takeIf { safeWeb(it) != null } ?: media.title
-                        val intent = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, share)
-                        context.startActivity(Intent.createChooser(intent, null))
-                    }) { Icon(Icons.Filled.Share, stringResource(R.string.reader_share)) }
-                    Box {
-                        IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.reader_options)) }
-                        DropdownMenu(menu, { menu = false }) {
-                            DropdownMenuItem({ Text(stringResource(R.string.reader_report)) }, onClick = { menu = false; sheet = "feedback" })
-                            if (ready) DropdownMenuItem({ Text(stringResource(R.string.reader_collections)) }, onClick = { menu = false; sheet = "decks" })
-                            if (creator != null) DropdownMenuItem({ Text(stringResource(R.string.reader_hide_creator)) },
-                                onClick = { menu = false; sheet = "hide" })
-                        }
+    ReaderScaffold(
+        state = state, coverHeight = coverHeight, hasArtwork = !removed && (!media.imageUrl.isNullOrBlank() || media.images.any(String::isNotBlank)),
+        title = media.title, onBack = onBack, snackbar = snackbar,
+        actions = { buttons ->
+            if (!removed) {
+                IconButton(colors = buttons, enabled = ready && !busy, onClick = {
+                    if (saved) sheet = "decks" else change { detail?.let { repo.save(it); LocalRecommendations.get(context).record(it, LocalAction.SAVED) } }
+                }) { Icon(if (saved) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
+                    stringResource(if (saved) R.string.reader_collections else R.string.reader_save)) }
+                IconButton(colors = buttons, onClick = {
+                    val share = media.shareUrl.takeIf { safeWeb(it) != null } ?: media.title
+                    val intent = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, share)
+                    context.startActivity(Intent.createChooser(intent, null))
+                }) { Icon(Icons.Filled.Share, stringResource(R.string.reader_share)) }
+                Box {
+                    IconButton(colors = buttons, onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.reader_options)) }
+                    DropdownMenu(menu, { menu = false }) {
+                        DropdownMenuItem({ Text(stringResource(R.string.reader_report)) }, onClick = { menu = false; sheet = "feedback" })
+                        if (ready) DropdownMenuItem({ Text(stringResource(R.string.reader_collections)) }, onClick = { menu = false; sheet = "decks" })
+                        if (creator != null) DropdownMenuItem({ Text(stringResource(R.string.reader_hide_creator)) },
+                            onClick = { menu = false; sheet = "hide" })
                     }
-                } },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
-            )
+                }
+            }
         },
         bottomBar = { if (ready) Surface(tonalElevation = 2.dp) {
             Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -214,15 +212,14 @@ private fun WorkReader(work: Work, repo: PrompixRepository, onBack: () -> Unit, 
                     Text(stringResource(if (copied) R.string.reader_copied else R.string.reader_copy))
                 }
             }
-        } },
-        snackbarHost = { SnackbarHost(snackbar) }
+        } }
     ) { insets ->
         if (removed) {
             Box(Modifier.fillMaxSize().padding(insets), contentAlignment = Alignment.Center) {
                 Text(stringResource(R.string.reader_unavailable), Modifier.padding(24.dp), style = MaterialTheme.typography.titleLarge)
             }
         } else ReaderLayout(media, state, Modifier.fillMaxSize().padding(insets), ready,
-            onRetry = if (loadFailure) ({ attempt++ }) else null, title = {
+            onRetry = if (loadFailure) ({ attempt++ }) else null, onCoverMeasured = { coverHeight = it }, hasVersionRow = versions.isNotEmpty(), title = {
             Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 val model = modelLabel(media.model, media.modelFamily)
                 val generic = if (model == null) genericModelLabel(media.model) else null
@@ -383,8 +380,8 @@ private fun WorkReader(work: Work, repo: PrompixRepository, onBack: () -> Unit, 
 
 @Composable
 internal fun ReaderLayout(work: Work, state: LazyListState, modifier: Modifier, detailReady: Boolean,
-                          onRetry: (() -> Unit)?, title: @Composable () -> Unit, content: LazyListScope.() -> Unit) {
-    val hasMedia = work.imageUrl != null || work.images.isNotEmpty() || work.videoUrl != null
+                          onRetry: (() -> Unit)?, onCoverMeasured: (Int) -> Unit = {}, hasVersionRow: Boolean = false, title: @Composable () -> Unit, content: LazyListScope.() -> Unit) {
+    val hasMedia = work.hasArtwork
     val restoringPosition = remember(state) { state.firstVisibleItemIndex != 0 || state.firstVisibleItemScrollOffset != 0 }
     // A one-row loading list would clamp a restored position before the real rows exist.
     if (!detailReady && (restoringPosition || (work.title.isBlank() && !hasMedia))) {
@@ -410,13 +407,35 @@ internal fun ReaderLayout(work: Work, state: LazyListState, modifier: Modifier, 
             }
         } else {
             // Leave space for the work's title and prompt even when a portrait cover opens in a short split pane.
-            val compactPortrait = maxWidth < maxHeight * .7f
-            val coverHeight = if (compactPortrait) minOf(maxWidth * 1.5f, viewportHeight * .80f) else viewportHeight * .47f
+            val compactPortrait = maxWidth < maxHeight
+            val fraction = .48f + .12f * ((viewportHeight.value - 520f) / 160f).coerceIn(0f, 1f)
+            val coverHeight = viewportHeight * if (compactPortrait) fraction else .47f
+            val bodyLine = with(LocalDensity.current) { MaterialTheme.typography.bodyLarge.lineHeight.toDp() }
+            // Prompt section top inset, language control, row gap and two body lines.
+            val promptSpace = 14.dp + 48.dp + 8.dp + bodyLine * 2 + if (hasVersionRow) 56.dp else 0.dp
             LazyColumn(state = state, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
                 // The first key is stable when a card gains artwork from its detail response.
                 item("heading") {
-                    Column {
-                        if (hasMedia) WorkMedia(work, coverHeight, fillPortrait = compactPortrait)
+                    if (compactPortrait && hasMedia) {
+                        // Measure the real localized heading before sizing the cover in the same layout pass.
+                        Layout(content = {
+                            Box {
+                                WorkMedia(work, coverHeight, fillPortrait = true,
+                                    modifier = Modifier.onSizeChanged { onCoverMeasured(it.height) })
+                            }
+                            Box { title() }
+                        }) { children, limits ->
+                            val heading = children[1].measure(limits)
+                            val room = (viewportHeight - promptSpace).roundToPx() - heading.height
+                            val minimum = minOf(112.dp, viewportHeight * .22f).roundToPx()
+                            val cover = children[0].measure(limits.copy(maxHeight = room.coerceIn(minimum, coverHeight.roundToPx())))
+                            layout(limits.maxWidth, cover.height + heading.height) {
+                                cover.placeRelative(0, 0)
+                                heading.placeRelative(0, cover.height)
+                            }
+                        }
+                    } else Column {
+                        if (hasMedia) WorkMedia(work, coverHeight)
                         title()
                     }
                 }

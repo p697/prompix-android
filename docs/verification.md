@@ -1,5 +1,19 @@
 # Android verification
 
+## Gallery and reader polish for 1.0.0-rc.3
+
+On the Android 16 Xiaomi at 1220 × 2656 and 520 dpi, the previous Discover wall ran from x=26 to x=1194. The category touch targets ran from x=52 to x=896 and the first three use tiles ran from x=52 to x=1145. Compare the bounds of the actual controls and the first and last cards, allowing for fractional density rounding. Checking only the parent row can hide a registration error.
+
+The API 35 rehearsal used the same four bundled works on both builds. At 1220 × 2656 the drummer cover moved from y=286 to y=78 in the integrated reader. The previous build exposed only 19 px of the prompt header. The first revised reader exposed 328 px of the prompt body. At 1220 × 1950 the first revision left only 45 px of the body. That capture led to measuring the actual heading and reserving room for the prompt and language control before sizing the cover. The revised short-screen capture showed 236 px of prompt body at y=1428–1664.
+
+The rehearsal also covered light and dark reader controls, a live search, saved collections, editing, 200% text, an expanded two-pane window, system animations disabled, and a partially completed system back gesture. The short-window test scrolls the wall first, opens a named card and compares all four edges after return. Cancellation must keep the reader's paragraph and offset.
+
+An early shared transition exposed a flat-colored source card for a decoded frame on each of three journeys. Its recorded duration was 209 ms on the tall device, 82 ms on the short device and 78 ms in dark mode. In the final preview all 45 decoded frames across those same three entries retained image detail in the source region. These are screen-recording samples and do not measure presentation frame rate. On the scrolled short-window wall, both cancellation and completed return preserved the expected position. The English search test opened a real first-party result and came back to that result with the keyboard dismissed.
+
+The JVM suite passed 27 tests. The API 35 first pass reported 38 tests, with 37 executed successfully and one Android 8-specific case skipped. All seven final API 35 reader-specific cases passed. The Android 8 full suite passed all 39 cases. After the final cover handoff, all eight targeted Android 8 transition, bitmap and reader cases passed. The ART startup and gallery-to-reader profile collections both completed. The imported startup profile contains 22,003 rules and the combined baseline contains 30,386. The profile was collected during this revision before the final decoded-cover handoff. [Profile collection](../benchmark/README.md)
+
+Targeted regression sources cover the gallery edges, label overflow, gesture cancellation, short portrait reading, image recovery, settings controls and atomic collection membership. The UI tests use synthetic data. [Layout assertions](../app/src/androidTest/java/ai/prompix/android/discover/GalleryLayoutTest.kt) · [Back gesture regression](../app/src/androidTest/java/ai/prompix/android/ArtworkReturnTest.kt) · [Reader geometry](../app/src/androidTest/java/ai/prompix/android/reader/ReaderAnchorTest.kt)
+
 ## First-run rebuild for 1.0.0-rc.2
 
 The first API 35 pass exercised the six local films, full prompts, interest selection and reader with 24 instrumented tests. The startup and journey collections both completed on an Android 15 ARM64 emulator. The imported startup profile has 21,681 rules. The combined release baseline has 29,965 distinct rules. The journey covers completing the introduction, scrolling the gallery, opening a work and returning to the wall. Collection counts describe ART coverage. [Performance checks](../benchmark/README.md)

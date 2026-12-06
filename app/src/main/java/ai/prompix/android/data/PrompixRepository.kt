@@ -1,6 +1,7 @@
 package ai.prompix.android.data
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
 import java.io.IOException
 import java.time.LocalDate
 import java.util.UUID
@@ -273,10 +274,14 @@ class PrompixRepository internal constructor(
         execSQL("DELETE FROM works WHERE id=? AND saved=0 AND NOT EXISTS(SELECT 1 FROM versions WHERE work=?)", arrayOf(id, id))
     }
 
-    suspend fun createDeck(name: String): String = database.write {
+    suspend fun createDeck(name: String, firstWork: Work? = null): String {
         val id = UUID.randomUUID().toString()
-        execSQL("INSERT INTO decks(id,name) VALUES(?,?)", arrayOf(id, name.cleanName()))
-        id
+        database.write {
+            execSQL("INSERT INTO decks(id,name) VALUES(?,?)", arrayOf(id, name.cleanName()))
+            if (firstWork != null) addMember(id, firstWork)
+        }
+        if (firstWork != null) pinPreview(firstWork)
+        return id
     }
 
     suspend fun renameDeck(id: String, name: String) = database.write {
@@ -287,13 +292,16 @@ class PrompixRepository internal constructor(
 
     suspend fun setDeckMember(deckId: String, work: Work, present: Boolean) {
         database.write {
-            if (present) {
-                putWork(work)
-                execSQL("UPDATE works SET saved=1,saved_at=? WHERE id=? AND saved=0", arrayOf<Any>(System.currentTimeMillis(), work.id))
-                execSQL("INSERT OR IGNORE INTO members(deck,work) VALUES(?,?)", arrayOf(deckId, work.id))
-            } else delete("members", "deck=? AND work=?", arrayOf(deckId, work.id))
+            if (present) addMember(deckId, work)
+            else delete("members", "deck=? AND work=?", arrayOf(deckId, work.id))
         }
         if (present) pinPreview(work)
+    }
+
+    private fun SQLiteDatabase.addMember(deckId: String, work: Work) {
+        putWork(work)
+        execSQL("UPDATE works SET saved=1,saved_at=? WHERE id=? AND saved=0", arrayOf<Any>(System.currentTimeMillis(), work.id))
+        execSQL("INSERT OR IGNORE INTO members(deck,work) VALUES(?,?)", arrayOf(deckId, work.id))
     }
 
     suspend fun saveCreator(creator: Creator, saved: Boolean) = setCreatorFlag(creator, "saved", saved)

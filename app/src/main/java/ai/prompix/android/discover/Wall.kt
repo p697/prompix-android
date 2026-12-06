@@ -26,6 +26,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ai.prompix.android.R
+import ai.prompix.android.artworkPlaceholder
+import ai.prompix.android.artworkOpen
+import ai.prompix.android.workArtworkSource
 import ai.prompix.android.data.*
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
@@ -43,7 +46,7 @@ internal fun LibraryState.visible(work: Work): Boolean = work.id !in removed && 
 @Composable
 internal fun RemoteWall(model: ExploreModel, repository: PrompixRepository, query: FeedQuery,
                         library: LibraryState, onOpen: (Work) -> Unit, action: Action,
-                        onRefresh: (() -> Unit)? = null, lead: (@Composable () -> Unit)? = null, header: @Composable () -> Unit = {}) {
+                        onRefresh: (() -> Unit)? = null, lead: (@Composable () -> Unit)? = null, header: (@Composable () -> Unit)? = null) {
     val wall = model.walls[query] ?: Wall()
     var imageAttempt by remember(query) { mutableIntStateOf(0) }
     var operations by remember { mutableStateOf<Work?>(null) }
@@ -84,26 +87,17 @@ internal fun RemoteWall(model: ExploreModel, repository: PrompixRepository, quer
         onRefresh = { imageAttempt++; if (onRefresh != null) onRefresh() else model.fetch(query, refresh = true) },
         modifier = Modifier.fillMaxSize()
     ) {
-        LazyVerticalStaggeredGrid(
-            columns = StaggeredGridCells.Adaptive(if (LocalDensity.current.fontScale >= 1.5f) 220.dp else 145.dp), state = grid,
-            modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalItemSpacing = 6.dp
-        ) {
-            item(key = "header", span = StaggeredGridItemSpan.FullLine) { header() }
+        ArtworkGrid(state = grid) {
+            if (header != null) item(key = "header", span = StaggeredGridItemSpan.FullLine) { header() }
             if (wall.offline || wall.bundled) item(key = "offline", span = StaggeredGridItemSpan.FullLine) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(if (wall.bundled) R.string.discover_studio_edition else R.string.discover_offline), Modifier.weight(1f).padding(start = 12.dp),
+                    Text(stringResource(if (wall.bundled) R.string.discover_studio_edition else R.string.discover_offline), Modifier.weight(1f),
                         style = MaterialTheme.typography.bodySmall)
                     if (!wall.loading) TextButton(onClick = { model.fetch(query, refresh = true) }) { Text(stringResource(R.string.discover_retry)) }
                 }
             }
             if (lead != null) item(key = "daily-issue") { lead() }
-            if (!wall.ready && wall.loading) {
-                items(4, key = { "placeholder-$it" }) { index ->
-                    Spacer(Modifier.fillMaxWidth().aspectRatio(if (index % 2 == 0) .75f else 1.15f)
-                        .clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant))
-                }
-            }
+            if (!wall.ready && !wall.failed) wallPlaceholders()
             items(visible.size, key = { "work-" + visible[it].id }, contentType = { "work" }) { index ->
                 val work = visible[index]
                 ArtworkCard(work, onOpen = { onOpen(work) }, onLongClick = { operations = work },
@@ -157,6 +151,14 @@ internal fun RemoteWall(model: ExploreModel, repository: PrompixRepository, quer
     }
 }
 
+internal fun LazyStaggeredGridScope.wallPlaceholders() {
+    val ratios = listOf(.75f, 1f, .8f, .67f, .56f)
+    items(10, key = { "placeholder-$it" }, contentType = { "placeholder" }) { index ->
+        Spacer(Modifier.fillMaxWidth().aspectRatio(ratios[index % ratios.size])
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(GallerySpacing.corner)))
+    }
+}
+
 @Composable
 internal fun SheetRow(label: String, onClick: () -> Unit) {
     ListItem(headlineContent = { Text(label) }, modifier = Modifier.fillMaxWidth().clickable(onClick = onClick))
@@ -166,9 +168,11 @@ internal fun SheetRow(label: String, onClick: () -> Unit) {
 @Composable
 internal fun ArtworkCard(work: Work, onOpen: () -> Unit, onLongClick: (() -> Unit)? = null,
                          leaf: Boolean = false, imageAttempt: Int = 0, onCopy: suspend () -> Unit = {}, action: Action = {}) {
+    var decoded by remember(work.previewUrl, imageAttempt) { mutableStateOf<coil3.Image?>(null) }
+    val returning = artworkPlaceholder(work.id, source = true)
     var copied by remember(work.id) { mutableStateOf(false) }
     LaunchedEffect(copied) { if (copied) { delay(1500); copied = false } }
-    val shape = RoundedCornerShape(6.dp)
+    val shape = RoundedCornerShape(GallerySpacing.corner)
     val swatch = remember(work.paletteHex) {
         val hex = work.paletteHex?.removePrefix("#")
         if (hex?.length == 6) hex.toLongOrNull(16)?.let { Color((0xFF000000 or it).toInt()) } else null
@@ -176,7 +180,8 @@ internal fun ArtworkCard(work: Work, onOpen: () -> Unit, onLongClick: (() -> Uni
     val paper = MaterialTheme.colorScheme.surface
     val leafColor = lerp(paper, swatch ?: MaterialTheme.colorScheme.onSurface, if (swatch == null) .06f else .17f)
     Column(Modifier.fillMaxWidth().clip(shape).background(MaterialTheme.colorScheme.surfaceVariant)
-        .combinedClickable(role = Role.Button, onClick = onOpen, onLongClickLabel = stringResource(R.string.discover_actions), onLongClick = onLongClick)) {
+        .combinedClickable(role = Role.Button, onClick = artworkOpen(work.id, decoded, onOpen),
+            onLongClickLabel = stringResource(R.string.discover_actions), onLongClick = onLongClick)) {
         val ratio = work.aspectRatio.takeIf { it.isFinite() && it > 0f }?.coerceIn(.55f, 2.15f) ?: .82f
         var attempt by remember(work.previewUrl, imageAttempt) { mutableIntStateOf(0) }
         var failed by remember(work.previewUrl, imageAttempt, attempt) { mutableStateOf(false) }
@@ -188,8 +193,11 @@ internal fun ArtworkCard(work: Work, onOpen: () -> Unit, onLongClick: (() -> Uni
                 showText = true
             }
         }
-        Box(Modifier.fillMaxWidth().aspectRatio(ratio).background(leafColor)) {
-            if (!loaded && (showText || failed || work.previewUrl == null)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(ratio)
+            .then(if (work.previewUrl != null) Modifier.workArtworkSource(work.id) else Modifier).background(leafColor)) {
+            if (!loaded && returning != null) {
+                androidx.compose.foundation.Image(returning, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            } else if (!loaded && (showText || failed || work.previewUrl == null)) {
                 Column(Modifier.align(Alignment.CenterStart).padding(12.dp)) {
                     Text(work.title, fontFamily = FontFamily.Serif, style = MaterialTheme.typography.titleMedium,
                         maxLines = 3, overflow = TextOverflow.Ellipsis)
@@ -205,7 +213,7 @@ internal fun ArtworkCard(work: Work, onOpen: () -> Unit, onLongClick: (() -> Uni
                 key(attempt, imageAttempt) {
                     AsyncImage(model = work.previewUrl, contentDescription = if (loaded || !showText) work.title else null,
                         modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
-                        onSuccess = { loaded = true }, onError = { failed = true })
+                        onSuccess = { decoded = it.result.image; loaded = true }, onError = { decoded = null; failed = true })
                 }
             }
             if (failed) {
@@ -245,10 +253,9 @@ internal fun ArtworkCard(work: Work, onOpen: () -> Unit, onLongClick: (() -> Uni
 }
 
 @Composable
-internal fun PlainGrid(works: List<Work>, onOpen: (Work) -> Unit, message: String, header: @Composable () -> Unit = {}) {
-    LazyVerticalStaggeredGrid(columns = StaggeredGridCells.Adaptive(if (LocalDensity.current.fontScale >= 1.5f) 220.dp else 145.dp), modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalItemSpacing = 6.dp) {
-        item(key = "header", span = StaggeredGridItemSpan.FullLine) { header() }
+internal fun PlainGrid(works: List<Work>, onOpen: (Work) -> Unit, message: String, header: (@Composable () -> Unit)? = null) {
+    ArtworkGrid {
+        if (header != null) item(key = "header", span = StaggeredGridItemSpan.FullLine) { header() }
         if (works.isEmpty()) item(key = "empty", span = StaggeredGridItemSpan.FullLine) { EmptyState(message) }
         items(works.size, key = { works[it].id }) { index -> ArtworkCard(works[index], { onOpen(works[index]) }) }
     }

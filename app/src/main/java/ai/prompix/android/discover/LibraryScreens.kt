@@ -3,8 +3,14 @@ package ai.prompix.android.discover
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -22,6 +28,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.ImeAction
+import ai.prompix.android.DarkroomBackground
+import ai.prompix.android.GraphiteBackground
+import ai.prompix.android.PaperBackground
 import ai.prompix.android.R
 import ai.prompix.android.data.*
 import coil3.compose.AsyncImage
@@ -36,20 +46,21 @@ internal fun Saved(repository: PrompixRepository, library: LibraryState, navigat
     val sections = mapOf("decks" to R.string.discover_collections, "creators" to R.string.discover_creators,
         "drafts" to R.string.discover_versions)
     val allTitle = stringResource(R.string.discover_all_saved)
+    val savedById = remember(library.works) { library.works.associateBy(Work::id) }
     Column {
         Heading(stringResource(R.string.discover_saved)) {
             if (section == "decks") IconButton(onClick = { create = true }) {
                 Icon(Icons.Outlined.CreateNewFolder, stringResource(R.string.discover_add_collection))
             }
         }
-        Chips(sections.keys.toList(), section, { stringResource(sections.getValue(it)) }) { section = it }
+        GalleryTabs(sections.keys.toList(), section, { stringResource(sections.getValue(it)) },
+            modifier = Modifier.padding(horizontal = GallerySpacing.page)) { section = it }
         when (section) {
             "decks" -> LazyColumn {
                 if (library.works.isNotEmpty() || library.decks.isNotEmpty())
                     item { FolderRow(allTitle, library.works, library.works.size) { navigate("deck", "", allTitle) } }
                 items(library.decks, key = Deck::id) { deck ->
-                    val byId = remember(library.works) { library.works.associateBy(Work::id) }
-                    FolderRow(deck.name, deck.workIds.take(4).mapNotNull(byId::get), deck.workIds.size) {
+                    FolderRow(deck.name, deck.workIds.take(4).mapNotNull(savedById::get), deck.workIds.size) {
                         navigate("deck", deck.id, deck.name)
                     }
                 }
@@ -88,15 +99,29 @@ internal fun Saved(repository: PrompixRepository, library: LibraryState, navigat
 
 @Composable
 private fun FolderRow(name: String, works: List<Work>, count: Int, onClick: () -> Unit) {
-    ListItem(headlineContent = { Text(name) }, trailingContent = { Text(count.toString()) }, leadingContent = {
-        Row(Modifier.size(64.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-            val covers = works.mapNotNull(Work::previewUrl).take(2)
-            if (covers.isEmpty()) Icon(Icons.Outlined.FolderOpen, null) else covers.forEach { url ->
-                AsyncImage(url, null, Modifier.weight(1f).fillMaxHeight(), contentScale = ContentScale.Crop)
+    ListItem(headlineContent = { Text(name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+        trailingContent = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(count.toString(), style = MaterialTheme.typography.labelLarge)
+                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(18.dp))
             }
-        }
-    }, modifier = Modifier.clickable(onClick = onClick))
+        }, leadingContent = {
+            val covers = works.mapNotNull(Work::previewUrl).take(4)
+            Box(Modifier.size(60.dp).clip(RoundedCornerShape(GallerySpacing.corner))
+                .background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+                if (covers.isEmpty()) Icon(Icons.Outlined.FolderOpen, null)
+                else Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    val columns = if (covers.size < 3) covers.map { listOf(it) } else covers.chunked(2)
+                    columns.forEach { column ->
+                        Column(Modifier.fillMaxHeight().weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            column.forEach { url ->
+                                AsyncImage(url, null, Modifier.fillMaxWidth().weight(1f), contentScale = ContentScale.Crop)
+                            }
+                        }
+                    }
+                }
+            }
+        }, modifier = Modifier.clickable(onClick = onClick))
 }
 
 @Composable
@@ -146,6 +171,8 @@ private fun NameDialog(title: String, initial: String, dismiss: () -> Unit, save
     }
     AlertDialog(onDismissRequest = dismiss, title = { Text(title) }, text = {
         OutlinedTextField(value = text, onValueChange = { text = it.take(80); error = false }, singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { if (!saving && text.isNotBlank()) saving = true }),
             isError = error, label = { Text(stringResource(R.string.discover_name)) },
             supportingText = if (error) ({ Text(stringResource(R.string.discover_name_in_use)) }) else null)
     }, confirmButton = { TextButton(onClick = { saving = true }, enabled = !saving && text.isNotBlank()) {
@@ -164,7 +191,7 @@ private fun CreatorRow(creator: Creator, removed: Set<String>, onClick: () -> Un
     }, trailingContent = {
         if (creator.previewUrl != null && creator.previewWorkId !in removed)
             AsyncImage(creator.previewUrl, null, Modifier.size(62.dp, 52.dp).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop)
-        else Icon(Icons.Outlined.ChevronRight, null)
+        else Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null)
     }, modifier = Modifier.clickable(onClick = onClick))
 }
 
@@ -209,7 +236,7 @@ internal fun CreatorDirectory(repository: PrompixRepository, library: LibrarySta
             Chips(orders.keys.toList(), sort, { stringResource(orders.getValue(it)) }) { sort = it }
         }
         OutlinedTextField(value = text, onValueChange = { text = it.take(120) }, singleLine = true,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), label = { Text(stringResource(R.string.discover_search_creators)) })
+            modifier = Modifier.fillMaxWidth().padding(horizontal = GallerySpacing.page), label = { Text(stringResource(R.string.discover_search_creators)) })
         LazyColumn {
             val visible = items.filterNot { creator -> library.hiddenCreators.any { it.id == creator.id } }
             items(visible, key = Creator::id) { creator -> CreatorRow(creator, library.removed) { open(creator) } }
@@ -236,13 +263,14 @@ internal fun Settings(model: ExploreModel, repository: PrompixRepository, librar
         item { Heading(stringResource(R.string.discover_settings), back = back) }
         item {
             SectionTitle(stringResource(R.string.discover_appearance))
-            FlowRow(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(Modifier.padding(horizontal = GallerySpacing.page).selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 themes.forEach { (id, label) ->
-                    FilterChip(selected = id == model.theme, onClick = { model.setAppearance(id) }, label = { Text(stringResource(label)) })
+                    AppearanceOption(id, stringResource(label), id == model.theme) { model.setAppearance(id) }
                 }
             }
             SectionTitle(stringResource(R.string.discover_interests))
-            FlowRow(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(Modifier.padding(horizontal = GallerySpacing.page), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 interestLabels.forEach { (id, label) ->
                     FilterChip(selected = id in model.interests, enabled = !model.savingInterests,
                         onClick = { model.updateInterests(if (id in model.interests) model.interests - id else model.interests + id) },
@@ -258,7 +286,7 @@ internal fun Settings(model: ExploreModel, repository: PrompixRepository, librar
             }
             ListItem(headlineContent = { Text(stringResource(R.string.discover_learn)) },
                 trailingContent = { Switch(checked = model.learning, onCheckedChange = null) },
-                modifier = Modifier.clickable(role = Role.Switch) { model.setLearningEnabled(!model.learning) })
+                modifier = Modifier.toggleable(value = model.learning, role = Role.Switch, onValueChange = model::setLearningEnabled))
             SheetRow(stringResource(R.string.discover_reset_learning), model::clearLearning)
             if (library.dismissed.isNotEmpty()) SheetRow(stringResource(R.string.discover_reset_hidden)) {
                 action { library.dismissed.forEach { repository.dismiss(it, false) } }
@@ -273,15 +301,46 @@ internal fun Settings(model: ExploreModel, repository: PrompixRepository, librar
             }
         }
         item {
-            HorizontalDivider()
-            SheetRow(stringResource(R.string.replay_welcome), replayWelcome)
-            SheetRow(stringResource(R.string.discover_feedback), feedback)
-            SheetRow(stringResource(R.string.discover_privacy)) {
+            HorizontalDivider(Modifier.padding(horizontal = GallerySpacing.page, vertical = 8.dp))
+            SettingsLink(stringResource(R.string.replay_welcome), onClick = replayWelcome)
+            SettingsLink(stringResource(R.string.discover_feedback), onClick = feedback)
+            SettingsLink(stringResource(R.string.discover_privacy), external = true) {
                 action { context.openPage("https://github.com/p697/prompix-android/blob/main/docs/privacy.md") }
             }
-            SheetRow(stringResource(R.string.discover_source_code)) {
+            SettingsLink(stringResource(R.string.discover_source_code), external = true) {
                 action { context.openPage("https://github.com/p697/prompix-android") }
             }
         }
+    }
+}
+
+@Composable
+private fun SettingsLink(label: String, external: Boolean = false, onClick: () -> Unit) {
+    ListItem(headlineContent = { Text(label) }, trailingContent = {
+        Icon(if (external) Icons.Outlined.OpenInNew else Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+            null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }, modifier = Modifier.clickable(onClick = onClick))
+}
+
+@Composable
+private fun AppearanceOption(id: String, label: String, selected: Boolean, pick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(12.dp)
+    Column(Modifier.widthIn(min = 64.dp).clip(shape)
+        .background(if (selected) colors.surfaceVariant else colors.surface)
+        .border(if (selected) 2.dp else 1.dp, if (selected) colors.onSurface else colors.outlineVariant, shape)
+        .selectable(selected, role = Role.RadioButton, onClick = pick)
+        .padding(horizontal = 10.dp, vertical = 9.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        val sample = when (id) {
+            "graphite" -> GraphiteBackground
+            "darkroom" -> DarkroomBackground
+            else -> PaperBackground
+        }
+        Canvas(Modifier.size(20.dp).clip(CircleShape).background(sample)
+            .border(1.dp, colors.outlineVariant, CircleShape)) {
+            if (id == "system") drawArc(GraphiteBackground, -90f, 180f, useCenter = true)
+        }
+        Text(label, style = MaterialTheme.typography.labelMedium)
     }
 }

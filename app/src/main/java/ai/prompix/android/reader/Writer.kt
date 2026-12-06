@@ -7,6 +7,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -137,21 +141,31 @@ internal fun Writer(work: Work, repo: PrompixRepository, versionId: String?, nam
     }
     Dialog(onDismissRequest = ::close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
-                TopAppBar(title = { Text(if (writer.session == session) writer.versionName else name, maxLines = 1) }, navigationIcon = {
+            Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+                TopAppBar(title = { Text(if (writer.session == session) writer.versionName else name, maxLines = 1, overflow = TextOverflow.Ellipsis) }, navigationIcon = {
                     IconButton(onClick = ::close) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.reader_back)) }
                 }, actions = { TextButton(onClick = ::close) { Text(stringResource(R.string.reader_done)) } })
                 if (openFailed) TextButton(onClick = { attempt++ }) { Text(stringResource(R.string.reader_retry_load)) }
-                OutlinedTextField(writer.text, writer::change, Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp),
+                TextField(writer.text, writer::change,
+                    Modifier.widthIn(max = 680.dp).fillMaxWidth().weight(1f).padding(horizontal = 16.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent),
+
                     enabled = writer.session == session, label = { Text(stringResource(R.string.reader_my_prompt)) },
                     textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Serif))
-                Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Row(Modifier.widthIn(max = 680.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(when {
                         writer.failed -> R.string.reader_save_failed
                         writer.saving -> R.string.reader_saving
                         writer.id == null -> R.string.reader_edit_hint
                         else -> R.string.reader_saved_here
-                    }), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite })
+                    }), color = if (writer.failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f).semantics {
+                            if (writer.failed) liveRegion = LiveRegionMode.Polite
+                        })
                     if (writer.failed) TextButton(onClick = writer::flush) { Text(stringResource(R.string.reader_retry)) }
                     val context = LocalContext.current
                     TextButton(enabled = writer.text.isNotBlank(), onClick = {

@@ -29,3 +29,11 @@ Both mobile apps can invite a rating after five successful copies from a work's 
 Both mobile apps carry the same six Prompix Studio films and their prompts in nine languages. Android also bundles six Studio covers for interest selection, so both steps work on a first launch in airplane mode. [First-run artwork and credits](onboarding-art.md)
 
 The [verification record](verification.md) describes the tested devices and flows. The [architecture guide](architecture.md) maps each feature to its code.
+
+## Gallery layout and navigation review
+
+The Discover wordmark, category track, use shortcuts and masonry columns share the same outer edge. The wall owns its 8 dp side margins and 6 dp gaps. Standalone text pages use a 16 dp margin. Category controls reserve at least 48 dp for touch and announce their selected state. At large type or in a narrow window the category strip scrolls so translated names stay readable.
+
+When reviewing a change, capture Discover and open a work from **partway down** the wall. Drag from the system edge, reverse the drag, then complete a second back gesture. Compare the selected card's bounds before opening and after returning. Repeat from a search result or a saved collection. Check a public work link separately because it opens without a visible source card. On an expanded window the gallery stays available alongside the reader.
+
+Appearance choices preview the four palettes. Collection rows preview up to four saved covers. The collection sheet names the work being filed and exposes each folder membership as a checkbox. The writing surface keeps the editable text and its save status above the keyboard and limits line length on larger displays.

@@ -18,6 +18,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
@@ -44,15 +45,22 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import ai.prompix.android.R
+import ai.prompix.android.artworkPlaceholder
+import ai.prompix.android.workArtworkDestination
+import androidx.compose.ui.graphics.painter.Painter
 import ai.prompix.android.data.Work
 import coil3.compose.AsyncImage
+import coil3.request.CachePolicy
 import coil3.request.ImageRequest
+
+internal val Work.hasArtwork: Boolean
+    get() = imageUrl != null || images.isNotEmpty() || videoUrl != null
 
 internal val Work.mediaRatio: Float
     get() = aspectRatio.takeIf { it.isFinite() && it > 0f }?.coerceIn(2f / 3f, 2.5f) ?: 1f
 
 @Composable
-internal fun WorkMedia(work: Work, heightLimit: Dp, fillPortrait: Boolean = false) {
+internal fun WorkMedia(work: Work, heightLimit: Dp, fillPortrait: Boolean = false, modifier: Modifier = Modifier) {
     val images = remember(work.images, work.imageUrl) {
         (listOfNotNull(work.imageUrl) + work.images).filter(String::isNotBlank).distinct()
     }
@@ -62,7 +70,7 @@ internal fun WorkMedia(work: Work, heightLimit: Dp, fillPortrait: Boolean = fals
     var preview by rememberSaveable(work.id) { mutableStateOf(false) }
     val movie = !work.videoUrl.isNullOrBlank()
     val action = stringResource(if (movie) R.string.reader_play else R.string.reader_enlarge)
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
         val height = minOf(maxWidth / work.mediaRatio, heightLimit.coerceAtLeast(1.dp))
         Box(Modifier.fillMaxWidth().height(height).background(MaterialTheme.colorScheme.surfaceVariant)) {
             HorizontalPager(pager, modifier = Modifier.fillMaxSize()) { index ->
@@ -71,8 +79,10 @@ internal fun WorkMedia(work: Work, heightLimit: Dp, fillPortrait: Boolean = fals
                     if (images.isNotEmpty()) {
                         val portrait = fillPortrait && !movie && work.mediaRatio <= .8f
                         ReaderImage(images[index], work.title, if (portrait) ContentScale.Crop else ContentScale.Fit,
-                            alignment = if (portrait) Alignment.TopCenter else Alignment.Center,
-                            thumbnail = work.previewUrl.takeIf { images[index] == work.imageUrl })
+                            modifier = if (index == 0 && pager.currentPage == 0) Modifier.workArtworkDestination(work.id) else Modifier,
+                            alignment = if (portrait) BiasAlignment(0f, -.35f) else Alignment.Center,
+                            thumbnail = work.previewUrl.takeIf { images[index] == work.imageUrl },
+                            handoff = if (index == 0) artworkPlaceholder(work.id, source = false) else null)
                     }
                     if (movie) Surface(shape = CircleShape, color = Color.Black.copy(alpha = 0.62f)) {
                         Icon(Icons.Default.PlayArrow, action, Modifier.padding(12.dp).size(32.dp), tint = Color.White)
@@ -106,23 +116,36 @@ internal fun WorkMedia(work: Work, heightLimit: Dp, fillPortrait: Boolean = fals
 }
 
 @Composable
-private fun ReaderImage(url: String, title: String, scale: ContentScale, modifier: Modifier = Modifier,
-                        alignment: Alignment = Alignment.Center, thumbnail: String? = null) {
+internal fun ReaderImage(url: String, title: String, scale: ContentScale, modifier: Modifier = Modifier,
+                        alignment: Alignment = Alignment.Center, thumbnail: String? = null, handoff: Painter? = null) {
     var attempt by rememberSaveable(url) { mutableIntStateOf(0) }
     var failed by remember(url, attempt) { mutableStateOf(false) }
+    var fullReady by remember(url, attempt) { mutableStateOf(false) }
     val context = LocalContext.current
+    val preview = remember(context, thumbnail, url) {
+        thumbnail?.takeUnless { it == url }?.let {
+            ImageRequest.Builder(context).data(it).networkCachePolicy(CachePolicy.DISABLED).build()
+        }
+    }
     val request = remember(url, thumbnail, context) {
         ImageRequest.Builder(context).data(url).apply {
             if (thumbnail != null && thumbnail != url) placeholderMemoryCacheKey(thumbnail)
         }.build()
     }
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        if (!fullReady && handoff != null) {
+            androidx.compose.foundation.Image(handoff, null, Modifier.fillMaxSize(), alignment = alignment, contentScale = scale)
+        } else if (!fullReady && preview != null) {
+            // A network failure replaces Coil's placeholder. Keep the gallery preview until the full image succeeds.
+            AsyncImage(model = preview, contentDescription = null, modifier = Modifier.fillMaxSize(),
+                contentScale = scale, alignment = alignment)
+        }
         key(attempt) {
             AsyncImage(model = request, contentDescription = title, modifier = Modifier.fillMaxSize(), contentScale = scale,
-                alignment = alignment,
-                onError = { failed = true }, onSuccess = { failed = false })
+                alignment = alignment, onError = { failed = true }, onSuccess = { fullReady = true; failed = false })
         }
-        if (failed) FilledTonalButton(onClick = { attempt++ }) { Text(stringResource(R.string.reader_retry_image)) }
+        if (failed) FilledTonalButton(onClick = { attempt++ },
+            modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp)) { Text(stringResource(R.string.reader_retry_image)) }
     }
 }
 
