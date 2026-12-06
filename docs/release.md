@@ -10,7 +10,7 @@ To sign an already-verified unsigned bundle without rebuilding it, use a separat
 
 ```sh
 jarsigner -keystore /path/to/upload-keystore.jks \
-  -signedjar Prompix-play-signed.aab Prompix-1.0.0-rc.2-play-unsigned.aab upload-key-alias
+  -signedjar Prompix-play-signed.aab Prompix-1.0.0-rc.3-play-unsigned.aab upload-key-alias
 ```
 
 For a signed bundle, check the signer with `jarsigner -verify -verbose -certs <bundle.aab>`. Run `python3 scripts/check-bundle.py <bundle.aab>` to verify ART profile files, fixture exclusion and native ELF alignment. Validate the bundle with the Android bundletool release used for submission. Upload to the internal track and install from Play. Test upgrade, launch, media playback, editing, returning from a share and a real website link from another app.

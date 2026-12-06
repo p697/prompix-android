@@ -6,6 +6,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.Color
 
+internal val PaperBackground = Color(0xFFF4F3EF)
+internal val GraphiteBackground = Color(0xFF1E1E20)
+internal val DarkroomBackground = Color(0xFF0B0B0C)
+
 @Composable
 fun PrompixTheme(appearance: String, onDarkChanged: (Boolean) -> Unit, content: @Composable () -> Unit) {
     val dark = when (appearance) {
@@ -14,7 +18,7 @@ fun PrompixTheme(appearance: String, onDarkChanged: (Boolean) -> Unit, content: 
         else -> isSystemInDarkTheme()
     }
     val black = appearance == "darkroom"
-    val paper = Color(if (!dark) 0xFFF4F3EF else if (black) 0xFF0B0B0C else 0xFF1E1E20)
+    val paper = if (!dark) PaperBackground else if (black) DarkroomBackground else GraphiteBackground
     val surface = Color(if (!dark) 0xFFFBFAF7 else if (black) 0xFF18181A else 0xFF2B2B2E)
     val soft = Color(if (!dark) 0xFFE8E7E2 else if (black) 0xFF1E1E20 else 0xFF313134)
     val ink = Color(if (dark) 0xFFF4F4F1 else 0xFF141415)

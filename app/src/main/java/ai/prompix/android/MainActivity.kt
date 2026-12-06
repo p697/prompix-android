@@ -2,6 +2,9 @@ package ai.prompix.android
 
 import android.content.Intent
 import android.os.Bundle
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.navigationevent.NavigationEvent
 import androidx.activity.ComponentActivity
 import androidx.core.view.WindowCompat
 import androidx.activity.SystemBarStyle
@@ -92,26 +95,34 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun Gallery(repository: PrompixRepository, incoming: String?, hinge: android.graphics.Rect?, consume: () -> Unit, onTheme: (String) -> Unit) {
     var stack by rememberSaveable { mutableStateOf<List<String>>(arrayListOf("gallery")) }
     val cards = remember { mutableStateMapOf<String, Work>() }
-    fun open(id: String, version: String? = null) {
-        val route = if (version == null) "work/$id" else "work/$id/$version"
-        if (stack.last() != route) stack = ArrayList(stack.filter { it != route } + route)
-    }
-    fun show(work: Work) {
-        cards[work.id] = work
-        open(work.id)
+    val origins = remember { mutableStateMapOf<String, String>() }
+    val anchor = remember { ArtworkAnchor() }
+    val posters = remember { ArtworkPosters() }
+    fun open(work: Work, from: String, version: String? = null) {
+        val route = if (version == null) "work/" + work.id else "work/" + work.id + "/" + version
+        if (route == stack.last()) return
+        cards[route] = work
+        if (anchor.matches(from, work.id)) origins[route] = from else origins.remove(route)
+        stack = ArrayList(stack.filter { it != route } + route)
     }
     fun back() {
         if (stack.size > 1) stack = ArrayList(stack.dropLast(1))
     }
-    LaunchedEffect(incoming) { if (incoming != null) { if (stack.last() != incoming) stack = ArrayList(stack.filter { it != incoming } + incoming); consume() } }
-    LaunchedEffect(stack) {
-        val active = stack.drop(1).map { it.substringAfter('/').substringBefore('/') }.toSet()
-        cards.keys.retainAll(active)
+    LaunchedEffect(incoming) {
+        if (incoming != null) {
+            if (stack.last() != incoming) {
+                origins.remove(incoming)
+                stack = ArrayList(stack.filter { it != incoming } + incoming)
+            }
+            consume()
+        }
     }
+    val motion = rememberMotionEnabled()
     var leftInWindow by remember { mutableFloatStateOf(0f) }
     BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { leftInWindow = it.positionInWindow().x }) {
         val density = LocalDensity.current
@@ -122,22 +133,55 @@ private fun Gallery(repository: PrompixRepository, incoming: String?, hinge: and
         val split = if (canSplitAtHinge && left != null) {
             if (LocalLayoutDirection.current == LayoutDirection.Rtl) maxWidth - left - gap else left
         } else null
-        val strategy = remember(wide, split, gap) { GalleryLayout(wide, split, gap) }
-        NavDisplay(backStack = stack, onBack = ::back, sceneStrategy = strategy, entryProvider = { route ->
-            if (route == "gallery") {
-                NavEntry(route) {
-                    Explore(repository, ::show, onTheme) { work, version -> cards[work.id] = work; open(work.id, version) }
+        val strategy = remember(wide, split, gap, motion) { GalleryLayout(wide, split, gap, motion) }
+        val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
+        SharedTransitionLayout(Modifier.fillMaxSize()) {
+            val shared = this
+            NavDisplay(
+                backStack = stack,
+                onBack = ::back,
+                sceneStrategy = strategy,
+                transitionSpec = { galleryPush(motion && !wide, direction) },
+                popTransitionSpec = { galleryPop(motion && !wide, direction) },
+                predictivePopTransitionSpec = { edge ->
+                    galleryPop(motion && !wide, if (edge == NavigationEvent.EDGE_RIGHT) -1 else 1)
+                },
+                entryProvider = { route ->
+                    NavEntry(route) {
+                        // Keep the outgoing card through the entire pop, including a cancelled back gesture.
+                        DisposableEffect(route) {
+                            onDispose {
+                                if (route !in stack) {
+                                    cards.remove(route)
+                                    origins.remove(route)?.let { from ->
+                                        posters.release(from, route.substringAfter('/').substringBefore('/'))
+                                    }
+                                }
+                            }
+                        }
+                        CompositionLocalProvider(
+                            LocalGalleryBackEnabled provides (route == stack.last()),
+                            LocalGalleryMotionEnabled provides motion,
+                            LocalGalleryTwoPane provides wide,
+                            LocalArtworkNavigation provides if (motion && !wide)
+                                ArtworkNavigation(shared, route, origins[route], posters) { id, action -> anchor.open(route, id, action) } else null
+                        ) {
+                            when {
+                                route == "gallery" -> Explore(repository, { open(it, route) }, onTheme) { work, version ->
+                                    open(work, route, version)
+                                }
+                                route.startsWith("daily/") -> DailyIssueScreen(repository, route.substringAfter('/'),
+                                    ::back, { open(it, route) })
+                                else -> {
+                                    val id = route.substringAfter('/').substringBefore('/')
+                                    Reader(cards[route] ?: Work(id = id), repository, ::back,
+                                        { open(it, route) }, initialVersionId = route.split('/').getOrNull(2))
+                                }
+                            }
+                        }
+                    }
                 }
-            } else if (route.startsWith("daily/")) {
-                NavEntry(route) { DailyIssueScreen(repository, route.substringAfter('/'), ::back, ::show) }
-            } else {
-                val id = route.substringAfter('/').substringBefore('/')
-                val version = route.split('/').getOrNull(2)
-                NavEntry(route) {
-                    val card = cards[id] ?: Work(id = id)
-                    Reader(card, repository, ::back, ::show, initialVersionId = version)
-                }
-            }
-        })
+            )
+        }
     }
 }

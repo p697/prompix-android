@@ -25,6 +25,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ai.prompix.android.R
+import ai.prompix.android.LocalGalleryBackEnabled
 import ai.prompix.android.data.*
 import coil3.compose.AsyncImage
 import java.time.LocalDate
@@ -65,7 +66,7 @@ fun DailyIssueScreen(repository: PrompixRepository, date: String, onBack: () -> 
             else -> onBack()
         }
     }
-    BackHandler(screen != "issue", onBack = ::back)
+    BackHandler(LocalGalleryBackEnabled.current && screen != "issue", onBack = ::back)
     var lastRequest by remember(date) { mutableIntStateOf(-1) }
     if (screen == "archive") {
         LaunchedEffect(request) {
@@ -144,12 +145,12 @@ fun DailyIssueScreen(repository: PrompixRepository, date: String, onBack: () -> 
                     issue == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
                     else -> {
                         val works = issue.items.filter(library::visible)
-                        LazyVerticalGrid(columns = GridCells.Adaptive(145.dp), contentPadding = PaddingValues(12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        LazyVerticalGrid(columns = GridCells.Adaptive(145.dp), contentPadding = PaddingValues(horizontal = GallerySpacing.page, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(GallerySpacing.gap), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                             item(span = { GridItemSpan(maxLineSpan) }) {
                                 Column {
-                                    Text(displayDate(issue.date), style = MaterialTheme.typography.labelMedium)
-                                    Text(issue.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
+                                    Text(displayDate(issue.date), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(issue.title, Modifier.padding(top = 4.dp).semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
                                 }
                             }
                             items(works.size, key = { works[it].id }) { index ->

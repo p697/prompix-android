@@ -53,6 +53,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import ai.prompix.android.R
+import ai.prompix.android.LocalGalleryBackEnabled
+import ai.prompix.android.rememberMotionEnabled
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -68,7 +70,7 @@ internal fun WelcomeTour(initialInterests: Set<String> = emptySet(), saving: Boo
     var step by rememberSaveable { mutableIntStateOf(0) }
     var front by rememberSaveable { mutableIntStateOf(0) }
     var selected by rememberSaveable { mutableStateOf(initialInterests.filter { it in interestLabels }.take(3)) }
-    val motion = welcomeMotionEnabled()
+    val motion = rememberMotionEnabled()
     var preparingDeal by remember { mutableStateOf(false) }
     LaunchedEffect(preparingDeal) {
         if (preparingDeal) {
@@ -79,7 +81,7 @@ internal fun WelcomeTour(initialInterests: Set<String> = emptySet(), saving: Boo
             preparingDeal = false
         }
     }
-    BackHandler(step == 1) { if (!saving) step = 0 }
+    BackHandler(step == 1 && LocalGalleryBackEnabled.current) { if (!saving) step = 0 }
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         // The shared-element overlay is a child of this clip. The bottom controls remain in their own plane.
         Box(Modifier.widthIn(max = 620.dp).fillMaxWidth().weight(1f).clipToBounds()) {

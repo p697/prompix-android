@@ -1,5 +1,15 @@
 package ai.prompix.android.reader
 
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -17,6 +27,9 @@ import androidx.compose.ui.unit.dp
 import ai.prompix.android.discover.LocalRecommendations
 import ai.prompix.android.discover.LocalAction
 import ai.prompix.android.R
+import ai.prompix.android.artworkPlaceholder
+import ai.prompix.android.artworkOpen
+import ai.prompix.android.workArtworkSource
 import ai.prompix.android.data.*
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
@@ -25,7 +38,10 @@ import kotlinx.coroutines.CancellationException
 internal fun NameDialog(label: Int, initial: String, busy: Boolean, dismiss: () -> Unit, submit: (String) -> Unit) {
     var name by rememberSaveable { mutableStateOf(initial) }
     AlertDialog(onDismissRequest = dismiss, title = { Text(stringResource(label)) },
-        text = { OutlinedTextField(name, { if (it.length <= 100) name = it }, singleLine = true, label = { Text(stringResource(R.string.reader_name)) }) },
+        text = { OutlinedTextField(name, { if (it.length <= 100) name = it }, singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { if (!busy && name.isNotBlank()) submit(name.trim()) }),
+            label = { Text(stringResource(R.string.reader_name)) }) },
         dismissButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.reader_cancel)) } },
         confirmButton = { TextButton(enabled = name.isNotBlank() && !busy, onClick = { submit(name.trim()) }) { Text(stringResource(R.string.reader_save)) } })
 }
@@ -37,28 +53,44 @@ internal fun DeckSheet(work: Work, library: LibraryState, saved: Boolean, busy: 
     val learning = LocalRecommendations.get(androidx.compose.ui.platform.LocalContext.current)
     var creating by rememberSaveable { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = dismiss) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 14.dp)) {
-            Text(stringResource(R.string.reader_collections), style = MaterialTheme.typography.titleLarge)
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                work.previewUrl?.let { url ->
+                    AsyncImage(url, null, Modifier.size(52.dp).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.reader_collections), Modifier.semantics { heading() },
+                        style = MaterialTheme.typography.titleLarge)
+                    Text(work.title, style = MaterialTheme.typography.bodyMedium, maxLines = 2,
+                        overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
             library.decks.forEach { deck ->
                 val included = work.id in deck.workIds
                 ListItem(headlineContent = { Text(deck.name) }, trailingContent = { Checkbox(included, onCheckedChange = null) },
-                    modifier = Modifier.clickable(enabled = !busy, role = androidx.compose.ui.semantics.Role.Checkbox) {
+                    colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                    modifier = Modifier.toggleable(value = included, enabled = !busy, role = Role.Checkbox) { member ->
                         change {
-                            repo.setDeckMember(deck.id, work, !included)
-                            if (!saved && !included) learning.record(work, LocalAction.SAVED)
+                            repo.setDeckMember(deck.id, work, member)
+                            if (!saved && member) learning.record(work, LocalAction.SAVED)
                         }
                     })
             }
-            TextButton(enabled = !busy, onClick = { creating = true }) { Text(stringResource(R.string.reader_new_collection)) }
-            if (saved) TextButton(enabled = !busy, onClick = { change { repo.unsave(work.id); learning.record(work, LocalAction.UNSAVED); dismiss() } }) {
-                Text(stringResource(R.string.reader_unsave))
-            } else Button(enabled = !busy, onClick = { change { repo.save(work); learning.record(work, LocalAction.SAVED); dismiss() } }) { Text(stringResource(R.string.reader_save)) }
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                TextButton(enabled = !busy, onClick = { creating = true }) { Text(stringResource(R.string.reader_new_collection)) }
+                if (saved) OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = {
+                    change { repo.unsave(work.id); learning.record(work, LocalAction.UNSAVED); dismiss() }
+                }) { Text(stringResource(R.string.reader_unsave)) }
+                else Button(modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = {
+                    change { repo.save(work); learning.record(work, LocalAction.SAVED); dismiss() }
+                }) { Text(stringResource(R.string.reader_save)) }
+            }
         }
     }
     if (creating) NameDialog(R.string.reader_new_collection, "", busy, { creating = false }) { title ->
         change {
-            val deck = repo.createDeck(title)
-            repo.setDeckMember(deck, work, true)
+            repo.createDeck(title, firstWork = work)
             if (!saved) learning.record(work, LocalAction.SAVED)
             creating = false
         }
@@ -112,9 +144,15 @@ internal fun RelatedWorks(id: String, query: FeedQuery, repo: PrompixRepository,
         if (failed) TextButton(onClick = { attempt++ }, modifier = Modifier.padding(horizontal = 12.dp)) { Text(stringResource(R.string.reader_retry)) }
         else LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(visible, key = { it.id }) { item ->
-                OutlinedCard(onClick = { onOpen(item) }, modifier = Modifier.width(160.dp)) {
-                    if (!item.previewUrl.isNullOrEmpty()) AsyncImage(item.previewUrl, null,
-                        Modifier.fillMaxWidth().height(124.dp), contentScale = ContentScale.Crop)
+                var decoded by remember(item.previewUrl) { mutableStateOf<coil3.Image?>(null) }
+                val returning = artworkPlaceholder(item.id, source = true)
+                OutlinedCard(onClick = artworkOpen(item.id, decoded) { onOpen(item) }, modifier = Modifier.width(160.dp)) {
+                    if (!item.previewUrl.isNullOrEmpty()) Box(Modifier.fillMaxWidth().height(124.dp).workArtworkSource(item.id)) {
+                        if (decoded == null && returning != null) androidx.compose.foundation.Image(returning, null,
+                            Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                        AsyncImage(item.previewUrl, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
+                            onSuccess = { decoded = it.result.image })
+                    }
                     Text(item.title, Modifier.padding(10.dp), maxLines = 2, overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.bodyMedium)
                 }
@@ -149,18 +187,19 @@ internal fun FilteredWorks(title: String, query: FeedQuery, repo: PrompixReposit
     }
     val visible = cards.filter { it.id != excluding && library.allows(it) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        androidx.compose.foundation.lazy.LazyColumn(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp)) {
-            item { Text(title, style = MaterialTheme.typography.titleLarge) }
+        androidx.compose.foundation.lazy.LazyColumn(contentPadding = PaddingValues(vertical = 12.dp)) {
+            item { Text(title, Modifier.padding(horizontal = 16.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge) }
             items(visible, key = { it.id }) { work ->
                 ListItem(headlineContent = { Text(work.title, maxLines = 3, overflow = TextOverflow.Ellipsis) },
-                    leadingContent = work.previewUrl?.let { image -> { AsyncImage(image, null, Modifier.size(56.dp), contentScale = ContentScale.Crop) } },
+                    colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                    leadingContent = work.previewUrl?.let { image -> { AsyncImage(image, null, Modifier.size(56.dp).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop) } },
                     modifier = Modifier.clickable { onOpen(work) })
             }
             item {
                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                 else if (failed || cursor != null) TextButton(onClick = { request++ }) {
                     Text(stringResource(if (failed) R.string.reader_retry else R.string.reader_more))
-                } else if (visible.isEmpty()) Text(stringResource(R.string.reader_no_works))
+                } else if (visible.isEmpty()) Text(stringResource(R.string.reader_no_works), Modifier.padding(16.dp))
             }
         }
     }

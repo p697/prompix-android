@@ -159,13 +159,25 @@ class OfflineLibraryTest {
         }
     }
 
+    @Test fun withdrawnFirstWorkRollsBackTheNewCollection() {
+        runBlocking {
+            val work = repo.detail(workId)
+            removed = true
+            repo.syncRemovals()
+            try {
+                repo.createDeck("Ideas", firstWork = work)
+                fail("A withdrawn work must not leave an empty collection")
+            } catch (e: ContentUnavailable) { assertEquals(410, e.status) }
+            assertTrue(repo.library.first().decks.isEmpty())
+        }
+    }
+
     @Test fun savedDetailSurvivesRelaunchAndOfflineRemovalWinsEverywhere() {
         runBlocking {
             val query = FeedQuery(kind = "image")
             assertEquals("page-two", repo.feed(query).nextCursor)
             val work = repo.detail(workId)
-            val deck = repo.createDeck("Ideas")
-            repo.setDeckMember(deck, work, true)
+            repo.createDeck("Ideas", firstWork = work)
             val version = repo.createVersion(work, "My version", "First draft")
             repo.updateVersion(version, "Revision two")
             db.close()
