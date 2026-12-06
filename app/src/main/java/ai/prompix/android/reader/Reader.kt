@@ -25,10 +25,12 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.Layout
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.net.toUri
@@ -39,14 +41,12 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ai.prompix.android.discover.facetName
 import ai.prompix.android.discover.LocalRecommendations
 import ai.prompix.android.discover.LocalAction
 import ai.prompix.android.review.PlayReview
 import ai.prompix.android.R
 import ai.prompix.android.data.*
-import coil3.compose.AsyncImage
 import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
@@ -73,57 +73,99 @@ private fun openWeb(context: Context, url: String): Boolean {
     catch (_: android.content.ActivityNotFoundException) { false }
 }
 
+data class ReaderSnapshot(val requestedLocale: String, val work: Work)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Reader(work: Work, repository: PrompixRepository, onBack: () -> Unit, onOpen: (Work) -> Unit,
-           initialVersionId: String? = null) {
-    key(work.id) { WorkReader(work, repository, onBack, onOpen, initialVersionId) }
+fun Reader(work: Work, repository: PrompixRepository, library: LibraryState, onBack: () -> Unit, onOpen: (Work) -> Unit,
+           initialVersionId: String? = null, initialDetail: ReaderSnapshot? = null, onResolved: (ReaderSnapshot?) -> Unit = {}) {
+    key(work.id) { WorkReader(work, repository, library, onBack, onOpen, initialVersionId, initialDetail, onResolved) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun WorkReader(work: Work, repo: PrompixRepository, onBack: () -> Unit, onOpen: (Work) -> Unit, initialVersionId: String?) {
+private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryState, onBack: () -> Unit, onOpen: (Work) -> Unit, initialVersionId: String?,
+                       initialDetail: ReaderSnapshot?, onResolved: (ReaderSnapshot?) -> Unit) {
     val context = LocalContext.current
     val activity = LocalActivity.current as? ComponentActivity
     val scope = rememberCoroutineScope()
-    val library by repo.library.collectAsStateWithLifecycle(initialValue = LibraryState())
     val appLocale = LocalConfiguration.current.locales[0]
     var languageOverride by rememberSaveable { mutableStateOf<String?>(null) }
     val locale = languageOverride ?: contentLocale(appLocale)
     var attempt by remember { mutableIntStateOf(0) }
-    var detail by remember { mutableStateOf(work.takeIf { it.prompt.isNotBlank() }) }
-    var loadedLocale by remember { mutableStateOf(detail?.locale) }
-    var loading by remember { mutableStateOf(false) }
-    var loadFailure by remember { mutableStateOf(false) }
-    var gone by remember { mutableStateOf(false) }
-    val displayedRevision = detail?.revision ?: work.revision
-    val removed = work.id in library.removed || library.missingRevisions[work.id] == displayedRevision || gone
-    LaunchedEffect(work.id, locale, work.revision, attempt, removed) {
-        if (!removed) {
-            loadFailure = false
-            loading = true
-            try {
-                if (detail == null || loadedLocale != locale) {
-                    repo.cachedDetail(work.id, work.revision.takeIf(String::isNotBlank), locale)?.let {
-                        detail = it
-                        loadedLocale = it.locale
-                    }
-                }
-                detail = repo.detail(work.id, work.revision.takeIf { it.isNotBlank() }, locale)
-                loadedLocale = detail?.locale
-            } catch (e: CancellationException) { throw e }
-              catch (e: ContentUnavailable) {
-                if (e.status in listOf(404, 410)) { gone = true; detail = null } else loadFailure = true
-            } catch (_: Exception) { loadFailure = true }
-              finally { loading = false }
-        }
-    }
-    val media = detail ?: work
-    val metadata = remember(media, appLocale) { readingMetadata(media, appLocale) }
-    val ready = detail != null && !removed
+    val report by rememberUpdatedState(onResolved)
     val versions = library.versions.filter { it.workId == work.id }
     var selectedId by rememberSaveable { mutableStateOf(initialVersionId) }
     val selected = versions.firstOrNull { it.id == selectedId }
+    // A recreated entry has only its route. Restore public layout scalars and fetch that exact revision.
+    var openingRevision by rememberSaveable { mutableStateOf(work.revision) }
+    val revision = remember(work.id, work.revision) {
+        work.revision.ifBlank { openingRevision }.ifBlank { selected?.work?.revision.orEmpty() }.takeIf(String::isNotBlank)
+    }
+    var openingRatio by rememberSaveable { mutableStateOf(work.takeIf { it.hasArtwork }?.mediaRatio) }
+    var openingTitle by rememberSaveable { mutableStateOf(work.takeIf { it.hasArtwork }?.title?.take(512)) }
+    val openingSnapshot = remember {
+        initialDetail?.takeIf { it.requestedLocale == locale && it.work.id == work.id &&
+            (revision == null || it.work.revision == revision) }
+    }
+    val localOpening = remember {
+        (selected?.work ?: library.works.firstOrNull { it.id == work.id })?.takeIf {
+            it.prompt.isNotBlank() && (it.revision == revision || (revision == null && selected != null)) &&
+                (it.locale == locale || it.locale == "original")
+        }
+    }
+    var detail by remember { mutableStateOf(openingSnapshot?.work ?: work.takeIf { it.prompt.isNotBlank() } ?: localOpening) }
+    var openingMedia by remember {
+        mutableStateOf(listOfNotNull(work, openingSnapshot?.work, localOpening).firstOrNull { it.hasArtwork })
+    }
+    var requestedDetailLocale by remember { mutableStateOf(openingSnapshot?.requestedLocale ?: detail?.locale) }
+    var loadedLocale by remember { mutableStateOf(detail?.locale) }
+    var loadFailure by remember { mutableStateOf(false) }
+    var gone by remember { mutableStateOf(false) }
+    val displayedRevision = detail?.revision ?: revision.orEmpty()
+    val removed = work.id in library.removed || library.missingRevisions[work.id] == displayedRevision || gone
+    LaunchedEffect(work.id, locale, revision, attempt, removed) {
+        if (removed) {
+            report(null)
+        } else {
+            loadFailure = false
+            fun resolve(value: Work) {
+                if (revision == null) openingRevision = value.revision
+                if (openingMedia?.revision?.takeIf(String::isNotBlank)?.let { it != value.revision } == true) openingMedia = null
+                if (openingMedia == null && value.hasArtwork) openingMedia = value
+                detail = value
+                loadedLocale = value.locale
+                requestedDetailLocale = locale
+                report(ReaderSnapshot(locale, value))
+            }
+            try {
+                if (detail == null || requestedDetailLocale != locale) {
+                    repo.cachedDetail(work.id, revision, locale)?.let(::resolve)
+                }
+                resolve(repo.detail(work.id, revision, locale))
+            } catch (e: CancellationException) { throw e }
+              catch (e: ContentUnavailable) {
+                if (e.status in listOf(404, 410)) { gone = true; detail = null; report(null) } else loadFailure = true
+            } catch (_: Exception) { loadFailure = true }
+        }
+    }
+    val media = detail ?: work
+    // Feed and detail may describe the same poster at different proportions. Keep the opening frame.
+    val entrance = openingMedia ?: media
+    SideEffect {
+        if (openingRevision.isBlank() && media.revision.isNotBlank()) openingRevision = media.revision
+        if (openingRatio == null && entrance.hasArtwork) {
+            openingRatio = entrance.mediaRatio
+            openingTitle = entrance.title.take(512)
+        }
+    }
+    val frameRatio = openingRatio ?: entrance.mediaRatio
+    val artwork = remember(media, entrance, frameRatio) {
+        media.copy(aspectRatio = frameRatio, imageUrl = media.imageUrl ?: entrance.imageUrl,
+            images = media.images.ifEmpty { entrance.images })
+    }
+    val metadata = remember(media, appLocale) { readingMetadata(media, appLocale) }
+    val ready = detail != null && !removed
     val prompt = selected?.text ?: detail?.prompt.orEmpty()
     val template = remember(selected, media, prompt) {
         selected?.template ?: if (selected == null) {
@@ -173,7 +215,7 @@ private fun WorkReader(work: Work, repo: PrompixRepository, onBack: () -> Unit, 
     var coverHeight by remember(work.id) { mutableIntStateOf(0) }
     val creator = media.creator
     ReaderScaffold(
-        state = state, coverHeight = coverHeight, hasArtwork = !removed && (!media.imageUrl.isNullOrBlank() || media.images.any(String::isNotBlank)),
+        state = state, coverHeight = coverHeight, hasArtwork = !removed && (!artwork.imageUrl.isNullOrBlank() || artwork.images.any(String::isNotBlank)),
         title = media.title, onBack = onBack, snackbar = snackbar,
         actions = { buttons ->
             if (!removed) {
@@ -197,13 +239,13 @@ private fun WorkReader(work: Work, repo: PrompixRepository, onBack: () -> Unit, 
                 }
             }
         },
-        bottomBar = { if (ready) Surface(tonalElevation = 2.dp) {
+        bottomBar = { if (!removed) Surface(tonalElevation = 2.dp) {
             Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(enabled = prompt.isNotBlank() || selected != null, onClick = { editor(false) }, modifier = Modifier.weight(1f)) {
+                OutlinedButton(enabled = ready && (prompt.isNotBlank() || selected != null), onClick = { editor(false) }, modifier = Modifier.weight(1f)) {
                     Text(stringResource(if (selected == null) R.string.reader_write else R.string.reader_edit))
                 }
-                Button(enabled = prompt.isNotBlank(), onClick = { copied = copyPrompt(context, prompt, selected != null)
+                Button(enabled = ready && prompt.isNotBlank(), onClick = { copied = copyPrompt(context, prompt, selected != null)
                     if (copied) {
                         LocalRecommendations.get(context).record(media, LocalAction.COPIED)
                         activity?.let { scope.launch { PlayReview.afterDetailCopy(it) } }
@@ -218,23 +260,38 @@ private fun WorkReader(work: Work, repo: PrompixRepository, onBack: () -> Unit, 
             Box(Modifier.fillMaxSize().padding(insets), contentAlignment = Alignment.Center) {
                 Text(stringResource(R.string.reader_unavailable), Modifier.padding(24.dp), style = MaterialTheme.typography.titleLarge)
             }
-        } else ReaderLayout(media, state, Modifier.fillMaxSize().padding(insets), ready,
-            onRetry = if (loadFailure) ({ attempt++ }) else null, onCoverMeasured = { coverHeight = it }, hasVersionRow = versions.isNotEmpty(), title = {
+        } else if (!ready && !work.hasArtwork) {
+            // A cold link or a card without a poster cannot tell us where the heading will be yet.
+            Box(Modifier.fillMaxSize().padding(insets), contentAlignment = Alignment.Center) {
+                if (loadFailure) TextButton(onClick = { attempt++ }) { Text(stringResource(R.string.reader_retry_load)) }
+                else CircularProgressIndicator()
+            }
+        } else ReaderLayout(artwork, state, Modifier.fillMaxSize().padding(insets), ready,
+            onRetry = if (loadFailure) ({ attempt++ }) else null, onCoverMeasured = { coverHeight = it }, hasVersionRow = versions.isNotEmpty(), entranceTitle = openingTitle ?: entrance.title.take(512), title = {
             Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 val model = modelLabel(media.model, media.modelFamily)
                 val generic = if (model == null) genericModelLabel(media.model) else null
-                if (model != null || generic != null || metadata.parameters.isNotEmpty()) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.Center) {
-                        if (model != null) Text(model, modifier = Modifier.clickable(role = androidx.compose.ui.semantics.Role.Button) {
-                            if (modelLabel(media.model, null) != null) filter("model", media.model, model)
-                            else media.modelFamily?.let { filter("modelFamily", it, model) }
-                        }.heightIn(min = 48.dp).wrapContentHeight(), style = MaterialTheme.typography.labelMedium,
-                            fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (generic != null) Text(stringResource(generic), modifier = Modifier.align(Alignment.CenterVertically),
-                            style = MaterialTheme.typography.labelMedium, fontFamily = FontFamily.Monospace,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (metadata.parameters.isNotEmpty()) Text(metadata.parameters.joinToString(" · "),
-                            modifier = Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.labelMedium,
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (model != null) Text(model, modifier = Modifier.clickable(role = androidx.compose.ui.semantics.Role.Button) {
+                        if (modelLabel(media.model, null) != null) filter("model", media.model, model)
+                        else media.modelFamily?.let { filter("modelFamily", it, model) }
+                    }.heightIn(min = 48.dp).wrapContentHeight(), style = MaterialTheme.typography.labelMedium,
+                        fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (generic != null) Text(stringResource(generic), modifier = Modifier.align(Alignment.CenterVertically),
+                        style = MaterialTheme.typography.labelMedium, fontFamily = FontFamily.Monospace,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (metadata.parameters.isNotEmpty()) Text(metadata.parameters.joinToString(" · "),
+                        modifier = Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.labelMedium,
+                        fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (model == null && generic == null && metadata.parameters.isEmpty()) {
+                        val kind = when (media.kind) {
+                            "image" -> R.string.discover_image
+                            "video" -> R.string.discover_video
+                            "game" -> R.string.discover_game
+                            else -> R.string.reader_information
+                        }
+                        Text(stringResource(kind), style = MaterialTheme.typography.labelMedium,
                             fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -242,26 +299,27 @@ private fun WorkReader(work: Work, repo: PrompixRepository, onBack: () -> Unit, 
                     fontWeight = FontWeight.SemiBold)
             }
         }) {
-            if (loadFailure) item("retry") { TextButton(onClick = { attempt++ }, modifier = Modifier.padding(horizontal = 12.dp)) {
-                Text(stringResource(R.string.reader_retry_load))
-            } } else if (loading) item("loading") { LinearProgressIndicator(Modifier.fillMaxWidth().padding(20.dp)) }
-            if (ready) {
-                item("prompt") {
-                    Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(stringResource(R.string.reader_prompt), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, fontFamily = FontFamily.Monospace)
-                            if (selected == null) Box {
-                                TextButton(onClick = { languagesOpen = true }) {
-                                    Text(languageName(loadedLocale ?: locale)); Icon(Icons.Filled.ArrowDropDown, null)
+            item("prompt") {
+                Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.reader_prompt), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, fontFamily = FontFamily.Monospace)
+                        if (selected == null) Box {
+                            TextButton(enabled = ready, onClick = { languagesOpen = true }) {
+                                ReaderLanguageLabel(loadedLocale ?: locale, locale)
+                                Icon(Icons.Filled.ArrowDropDown, null)
+                            }
+                            DropdownMenu(languagesOpen, { languagesOpen = false }) {
+                                (listOf("original") + media.languages + (loadedLocale ?: locale)).distinct().forEach { code ->
+                                    DropdownMenuItem({ Text(languageName(code)) }, onClick = { languageOverride = code; languagesOpen = false; attempt++ })
                                 }
-                                DropdownMenu(languagesOpen, { languagesOpen = false }) {
-                                    (listOf("original") + media.languages + (loadedLocale ?: locale)).distinct().forEach { code ->
-                                        DropdownMenuItem({ Text(languageName(code)) }, onClick = { languageOverride = code; languagesOpen = false; attempt++ })
-                                    }
-                                }
-                            } else TextButton(onClick = { sheet = "version-actions" }) { Text(stringResource(R.string.reader_manage)) }
-                        }
+                            }
+                        } else TextButton(enabled = ready, onClick = { sheet = "version-actions" }) { Text(stringResource(R.string.reader_manage)) }
+                    }
+                    if (!ready) {
+                        if (loadFailure) TextButton(onClick = { attempt++ }) { Text(stringResource(R.string.reader_retry_load)) }
+                        else LinearProgressIndicator(Modifier.fillMaxWidth())
+                    } else {
                         if (versions.isNotEmpty()) LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             item { FilterChip(selected == null, { selectedId = null }, { Text(stringResource(R.string.reader_original)) }) }
                             items(versions, key = { it.id }) { version ->
@@ -300,6 +358,11 @@ private fun WorkReader(work: Work, repo: PrompixRepository, onBack: () -> Unit, 
                         }
                     }
                 }
+            }
+            if (ready) {
+                if (loadFailure) item("retry") { TextButton(onClick = { attempt++ }, modifier = Modifier.padding(horizontal = 12.dp)) {
+                    Text(stringResource(R.string.reader_retry_load))
+                } }
                 item("attribution") {
                     HorizontalDivider(Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp))
                     ListItem(headlineContent = { Text(metadata.credit ?: stringResource(R.string.reader_information)) },
@@ -380,7 +443,7 @@ private fun WorkReader(work: Work, repo: PrompixRepository, onBack: () -> Unit, 
 
 @Composable
 internal fun ReaderLayout(work: Work, state: LazyListState, modifier: Modifier, detailReady: Boolean,
-                          onRetry: (() -> Unit)?, onCoverMeasured: (Int) -> Unit = {}, hasVersionRow: Boolean = false, title: @Composable () -> Unit, content: LazyListScope.() -> Unit) {
+                          onRetry: (() -> Unit)?, onCoverMeasured: (Int) -> Unit = {}, hasVersionRow: Boolean = false, entranceTitle: String = work.title, title: @Composable () -> Unit, content: LazyListScope.() -> Unit) {
     val hasMedia = work.hasArtwork
     val restoringPosition = remember(state) { state.firstVisibleItemIndex != 0 || state.firstVisibleItemScrollOffset != 0 }
     // A one-row loading list would clamp a restored position before the real rows exist.
@@ -413,29 +476,22 @@ internal fun ReaderLayout(work: Work, state: LazyListState, modifier: Modifier, 
             val bodyLine = with(LocalDensity.current) { MaterialTheme.typography.bodyLarge.lineHeight.toDp() }
             // Prompt section top inset, language control, row gap and two body lines.
             val promptSpace = 14.dp + 48.dp + 8.dp + bodyLine * 2 + if (hasVersionRow) 56.dp else 0.dp
+            val measure = rememberTextMeasurer()
+            val density = LocalDensity.current
+            val headingWidth = with(density) { (maxWidth - 40.dp).roundToPx().coerceAtLeast(1) }
+            val style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold)
+            val titleHeight = with(density) {
+                measure.measure(entranceTitle, style, constraints = Constraints(maxWidth = headingWidth)).size.height.toDp()
+            }
+            val minimum = minOf(112.dp, viewportHeight * .22f)
+            val portraitLimit = (viewportHeight - promptSpace - 16.dp - 48.dp - 6.dp - titleHeight)
+                .coerceIn(minimum, coverHeight)
             LazyColumn(state = state, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
                 // The first key is stable when a card gains artwork from its detail response.
                 item("heading") {
-                    if (compactPortrait && hasMedia) {
-                        // Measure the real localized heading before sizing the cover in the same layout pass.
-                        Layout(content = {
-                            Box {
-                                WorkMedia(work, coverHeight, fillPortrait = true,
-                                    modifier = Modifier.onSizeChanged { onCoverMeasured(it.height) })
-                            }
-                            Box { title() }
-                        }) { children, limits ->
-                            val heading = children[1].measure(limits)
-                            val room = (viewportHeight - promptSpace).roundToPx() - heading.height
-                            val minimum = minOf(112.dp, viewportHeight * .22f).roundToPx()
-                            val cover = children[0].measure(limits.copy(maxHeight = room.coerceIn(minimum, coverHeight.roundToPx())))
-                            layout(limits.maxWidth, cover.height + heading.height) {
-                                cover.placeRelative(0, 0)
-                                heading.placeRelative(0, cover.height)
-                            }
-                        }
-                    } else Column {
-                        if (hasMedia) WorkMedia(work, coverHeight)
+                    Column {
+                        if (hasMedia) WorkMedia(work, if (compactPortrait) portraitLimit else coverHeight,
+                            fillPortrait = compactPortrait, modifier = Modifier.onSizeChanged { onCoverMeasured(it.height) })
                         title()
                     }
                 }
@@ -451,6 +507,22 @@ private fun genericModelLabel(rawName: String): Int? = when (rawName.trim().lowe
     "通用文本模型", "text model" -> R.string.reader_text_model
     "通用代码模型", "code model" -> R.string.reader_code_model
     else -> null
+}
+
+/** A locale request can return original text. Reserve the two possible labels before the response. */
+@Composable
+private fun ReaderLanguageLabel(applied: String, requested: String) {
+    val text = languageName(applied)
+    val requestedName = languageName(requested)
+    val original = stringResource(R.string.reader_original)
+    val style = LocalTextStyle.current
+    val measure = rememberTextMeasurer()
+    val width = with(LocalDensity.current) {
+        maxOf(measure.measure(requestedName, style).size.width,
+            measure.measure(original, style).size.width, measure.measure(text, style).size.width).toDp()
+    }
+    Text(text, Modifier.widthIn(min = width), maxLines = 1, overflow = TextOverflow.Ellipsis,
+        textAlign = androidx.compose.ui.text.style.TextAlign.End)
 }
 
 @Composable

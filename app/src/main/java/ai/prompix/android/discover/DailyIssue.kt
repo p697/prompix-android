@@ -16,6 +16,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.ViewModel
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -23,17 +26,18 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ai.prompix.android.R
 import ai.prompix.android.LocalGalleryBackEnabled
 import ai.prompix.android.data.*
 import coil3.compose.AsyncImage
+import java.io.IOException
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 
 internal fun Issue.homeEligible(library: LibraryState, today: LocalDate = LocalDate.now()): Boolean {
@@ -45,19 +49,40 @@ private fun displayDate(date: String): String = runCatching {
     LocalDate.parse(date).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.getDefault()))
 }.getOrDefault(date)
 
+/** One open edition and its two-week archive. Screen and scroll state stay with their navigation entry. */
+private class IssueVisit(val today: LocalDate) {
+    val archive = mutableStateListOf<Issue>()
+    var before = today
+    var oldestReached by mutableStateOf(false)
+    var failed by mutableStateOf(false)
+    var request by mutableIntStateOf(0)
+    var completed = -1
+    var rootIssue: Issue? = null
+    var pastIssue: Pair<String, Issue>? = null
+}
+
+private data class IssueVisitKey(val entry: String, val date: String, val locale: String, val today: LocalDate)
+
+private class IssueVisits : ViewModel() {
+    private val recent = LinkedHashMap<IssueVisitKey, IssueVisit>(2, .75f, true)
+    fun get(key: IssueVisitKey): IssueVisit = recent.getOrPut(key) { IssueVisit(key.today) }.also {
+        if (recent.size > 2) recent.remove(recent.keys.first())
+    }
+}
+
 @Composable
-fun DailyIssueScreen(repository: PrompixRepository, date: String, onBack: () -> Unit, onOpen: (Work) -> Unit) {
-    val library by repository.library.collectAsStateWithLifecycle(initialValue = LibraryState())
+fun DailyIssueScreen(repository: PrompixRepository, library: LibraryState, date: String, onBack: () -> Unit, onOpen: (Work) -> Unit) {
     var screen by rememberSaveable(date) { mutableStateOf("issue") }
     var selectedDate by rememberSaveable(date) { mutableStateOf(date) }
     val prefs = LocalContext.current.getSharedPreferences("daily-issues", Context.MODE_PRIVATE)
     var seen by remember { mutableStateOf(prefs.getStringSet("seen", emptySet()).orEmpty().toSet()) }
-    val found = remember(date) { mutableStateListOf<Issue>() }
-    var before by remember(date) { mutableStateOf(LocalDate.now()) }
-    var oldestReached by remember(date) { mutableStateOf(false) }
-    var failed by remember(date) { mutableStateOf(false) }
-    var loading by remember(date) { mutableStateOf(false) }
-    var request by remember(date) { mutableIntStateOf(0) }
+    val locale = contentLocale(LocalConfiguration.current.locales[0])
+    val entry = rememberSaveable(date) { UUID.randomUUID().toString() }
+    val key = IssueVisitKey(entry, date, locale, LocalDate.now())
+    val visits = viewModel<IssueVisits> { IssueVisits() }
+    val visit = remember(visits, key) { visits.get(key) }
+    val found = visit.archive
+    var loading by remember(visit) { mutableStateOf(false) }
     val holder = rememberSaveableStateHolder()
     fun back() {
         when (screen) {
@@ -67,29 +92,29 @@ fun DailyIssueScreen(repository: PrompixRepository, date: String, onBack: () -> 
         }
     }
     BackHandler(LocalGalleryBackEnabled.current && screen != "issue", onBack = ::back)
-    var lastRequest by remember(date) { mutableIntStateOf(-1) }
     if (screen == "archive") {
-        LaunchedEffect(request) {
-            if (lastRequest == request || oldestReached) return@LaunchedEffect
-            lastRequest = request
+        LaunchedEffect(visit, visit.request) {
+            if (visit.completed == visit.request || visit.oldestReached) return@LaunchedEffect
             loading = true
-            failed = false
-            val oldest = LocalDate.now().minusDays(13)
+            visit.failed = false
+            val oldest = visit.today.minusDays(13)
             try {
                 for (i in 0 until 4) {
-                    if (oldestReached) break
-                    val issue = repository.pack(before.toString())
+                    if (visit.oldestReached) break
+                    val issue = repository.pack(visit.before.toString(), locale)
                     val day = LocalDate.parse(issue.date)
-                    if (day > before) { failed = true; break }
-                    if (day < oldest) { oldestReached = true; break }
+                    if (day > visit.before) { visit.failed = true; break }
+                    if (day < oldest) { visit.oldestReached = true; break }
                     if (found.none { it.date == issue.date }) found.add(issue)
-                    before = day.minusDays(1)
-                    oldestReached = before < oldest
+                    visit.before = day.minusDays(1)
+                    visit.oldestReached = visit.before < oldest
                 }
             } catch (e: CancellationException) { throw e }
-            catch (e: ContentUnavailable) { if (e.status == 404) oldestReached = true else failed = true }
-            catch (_: Exception) { failed = true }
+            catch (e: ContentUnavailable) { if (e.status == 404) visit.oldestReached = true else visit.failed = true }
+            catch (_: Exception) { visit.failed = true }
             finally { loading = false }
+            // An interrupted batch resumes from its last accepted date when the archive is visible again.
+            visit.completed = visit.request
         }
     }
     holder.SaveableStateProvider(if (screen == "past-issue") "issue/$selectedDate" else screen) {
@@ -114,8 +139,8 @@ fun DailyIssueScreen(repository: PrompixRepository, date: String, onBack: () -> 
                     item {
                         when {
                             loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
-                            failed -> EmptyState(stringResource(R.string.discover_load_error)) { request++ }
-                            !oldestReached -> TextButton(onClick = { request++ }) { Text(stringResource(R.string.discover_more)) }
+                            visit.failed -> EmptyState(stringResource(R.string.discover_load_error)) { visit.request++ }
+                            !visit.oldestReached -> TextButton(onClick = { visit.request++ }) { Text(stringResource(R.string.discover_more)) }
                             found.isEmpty() -> EmptyState(stringResource(R.string.discover_empty))
                         }
                     }
@@ -123,34 +148,56 @@ fun DailyIssueScreen(repository: PrompixRepository, date: String, onBack: () -> 
             }
         } else {
             val target = if (screen == "past-issue") selectedDate else date
-            var retry by remember { mutableIntStateOf(0) }
-            val cached = found.firstOrNull { it.date == target }
-            val result = if (cached == null) resource(repository, target, retry) { repository.pack(date = target) } else Resource(cached)
-            val issue = result.value
-            LaunchedEffect(issue?.date) {
-                if (issue != null && issue.date !in seen) {
-                    seen = (seen + issue.date).sorted().takeLast(60).toSet()
+            val archived = found.firstOrNull { screen == "past-issue" && it.date == target }
+            var retry by remember(visit, target) { mutableIntStateOf(0) }
+            var issue by remember(visit, target) { mutableStateOf(archived ?: if (target == date) visit.rootIssue else visit.pastIssue?.takeIf { it.first == target }?.second) }
+            var failed by remember(visit, target) { mutableStateOf(false) }
+            LaunchedEffect(visit, target, retry) {
+                failed = false
+                try {
+                    val loaded = repository.pack(target, locale)
+                    if (screen == "past-issue" && loaded.date != target) throw ContentUnavailable(404)
+                    if (target == date) visit.rootIssue = loaded else visit.pastIssue = target to loaded
+                    val index = found.indexOfFirst { it.date == loaded.date }
+                    if (index >= 0) found[index] = loaded
+                    issue = loaded
+                } catch (e: CancellationException) { throw e }
+                catch (e: Exception) {
+                    if (e !is IOException || !e.allowsOffline) {
+                        val previousDate = issue?.date
+                        if (target == date || visit.rootIssue?.date == target) visit.rootIssue = null
+                        if (visit.pastIssue?.first == target || visit.pastIssue?.second?.date == previousDate) visit.pastIssue = null
+                        found.removeAll { it.date == target || it.date == previousDate }
+                        issue = null
+                    }
+                    failed = true
+                }
+            }
+            val shown = issue
+            LaunchedEffect(shown?.date) {
+                if (shown != null && shown.date !in seen) {
+                    seen = (seen + shown.date).sorted().takeLast(60).toSet()
                     prefs.edit().putStringSet("seen", seen).apply()
                 }
             }
             Column {
                 Heading(stringResource(R.string.discover_today), back = ::back) {
-                    issue?.number?.let {
+                    shown?.number?.let {
                         Text(String.format(Locale.ROOT, "NO.%03d", it), Modifier.padding(end = 12.dp),
                             fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelMedium)
                     }
                 }
                 when {
-                    result.failed -> EmptyState(stringResource(R.string.discover_load_error)) { retry++ }
-                    issue == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                    failed && shown == null -> EmptyState(stringResource(R.string.discover_load_error)) { retry++ }
+                    shown == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
                     else -> {
-                        val works = issue.items.filter(library::visible)
+                        val works = shown.items.filter(library::visible)
                         LazyVerticalGrid(columns = GridCells.Adaptive(145.dp), contentPadding = PaddingValues(horizontal = GallerySpacing.page, vertical = 8.dp),
                             horizontalArrangement = Arrangement.spacedBy(GallerySpacing.gap), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                             item(span = { GridItemSpan(maxLineSpan) }) {
                                 Column {
-                                    Text(displayDate(issue.date), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text(issue.title, Modifier.padding(top = 4.dp).semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
+                                    Text(displayDate(shown.date), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(shown.title, Modifier.padding(top = 4.dp).semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
                                 }
                             }
                             items(works.size, key = { works[it].id }) { index ->
@@ -162,9 +209,12 @@ fun DailyIssueScreen(repository: PrompixRepository, date: String, onBack: () -> 
                                         style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
+                            if (failed) item(span = { GridItemSpan(maxLineSpan) }) {
+                                EmptyState(stringResource(R.string.discover_load_error)) { retry++ }
+                            }
                             if (screen == "issue") item(span = { GridItemSpan(maxLineSpan) }) {
                                 val next = runCatching {
-                                    val tomorrow = LocalDate.parse(issue.date).plusDays(1)
+                                    val tomorrow = LocalDate.parse(shown.date).plusDays(1)
                                     val japan = tomorrow.atTime(7, 0).atZone(ZoneId.of("Asia/Tokyo")).toInstant()
                                     val localMidnight = tomorrow.atStartOfDay(ZoneId.systemDefault()).toInstant()
                                     ZonedDateTime.ofInstant(maxOf(japan, localMidnight), ZoneId.systemDefault())

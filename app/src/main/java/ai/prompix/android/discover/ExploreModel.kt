@@ -33,6 +33,19 @@ internal data class Wall(
     val bundled: Boolean = false
 )
 
+/** A directory cover has no creator/work identifier after it has been projected into a Facet. */
+internal data class GalleryVisibility(val removed: Set<String>, val missing: Map<String, String>, val dismissed: Set<String>,
+                                      val hidden: Set<String>) {
+    constructor(library: LibraryState) : this(library.removed, library.missingRevisions, library.dismissed,
+        library.hiddenCreators.mapTo(mutableSetOf(), Creator::id))
+}
+
+internal sealed interface WallExtras {
+    data class Home(val day: String, val visibility: GalleryVisibility, val uses: List<Facet>,
+                    val tools: Boolean, val issue: Issue?) : WallExtras
+    data class Search(val creators: List<Creator>) : WallExtras
+}
+
 internal class ExploreModel(
     private val repository: PrompixRepository,
     context: Context
@@ -40,6 +53,36 @@ internal class ExploreModel(
     private val appContext = context.applicationContext
     private val prefs = context.getSharedPreferences("explore", Context.MODE_PRIVATE)
     val walls = mutableStateMapOf<FeedQuery, Wall>()
+    val directories = ResourceMemory<Browse>()
+    val issues = ResourceMemory<Issue>()
+    val creatorResults = ResourceMemory<List<Creator>>()
+    private data class Return(val query: FeedQuery, val wall: Wall, val extras: WallExtras?)
+    private var returning by mutableStateOf<Return?>(null)
+
+    fun rememberReturn(query: FeedQuery, wall: Wall, extras: WallExtras?) {
+        returning = Return(query, wall, extras)
+    }
+
+    fun releaseReturn(query: FeedQuery) {
+        if (returning?.query == query) returning = null
+    }
+
+    fun extrasAtOpen(query: FeedQuery): WallExtras? = returning?.takeIf { it.query == query }?.extras
+
+    fun displayedHome(query: FeedQuery, current: WallExtras.Home): WallExtras.Home =
+        (extrasAtOpen(query) as? WallExtras.Home)?.takeIf { it.day == current.day && it.visibility == current.visibility } ?: current
+
+    fun displayedWall(query: FeedQuery): Wall {
+        val live = walls[query] ?: return Wall()
+        val origin = returning?.takeIf { it.query == query }?.wall ?: return live
+        if (origin === live || !live.ready && live.failed) return live
+        // Appending preserves the geometry above the cursor. A new first page can reorder both lanes.
+        val unchangedPrefix = live.items === origin.items ||
+            live.items.size >= origin.items.size && live.items.subList(0, origin.items.size) == origin.items
+        return if (unchangedPrefix && live.bundled == origin.bundled && live.offline == origin.offline) live
+            else origin.copy(loading = live.loading, refreshing = live.refreshing, failed = live.failed)
+    }
+
     private val knownCreators = LinkedHashMap<String, Creator>()
     fun retain(creator: Creator) {
         knownCreators.remove(creator.id)
@@ -69,7 +112,7 @@ internal class ExploreModel(
     fun session(key: String): String = sessions.getOrPut(key) { UUID.randomUUID().toString().replace("-", "") }
     fun rotateSession(key: String) { sessions.remove(key) }
 
-    fun fetch(query: FeedQuery, append: Boolean = false, refresh: Boolean = false) {
+    fun fetch(query: FeedQuery, append: Boolean = false, refresh: Boolean = false, checkpoint: WallCheckpoint? = null) {
         val old = walls[query] ?: Wall()
         if (old.loading || (append && old.cursor == null) || (!append && !refresh && old.ready)) return
         order.remove(query)
@@ -86,24 +129,28 @@ internal class ExploreModel(
                 var continuing = append
                 if (!old.ready && !append) {
                     val cached = repository.cachedFeed(query)
-                    if (cached != null) {
-                        val display = if (query.sort == "recommended") recommendations.ranked(cached.items, interests) else cached.items
+                    if (cached != null && (checkpoint == null || checkpoint.release == cached.release && checkpoint.complete(cached.items))) {
+                        val display = checkpoint?.ordered(cached.items) ?:
+                            if (query.sort == "recommended") recommendations.ranked(cached.items, interests) else cached.items
                         walls[query] = Wall(display, release = cached.release, loading = true, ready = true, offline = true)
-                    } else {
+                    } else if (checkpoint == null || checkpoint.leadingNotice && checkpoint.release == null) {
                         val works = repository.bundledHome(query)
-                        if (works.isNotEmpty()) {
+                        if (works.isNotEmpty() && (checkpoint == null || checkpoint.complete(works))) {
                             walls[query] = Wall(works, loading = true, ready = true, bundled = true)
                         }
                     }
                 }
-                val page = try {
+                var page = try {
                     repository.feed(query, if (append) old.cursor else null, if (append) old.release else null)
                 } catch (expired: SnapshotExpired) {
                     if (!append) throw expired
                     continuing = false
                     repository.feed(query)
                 }
-                val display = if (query.sort == "recommended") recommendations.ranked(page.items, interests) else page.items
+                if (checkpoint != null && !append)
+                    page = checkpoint.restorePages(page) { cursor, release -> repository.feed(query, cursor, release) }
+                val ranked = if (query.sort == "recommended") recommendations.ranked(page.items, interests) else page.items
+                val display = if (checkpoint != null && checkpoint.release == page.release) checkpoint.ordered(ranked) else ranked
                 if (!page.offline && walls[query]?.bundled == true) {
                     // Bound the first uncached handoff. Coil shares this thumbnail with the live wall.
                     display.firstOrNull()?.previewUrl?.takeIf { "/media/w480/" in it }?.let { url ->
@@ -126,7 +173,7 @@ internal class ExploreModel(
                 throw e
             } catch (error: Exception) {
                 val current = walls[query] ?: old
-                walls[query] = if (current.bundled && (error !is IOException || !error.allowsOffline)) {
+                walls[query] = if (error !is IOException || !error.allowsOffline) {
                     Wall(failed = true)
                 } else current.copy(loading = false, failed = true, refreshing = false)
             } finally {

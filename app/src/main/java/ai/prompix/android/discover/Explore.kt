@@ -41,7 +41,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ai.prompix.android.R
 import ai.prompix.android.LocalGalleryBackEnabled
@@ -67,12 +66,11 @@ private val tabs = listOf(Tab("home", R.string.discover_discover, Icons.Outlined
     Tab("saved", R.string.discover_saved, Icons.Outlined.Bookmarks))
 
 @Composable
-fun Explore(repository: PrompixRepository, onOpen: (Work) -> Unit, onTheme: (String) -> Unit,
+fun Explore(repository: PrompixRepository, library: LibraryState, onOpen: (Work) -> Unit, onTheme: (String) -> Unit,
             onOpenVersion: (Work, String) -> Unit = { work, _ -> onOpen(work) }) {
     val context = LocalContext.current
     val model: ExploreModel = viewModel(factory = remember(repository, context) { ExploreModel.factory(repository, context) })
     // The containing activity owns edge-to-edge insets and applies the selected theme.
-    val library by repository.library.collectAsStateWithLifecycle(initialValue = LibraryState())
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val failed = stringResource(R.string.discover_failed)
@@ -174,7 +172,7 @@ fun Explore(repository: PrompixRepository, onOpen: (Work) -> Unit, onTheme: (Str
                                     { feedback = true }, { work -> action(work) })
                                 route == "creators" -> CreatorDirectory(repository, library, ::back,
                                     { creator -> model.retain(creator); navigate("creator", creator.id, creator.name) })
-                                route == "issue" -> DailyIssueScreen(repository, subject, ::back, ::open)
+                                route == "issue" -> DailyIssueScreen(repository, library, subject, ::back, ::open)
                                 route == "deck" -> CollectionPage(repository, library, subject, ::back,
                                     ::open, { work -> action(work) })
                                 route.substringBefore('/') in listOf("facet", "model", "creator") -> {

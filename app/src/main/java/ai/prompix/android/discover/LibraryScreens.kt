@@ -144,7 +144,7 @@ internal fun CollectionPage(repository: PrompixRepository, library: LibraryState
                 }
             }
         }
-        PlainGrid(works, onOpen, stringResource(R.string.discover_saved_empty))
+        PlainGrid(id, works, onOpen, stringResource(R.string.discover_saved_empty))
     }
     if (edit == "rename" && deck != null) NameDialog(stringResource(R.string.discover_rename), deck.name, { edit = "" }) {
         repository.renameDeck(id, it); edit = ""

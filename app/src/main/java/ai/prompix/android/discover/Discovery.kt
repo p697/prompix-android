@@ -34,28 +34,50 @@ import ai.prompix.android.data.*
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import java.time.LocalDate
+import java.io.IOException
 
 internal data class Resource<T>(val value: T? = null, val failed: Boolean = false)
 
+/** Bounded session data, used for the very first measure while the remote value revalidates. */
+internal class ResourceMemory<T> {
+    private val latest = LinkedHashMap<List<Any?>, Resource<T>>(12, .75f, true)
+    operator fun get(key: List<Any?>) = latest[key]
+    operator fun set(key: List<Any?>, value: Resource<T>) {
+        latest[key] = value
+        if (latest.size > 12) latest.remove(latest.keys.first())
+    }
+}
+
 @Composable
-internal fun <T> resource(vararg keys: Any?, block: suspend () -> T): Resource<T> {
-    var state by remember(*keys) { mutableStateOf(Resource<T>()) }
+internal fun <T> resource(vararg keys: Any?, cache: ResourceMemory<T>? = null, block: suspend () -> T): Resource<T> {
+    val key = keys.toList()
+    var state by remember(cache, key) { mutableStateOf(cache?.get(key) ?: Resource<T>()) }
     LaunchedEffect(*keys) {
-        try { state = Resource(block()) }
+        try {
+            state = Resource(block())
+            cache?.set(key, state)
+        }
         catch (e: CancellationException) { throw e }
-        catch (_: Exception) { state = Resource(failed = true) }
+        catch (error: Exception) {
+            if (state.value == null || error !is IOException || !error.allowsOffline) {
+                state = Resource(failed = true)
+                cache?.set(key, state)
+            }
+        }
     }
     return state
 }
 
 /** The service publishes usage covers on type-scoped directories. Global counts stay global. */
 @Composable
-private fun directory(repository: PrompixRepository, kind: String?, refresh: Int, library: LibraryState): Resource<Browse> {
-    val hidden = library.hiddenCreators.map { it.id }
-    val main = resource(repository, kind, refresh, library.removed, hidden) { repository.browse(kind) }
+private fun directory(model: ExploreModel, repository: PrompixRepository, kind: String?, refresh: Int, library: LibraryState): Resource<Browse> {
+    val visibility = GalleryVisibility(library)
+    val locale = contentLocale()
+    val main = resource(repository, kind, refresh, visibility, locale, cache = model.directories) { repository.browse(kind) }
     val counts = main.value ?: return main
     if (kind != null || counts.uses.isEmpty() || counts.uses.any { it.coverUrl != null }) return main
-    val sample = resource(repository, refresh, library.removed, hidden) { repository.browse("image") }.value ?: return main
+    val sample = resource(repository, "image", refresh, visibility, locale, cache = model.directories) { repository.browse("image") }.value ?: return main
     return remember(counts, sample) {
         val covers = sample.uses.associate { it.id to it.coverUrl }
         Resource(counts.copy(uses = counts.uses.map { it.copy(coverUrl = covers[it.id]) }))
@@ -84,9 +106,10 @@ internal fun Home(model: ExploreModel, repository: PrompixRepository, library: L
         var showFilters by rememberSaveable { mutableStateOf(false) }
         var refresh by rememberSaveable { mutableIntStateOf(0) }
         val category = kind.ifBlank { null }
-        val metadata = directory(repository, category, refresh, library)
-        val issue = if (kind.isEmpty() && family.isEmpty() && sort == "recommended")
-            resource(repository, refresh) { repository.pack() }.value else null
+        val metadata = directory(model, repository, category, refresh, library)
+        val day = LocalDate.now().toString()
+        val issueResult = if (kind.isEmpty() && family.isEmpty() && sort == "recommended")
+            resource(repository, day, contentLocale(), refresh, cache = model.issues) { repository.pack(date = day) } else Resource<Issue>()
         val sessionKey = "$kind/$sort/$family"
         val seed = if (sort in listOf("recommended", "random")) rememberSaveable(sessionKey, refresh) {
             model.session(sessionKey)
@@ -102,22 +125,37 @@ internal fun Home(model: ExploreModel, repository: PrompixRepository, library: L
         val query = FeedQuery(kind = category, sort = sort, modelFamily = family.ifBlank { null },
             interests = if (sort == "recommended") interests.orEmpty() else emptyList(), seed = seed)
         val issueLabel = stringResource(R.string.discover_today)
+        val originMemory = LocalGalleryWallMemory.current
         fun refreshAll() {
+            model.releaseReturn(query)
+            originMemory?.leaveCheckpoint(query)
             if (seed != null) model.rotateSession(sessionKey)
             refresh++
             if (seed == null) model.fetch(query, refresh = true)
         }
         val uses = metadata.value?.uses.orEmpty().filter { it.count > 0 }
-        val wall = model.walls[query]
+        val wall = model.displayedWall(query)
         val directoryFinished = metadata.value != null || metadata.failed
-        val showShortcuts = uses.isNotEmpty() || (directoryFinished && wall != null && wall.ready &&
+        val showShortcuts = uses.isNotEmpty() || (directoryFinished && wall.ready &&
             !wall.bundled && !wall.offline && !wall.failed)
+        val visibility = GalleryVisibility(library)
+        val pendingOrigin = originMemory?.restored
+        val checkpoint = remember(query, pendingOrigin) { pendingOrigin?.takeIf { it.matches(query) } }
+        val toolsVisible = kind.isEmpty() && family.isEmpty() && sort == "recommended" && showShortcuts && checkpoint?.shortcuts != false
+        val original = model.displayedHome(query, WallExtras.Home(day, visibility, uses, toolsVisible,
+            issueResult.value?.takeIf { checkpoint?.issue != false && it.homeEligible(library) }))
+        val shown = if (metadata.failed || issueResult.failed) original.copy(
+            uses = if (metadata.failed) emptyList() else original.uses,
+            issue = if (issueResult.failed) null else original.issue
+        ) else original
+        val headerReady = (checkpoint?.issue != true || issueResult.value != null || issueResult.failed) &&
+            (checkpoint?.shortcuts != true || directoryFinished)
         val header: @Composable () -> Unit = {
             DiscoverHeader(kind, tabPosition, filtered = family.isNotEmpty() || sort != "recommended",
                 pick = { kind = it }, filters = { showFilters = true }, settings = settings) {
-                if (kind.isEmpty() && family.isEmpty() && sort == "recommended" && showShortcuts) {
+                if (kind.isEmpty() && family.isEmpty() && sort == "recommended" && shown.tools) {
                     Spacer(Modifier.height(4.dp))
-                    HomeUses(uses, { facet, name -> navigate("facet/$kind", facet.id, name) },
+                    HomeUses(shown.uses, { facet, name -> navigate("facet/$kind", facet.id, name) },
                         { action { context.visit("image-to-prompt") } })
                 }
             }
@@ -129,7 +167,7 @@ internal fun Home(model: ExploreModel, repository: PrompixRepository, library: L
             }
         } else key(query) {
             RemoteWall(model, repository, query, library, onOpen, action, onRefresh = ::refreshAll,
-                lead = issue?.takeIf { it.homeEligible(library) }?.let { edition ->
+                extras = shown, headerReady = headerReady, lead = shown.issue?.let { edition ->
                     @Composable { IssueContactSheet(edition, library) { navigate("issue", edition.date, issueLabel) } }
                 }, header = header)
         }
@@ -221,15 +259,22 @@ internal fun Search(model: ExploreModel, repository: PrompixRepository, library:
             !valid -> EmptyState(stringResource(R.string.discover_search_limit))
             query.isNotEmpty() && query != committed -> LinearProgressIndicator(Modifier.fillMaxWidth())
             query.isNotEmpty() -> key(kind, committed) {
-                val matches = resource(repository, committed, kind, library.hiddenCreators, retry) {
+                val matchResult = resource(repository, committed, kind, library.hiddenCreators, retry, cache = model.creatorResults) {
                     repository.creators(q = committed, kind = kind.ifBlank { null }).items.take(6)
-                }.value.orEmpty()
+                }
                 val workQuery = FeedQuery(kind = kind.ifBlank { null }, q = committed)
+                val pendingOrigin = LocalGalleryWallMemory.current?.restored
+                val checkpoint = remember(workQuery, pendingOrigin) { pendingOrigin?.takeIf { it.matches(workQuery) } }
+                val liveMatches = if (checkpoint?.creatorRow == false) emptyList() else matchResult.value.orEmpty()
+                val matches = (if (matchResult.failed) emptyList() else
+                    (model.extrasAtOpen(workQuery) as? WallExtras.Search)?.creators ?: liveMatches)
+                    .filterNot { match -> library.hiddenCreators.any { it.id == match.id } }
                 RemoteWall(model, repository, workQuery, library, { work ->
                     model.rememberSearch(committed)
                     focus.clearFocus()
                     onOpen(work)
-                }, action, onRefresh = { retry++; model.fetch(workQuery, refresh = true) }) {
+                }, action, extras = WallExtras.Search(matches),
+                    headerReady = checkpoint?.creatorRow != true || matchResult.value != null || matchResult.failed, onRefresh = { retry++; model.fetch(workQuery, refresh = true) }) {
                     if (matches.isNotEmpty()) {
                         Column {
                             SectionTitle(stringResource(R.string.discover_creators), inset = GallerySpacing.page - GallerySpacing.wall)
@@ -253,7 +298,7 @@ internal fun Search(model: ExploreModel, repository: PrompixRepository, library:
                 }
             }
             else -> {
-                val browse = directory(repository, kind.ifBlank { null }, retry, library)
+                val browse = directory(model, repository, kind.ifBlank { null }, retry, library)
                 val creatorPreviews = resource(repository, kind, library.removed, library.hiddenCreators, retry) {
                     repository.creators(kind = kind.ifBlank { null }).items.filter { it.avatarUrl != null }.take(3)
                 }.value.orEmpty()

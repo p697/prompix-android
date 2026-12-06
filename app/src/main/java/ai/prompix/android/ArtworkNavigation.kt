@@ -9,8 +9,6 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -127,12 +125,13 @@ private fun Modifier.matchingArtwork(navigation: ArtworkNavigation, origin: Stri
         )
     }
 
+// Keep the underlying collection at its resting coordinates throughout a push, pop or cancelled gesture.
 internal fun galleryPush(motion: Boolean, direction: Int): ContentTransform =
     if (!motion) EnterTransition.None togetherWith ExitTransition.None
     else (fadeIn(tween(210)) + slideInHorizontally(tween(300)) { direction * it / 14 }) togetherWith
-        (fadeOut(tween(180)) + scaleOut(tween(300), targetScale = .985f))
+        fadeOut(tween(180))
 
 internal fun galleryPop(motion: Boolean, direction: Int): ContentTransform =
     if (!motion) EnterTransition.None togetherWith ExitTransition.None
-    else (fadeIn(tween(220)) + scaleIn(tween(300), initialScale = .985f)) togetherWith
+    else fadeIn(tween(220)) togetherWith
         (fadeOut(tween(300, easing = LinearEasing)) + slideOutHorizontally(tween(300)) { direction * it / 8 })

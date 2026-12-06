@@ -1,6 +1,8 @@
 package ai.prompix.android.reader
 
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
@@ -49,13 +51,18 @@ internal fun ReaderScaffold(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val overlay = hasArtwork && !LocalGalleryTwoPane.current && maxWidth < 600.dp &&
             maxWidth < maxHeight && LocalDensity.current.fontScale <= 1.3f
-        Scaffold(
-            contentWindowInsets = WindowInsets(0, 0, 0, 0),
-            topBar = { ReaderToolbar(state, coverHeight, overlay, title, onBack, actions) },
-            bottomBar = bottomBar,
-            snackbarHost = { SnackbarHost(snackbar) }
-        ) { insets ->
-            content(if (overlay) PaddingValues(bottom = insets.calculateBottomPadding()) else insets)
+        // Measure the action row (including its real system-bar insets) before the reader viewport.
+        // Copying Scaffold's mutable padding in composition can leave the first viewport a frame behind.
+        Column(Modifier.fillMaxSize()) {
+            Scaffold(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                topBar = { ReaderToolbar(state, coverHeight, overlay, title, onBack, actions) },
+                snackbarHost = { SnackbarHost(snackbar) }
+            ) { insets ->
+                content(if (overlay) PaddingValues(0.dp) else insets)
+            }
+            bottomBar()
         }
     }
 }
