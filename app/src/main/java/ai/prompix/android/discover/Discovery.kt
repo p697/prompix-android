@@ -119,7 +119,9 @@ internal fun Home(model: ExploreModel, repository: PrompixRepository, library: L
                     }
                     Chips(kindLabels.keys.toList(), kind, { stringResource(kindLabels.getValue(it)) }) { kind = it }
                     val uses = metadata.value?.uses.orEmpty().filter { it.count > 0 }
-                    if (kind.isEmpty() && family.isEmpty() && sort == "recommended")
+                    val wall = model.walls[query]
+                    val showShortcuts = uses.isNotEmpty() || (wall != null && wall.ready && !wall.bundled && !wall.offline && !wall.failed)
+                    if (kind.isEmpty() && family.isEmpty() && sort == "recommended" && showShortcuts)
                     LazyRow(contentPadding = PaddingValues(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         items(uses.take(9), key = Facet::id) { facet ->
                             val name = facetName(facet.id, facet.name)

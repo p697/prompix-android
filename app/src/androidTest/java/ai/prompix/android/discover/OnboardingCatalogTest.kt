@@ -1,17 +1,34 @@
 package ai.prompix.android.discover
 
 import android.content.res.Configuration
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.os.Build
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import androidx.test.platform.app.InstrumentationRegistry
+import coil3.SingletonImageLoader
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
 import java.util.Locale
+import kotlinx.coroutines.runBlocking
+import org.junit.Assume.assumeTrue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OnboardingCatalogTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+    @Test fun androidEightCanDrawTheWelcomePosterOnASoftwareCanvas() = runBlocking {
+        assumeTrue(Build.VERSION.SDK_INT < 28)
+        val request = ImageRequest.Builder(context).data(OnboardingCatalog.works.first().poster).size(200, 250).build()
+        val result = SingletonImageLoader.get(context).execute(request) as SuccessResult
+        val target = Bitmap.createBitmap(200, 250, Bitmap.Config.ARGB_8888)
+        result.image.draw(Canvas(target))
+        assertTrue(target.getPixel(target.width / 2, target.height / 2) ushr 24 > 0)
+    }
 
     @Test fun allSixFilmsHaveLocalPostersAndOneSilentAvcTrack() {
         val works = OnboardingCatalog.works

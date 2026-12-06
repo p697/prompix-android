@@ -7,11 +7,10 @@ import android.content.Intent
 import ai.prompix.android.data.withCatalogueTransport
 import coil3.ImageLoader
 import coil3.PlatformContext
-import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import okhttp3.OkHttpClient
 
-class FixtureApplication : PrompixApplication(), SingletonImageLoader.Factory {
+class FixtureApplication : PrompixApplication() {
     private val imageClient by lazy { OkHttpClient.Builder().withCatalogueTransport().build() }
 
     override fun onCreate() {
@@ -19,7 +18,7 @@ class FixtureApplication : PrompixApplication(), SingletonImageLoader.Factory {
         FixtureCatalogue.assets = assets
     }
 
-    override fun newImageLoader(context: PlatformContext): ImageLoader = ImageLoader.Builder(context)
+    override fun newImageLoader(context: PlatformContext): ImageLoader = imageLoaderBuilder(context)
         .components { add(OkHttpNetworkFetcherFactory(callFactory = { imageClient })) }
         .build()
 }

@@ -4,6 +4,12 @@
 
 The first API 35 pass exercised the six local films, full prompts, interest selection and reader with 24 instrumented tests. The startup and journey collections both completed on an Android 15 ARM64 emulator. The imported startup profile has 21,681 rules. The combined release baseline has 29,965 distinct rules. The journey covers completing the introduction, scrolling the gallery, opening a work and returning to the wall. Collection counts describe ART coverage. [Performance checks](../benchmark/README.md)
 
+The rebuilt candidate passed all 26 JVM tests in eight suites. The final device suite passed all 30 tests on Android 8.0 (API 26, 8.447 seconds) and Android 15 (API 35, 23.844 seconds). Coverage includes the six offline video resources, localized prompts, selecting one to three interests, retrying a failed preference write, four readable Studio works, revision-specific removal and preservation of newer saved versions. The Google Play introduction and interest captures show the optimized Android preview.
+
+A separate optimized-preview cold launch exposed an Android 8 crash drawing a hardware bitmap into a software canvas. After limiting Coil to software bitmaps on API 26 and 27, the targeted loader regression passed. With Android 8 airplane mode active and an HTTP control request failing, a clean optimized install reached the interest picker, the Studio wall and its reader. The system clipboard contained all 701 characters of the selected Studio prompt. The crash log was empty, and the HTTP control worked again after restoring the test device’s connection.
+
+The full visual pass covered a short English phone and a 1220 × 2656, 520-dpi Simplified Chinese window, plus dark appearance and 200% text. The interest grid reflows to a scrollable single column at large type. Two focused interaction tests passed after adjusting the cross-screen transition. A fresh offline Chinese API 35 install showed all four local works after a single interest selection, with the network-only tool row hidden.
+
 The on-device flows to repeat after changing the introduction are a fresh offline launch, drag and side-tap navigation, copying a complete prompt, choosing one and three interests, returning with system Back, and replaying from Settings after a preview update. Compare a short and tall phone, both appearances and 200% type. Reserve clearing app data for a dedicated test installation.
 
 ## Earlier candidate 1.0.0-rc.1 on 6 December 2026

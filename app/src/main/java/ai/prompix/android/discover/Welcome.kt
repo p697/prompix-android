@@ -67,28 +67,45 @@ internal fun WelcomeTour(initialInterests: Set<String> = emptySet(), saving: Boo
     var front by rememberSaveable { mutableIntStateOf(0) }
     var selected by rememberSaveable { mutableStateOf(initialInterests.filter { it in interestLabels }.take(3)) }
     val motion = welcomeMotionEnabled()
+    var preparingDeal by remember { mutableStateOf(false) }
+    LaunchedEffect(preparingDeal) {
+        if (preparingDeal) {
+            // Present the bundled poster before the shared overlay takes ownership of the outgoing card.
+            withFrameNanos { }
+            withFrameNanos { }
+            step = 1
+            preparingDeal = false
+        }
+    }
     BackHandler(step == 1) { if (!saving) step = 0 }
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        SharedTransitionLayout(Modifier.widthIn(max = 620.dp).fillMaxWidth().weight(1f)) {
-            AnimatedContent(step, Modifier.fillMaxSize(), transitionSpec = {
-                (fadeIn(tween(if (motion) 240 else 0)) togetherWith fadeOut(tween(if (motion) 180 else 0))).using(null)
-            }, label = "Introduction") { page ->
-                val pageScope = this
-                val deal: @Composable (String) -> Modifier = { id ->
-                    if (motion) Modifier.sharedBounds(rememberSharedContentState(id), pageScope,
-                        boundsTransform = { _, _ -> spring(dampingRatio = .86f, stiffness = 420f) }) else Modifier
-                }
-                if (page == 0) {
-                    FirstWorks(works, front, { front = it }, motion, active = step == 0, artworkModifier = deal)
-                } else {
-                    val offsets = listOf(0, 1, -1, 2, -2, 3)
-                    Interests(selected, onChange = { selected = it }, onBack = { step = 0 }, motion = motion, saving = saving,
-                        artworkModifier = { index -> deal(works[Math.floorMod(front + offsets[index], works.size)].id) })
+        // The shared-element overlay is a child of this clip. The bottom controls remain in their own plane.
+        Box(Modifier.widthIn(max = 620.dp).fillMaxWidth().weight(1f).clipToBounds()) {
+            SharedTransitionLayout(Modifier.fillMaxSize()) {
+                AnimatedContent(step, Modifier.fillMaxSize(), transitionSpec = {
+                    val arrive = fadeIn(tween(if (motion) 170 else 0, delayMillis = if (motion) 105 else 0))
+                    (arrive togetherWith fadeOut(tween(if (motion) 100 else 0))).using(null)
+                }, label = "Introduction") { page ->
+                    val pageScope = this
+                    val deal: @Composable (String) -> Modifier = { id ->
+                        if (motion) Modifier.sharedBounds(rememberSharedContentState(id), pageScope,
+                            boundsTransform = { _, _ -> spring(dampingRatio = .86f, stiffness = 420f) }) else Modifier
+                    }
+                    if (page == 0) {
+                        FirstWorks(works, front, { front = it }, motion,
+                            active = step == 0 && !preparingDeal && !isTransitionActive, artworkModifier = deal)
+                    } else {
+                        val offsets = listOf(0, 1, -1, 2, -2, 3)
+                        Interests(selected, onChange = { selected = it }, onBack = { step = 0 }, motion = motion, saving = saving,
+                            artworkModifier = { index -> deal(works[Math.floorMod(front + offsets[index], works.size)].id) })
+                    }
                 }
             }
         }
         JourneyControls(step, selected.size, saving, failedInterests == selected.toSet()) {
-            if (step == 0) step = 1 else if (selected.size in 1..3) onFinish(selected.toSet())
+            if (step == 0) {
+                if (motion) preparingDeal = true else step = 1
+            } else if (selected.size in 1..3) onFinish(selected.toSet())
         }
     }
 }
@@ -225,7 +242,13 @@ private fun WorkFan(works: List<OnboardingArtwork>, front: Int, setFront: (Int) 
             }.then(artworkModifier(artwork.id)).shadow(7.dp, cardShape).clip(cardShape)
                 .background(MaterialTheme.colorScheme.surfaceVariant)) {
                 AsyncImage(artwork.poster, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                if (index == current && active && motion && !moving && !paused) WelcomeFilm(artwork.video)
+            }
+        }
+        if (active && motion && !moving && !paused) {
+            // Only the stationary front picture plays. Keep its native texture out of the recorded shared cards.
+            Box(Modifier.size(width, height).zIndex(11f)
+                .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))) {
+                key(work.id) { WelcomeFilm(work.video) }
             }
         }
         val sideWidth = ((maxWidth - width) / 2).coerceAtLeast(48.dp)

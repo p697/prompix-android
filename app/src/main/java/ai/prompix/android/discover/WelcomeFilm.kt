@@ -15,7 +15,6 @@ import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -79,7 +78,7 @@ internal fun WelcomeFilm(resource: Int) {
         player.playWhenReady = true
         onDispose { player.removeListener(listener); player.release() }
     }
-    // TextureView moves and clips with the card. A SurfaceView would pierce the paper and adjacent leaves.
-    AndroidView(factory = { TextureView(it).also(player::setVideoTextureView) },
-        modifier = Modifier.fillMaxSize().graphicsLayer { alpha = if (hasFrame) 1f else 0f })
+    AndroidView(factory = {
+        TextureView(it).apply { isOpaque = false; alpha = 0f }.also(player::setVideoTextureView)
+    }, update = { view -> view.alpha = if (hasFrame) 1f else 0f }, modifier = Modifier.fillMaxSize())
 }

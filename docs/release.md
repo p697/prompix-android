@@ -17,7 +17,7 @@ For a signed bundle, check the signer with `jarsigner -verify -verbose -certs <b
 
 ## Installable preview
 
-The preview variant uses release optimization and a separate package, `ai.prompix.android.preview`. Install `app/build/outputs/apk/preview/app-preview.apk` to try the candidate beside a production installation. It uses the local development signing identity. Keep production upload signing separate.
+The preview variant uses release optimization and a separate package, `ai.prompix.android.preview`. Install `app/build/outputs/apk/preview/app-preview.apk` to try the candidate beside a production installation. It uses the local development signing identity. Keep the preview signing identity across published updates. Build the distributable preview in the same signing environment as the previous release. An isolated emulator’s `ANDROID_USER_HOME` can cause Gradle to create a different debug keystore. Compare the SHA-256 certificate fingerprint of both APKs with `apksigner verify --print-certs` before publishing. Use `adb -s <serial> install -r <preview.apk>` to keep local data. Testers who already finished the introduction can open Settings and choose **Revisit the introduction**.
 
 ## Website association
 
