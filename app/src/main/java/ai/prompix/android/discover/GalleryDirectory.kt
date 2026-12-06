@@ -53,7 +53,8 @@ internal fun HomeUses(uses: List<Facet>, open: (Facet, String) -> Unit, tool: ()
                 val name = facetName(facet.id, facet.name)
                 UseTile(name, facet, tile.testTag("use-${facet.id}")) { open(facet, name) }
             }
-            item(key = "image-to-prompt") {
+            // A solitary tool must not anchor the rail at its tail when the directory arrives.
+            item(key = if (uses.isEmpty()) "tool:standalone" else "tool:directory") {
                 Column(tile.clip(RoundedCornerShape(GallerySpacing.corner)).background(MaterialTheme.colorScheme.inverseSurface)
                     .clickable(role = Role.Button, onClick = tool).padding(9.dp),
                     verticalArrangement = Arrangement.SpaceBetween) {

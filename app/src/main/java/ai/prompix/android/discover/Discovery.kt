@@ -109,7 +109,9 @@ internal fun Home(model: ExploreModel, repository: PrompixRepository, library: L
         }
         val uses = metadata.value?.uses.orEmpty().filter { it.count > 0 }
         val wall = model.walls[query]
-        val showShortcuts = uses.isNotEmpty() || (wall != null && wall.ready && !wall.bundled && !wall.offline && !wall.failed)
+        val directoryFinished = metadata.value != null || metadata.failed
+        val showShortcuts = uses.isNotEmpty() || (directoryFinished && wall != null && wall.ready &&
+            !wall.bundled && !wall.offline && !wall.failed)
         val header: @Composable () -> Unit = {
             DiscoverHeader(kind, tabPosition, filtered = family.isNotEmpty() || sort != "recommended",
                 pick = { kind = it }, filters = { showFilters = true }, settings = settings) {
