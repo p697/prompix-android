@@ -41,6 +41,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -321,16 +323,24 @@ private fun Interests(selected: List<String>, onChange: (List<String>) -> Unit, 
         val large = LocalDensity.current.fontScale >= 1.5f
         val entries = interestLabels.entries.toList()
         val columns = if (large) 1 else if (maxWidth > 500.dp && maxHeight < 400.dp) 3 else 2
-        val height = if (large) 142.dp else ((maxHeight - 112.dp) / 3).coerceIn(118.dp, 190.dp)
+        val title = stringResource(R.string.discover_choose)
+        val titleStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Serif, fontSize = 29.sp,
+            lineHeight = 34.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-.6).sp)
+        val density = LocalDensity.current
+        val titleWidth = with(density) { (maxWidth - 28.dp).roundToPx().coerceAtLeast(1) }
+        val titleSize = rememberTextMeasurer().measure(title, titleStyle, constraints = Constraints(maxWidth = titleWidth)).size
+        val titleHeight = with(density) { titleSize.height.toDp() }
+        val rows = entries.chunked(columns)
+        // Budget the actual localized heading, back target and every row gap before sizing the photographs.
+        val available = maxHeight - 48.dp - titleHeight - 14.dp - 8.dp * rows.size
+        val height = if (large) 142.dp else (available / rows.size).coerceIn(108.dp, 190.dp)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
             IconButton(onClick = onBack, enabled = !saving, modifier = Modifier.offset(x = (-9).dp)) {
                 Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.discover_back))
             }
-            Text(stringResource(R.string.discover_choose), Modifier.semantics { heading() },
-                fontFamily = FontFamily.Serif, fontSize = 29.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold,
-                letterSpacing = (-.6).sp)
+            Text(title, Modifier.semantics { heading() }, style = titleStyle)
             Spacer(Modifier.height(14.dp))
-            entries.chunked(columns).forEachIndexed { row, topics ->
+            rows.forEachIndexed { row, topics ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     topics.forEachIndexed { column, (id, label) ->
                         val chosen = id in selected
