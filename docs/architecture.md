@@ -1,0 +1,28 @@
+# Architecture
+
+`app/src/main/java/ai/prompix/android` contains a Kotlin single-activity application. Jetpack Compose and Material 3 render the interface. Coil decodes artwork at the displayed size and Media3 plays video on demand.
+
+| Directory | Responsibility |
+| --- | --- |
+| Application root | Theme, verified-link intent routing, Navigation 3 back stack and compact or expanded presentation |
+| `discover/` | Two-step introduction, discovery and search, daily issue, creator, collection and settings screens |
+| `reader/` | Work detail, media, language choice, editor, versions, attribution and explicit feedback |
+| `widget/` | Responsive home-screen edition, bounded local preview bytes and network-constrained JobScheduler updates |
+| `data/` | Public HTTP contract, cancellation, cache, on-device SQLite transactions and removal processing |
+| `res/values*/` | Localized interface text and accessibility labels |
+
+## From a card to a saved prompt
+
+A wall session owns its filtering, seed and pagination cursor. A subsequent page belongs to the release of the preceding page. Feed cards carry artwork proportions and a short excerpt. Fetch full detail before copying where the card supplies only an excerpt. Locale and revision distinguish detail snapshots.
+
+The application stores compact route identifiers rather than entire images or private prompts in Android navigation state. Compact windows show a single destination. Expanded windows can display the gallery and current reader together. The back stack identifies the work and selected private version across recreation.
+
+The local library owns saved works, memberships, private versions and the set of removed work IDs. A deletion updates the checkpoint together with its mutations. An older feed or detail response must never resurrect a removed work. A saved preview is bounded separately from the transient image-loading cache. Full videos require a network connection.
+
+## Network boundaries
+
+The public `https://api.prompix.ai/v3/` service supplies the catalogue. Feed, detail, creator, browse, issue and removal responses can evolve independently. Parse optional fields defensively and preserve the previous usable snapshot after a transient failure. Website work URLs can include a readable slug and reversible work code.
+
+Submitting the feedback form is a separate user action. Keep retry identifiers stable across retries of the same report. The image-to-prompt tool runs on the Prompix website in a browser tab. The Android binary contains no model API secret. The client's library is local; it does not implement a user account or cloud sync.
+
+Use consumer documentation for public platform APIs: [Navigation 3](https://developer.android.com/guide/navigation/navigation-3), [adaptive layouts](https://developer.android.com/develop/ui/compose/layouts/adaptive), [offline-first data](https://developer.android.com/topic/architecture/data-layer/offline-first) and [app links](https://developer.android.com/training/app-links).

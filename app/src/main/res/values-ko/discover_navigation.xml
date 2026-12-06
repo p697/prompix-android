@@ -1,0 +1,5 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="discover_previous_work">이전 작품</string>
+    <string name="discover_next_work">다음 작품</string>
+</resources>

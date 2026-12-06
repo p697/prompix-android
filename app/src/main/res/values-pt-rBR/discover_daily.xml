@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="discover_past_issues">Edições anteriores</string>
+    <string name="discover_unread_issue">%1$s · Não lida</string>
+    <string name="discover_next_issue">Próxima edição · %1$s</string>
+    <string name="discover_recently_active">Atualização recente</string>
+    <string name="discover_work_count">Número de obras</string>
+</resources>

@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <queries>
+        <package android:name="ai.prompix.android.benchmark"/>
+        <package android:name="ai.prompix.android.profilegen"/>
+    </queries>
+    <application android:label="Prompix performance tests"/>
+</manifest>

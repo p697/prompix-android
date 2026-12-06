@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+  <string name="app_name" translatable="false">Prompix</string>
+  <style name="Theme.Prompix" parent="android:style/Theme.Material.Light.NoActionBar">
+    <item name="android:fontFamily">sans</item>
+    <item name="android:windowBackground">@color/launch_paper</item>
+    <item name="android:windowLightStatusBar">true</item>
+  </style>
+  <color name="launch_paper">#F4F3EF</color>
+</resources>

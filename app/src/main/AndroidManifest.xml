@@ -1,0 +1,20 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <application android:name=".PrompixApplication" android:localeConfig="@xml/locales" android:dataExtractionRules="@xml/extraction_rules" android:allowBackup="false" android:usesCleartextTraffic="false" android:label="@string/app_name" android:icon="@mipmap/ic_launcher" android:theme="@style/Theme.Prompix">
+        <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize" android:launchMode="singleTop">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https" android:host="prompix.ai" android:pathPrefix="/prompts/"/>
+                <data android:pathPrefix="/zh/prompts/"/>
+                <data android:pathPrefix="/daily/"/><data android:pathPrefix="/zh/daily/"/>
+            </intent-filter>
+        </activity>
+        <receiver android:name=".widget.DailyIssueWidget" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_daily_info"/>
+        </receiver>
+        <service android:name=".widget.DailyIssueJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="true"/>
+    </application>
+</manifest>

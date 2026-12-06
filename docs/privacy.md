@@ -1,0 +1,27 @@
+# Prompix for Android privacy policy
+
+Prompix provides the Android application and its online catalogue. For privacy questions or deletion requests, contact [Prompix support](mailto:support@prompix.ai).
+
+## On your device
+
+The Android client stores saved prompts, local edits, collections, recent searches, selected interests, hidden creators, reading preferences and downloaded previews in its private application storage. The app excludes these data from Android cloud backup and device transfer. Removing the app or clearing its storage removes the local library. You can also remove saved works, private versions and recent searches within the app.
+
+The client applies content-removal updates when it can reach the catalogue. Removal of a work can also remove its saved copy and versions. A device that remains offline receives that change on a subsequent successful refresh.
+
+## When you browse
+
+The app uses HTTPS to request catalogue pages, artwork, videos and deletion updates. A request can include the chosen language, search text, content filters, a work or creator identifier, and up to three interest categories for recommendations. A temporary feed seed keeps a paging session consistent. Network providers receive the information needed to deliver a request, including its IP address.
+
+Personal versions stay local. Copying writes the chosen text to the system clipboard. Sharing through Android sends the public work link to the app you select. This Android client does not include advertising, a product analytics SDK or session recording.
+
+If you add the daily home-screen widget, Android periodically refreshes its public content when a network connection is available. The widget can display a downloaded edition between updates.
+
+## Feedback and external pages
+
+Submitting feedback sends your message, the report type, a random report identifier, app and language information, and any work reference, contact address or selected attachments you include to Prompix support. The Android photo picker gives access to the image you select. Prompix retains support correspondence as needed to address the request and follow up. You can ask support to remove information that is no longer necessary, subject to legal obligations and ongoing disputes.
+
+Image-to-prompt opens the website in a browser tab. Using that tool can send an image for processing as described in the [website privacy policy](https://prompix.ai/privacy). Opening an original source, creator profile or game demo takes you to the respective provider.
+
+## Contact
+
+Use the feedback action on a work for corrections and takedowns. Email [support@prompix.ai](mailto:support@prompix.ai) for privacy questions about Prompix for Android.
