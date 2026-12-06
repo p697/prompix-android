@@ -12,7 +12,6 @@
     <string name="discover_image">Bilder</string>
     <string name="discover_video">Videos</string>
     <string name="discover_game">Spiele</string>
-    <string name="discover_close">Schließen</string>
     <string name="discover_back">Zurück</string>
     <string name="discover_retry">Erneut versuchen</string>
     <string name="discover_load_error">Die Seite konnte nicht geladen werden.</string>
@@ -40,7 +39,6 @@
     <string name="discover_versions">Meine Versionen</string>
     <string name="discover_add_collection">Neue Sammlung</string>
     <string name="discover_name">Name</string>
-    <string name="discover_create">Erstellen</string>
     <string name="discover_cancel">Abbrechen</string>
     <string name="discover_delete">Löschen</string>
     <string name="discover_rename">Umbenennen</string>
@@ -79,16 +77,10 @@
     <string name="discover_art_three">Bögen in der Dämmerung</string>
     <string name="discover_search_limit">Verwende höchstens acht Wörter und 120 Zeichen.</string>
     <string name="discover_actions">Weitere Aktionen</string>
-    <string name="discover_loading">Wird geladen</string>
     <string name="discover_sort">Sortieren nach</string>
     <string name="discover_apply">Fertig</string>
-    <string name="discover_open_browser">Im Browser öffnen</string>
-    <string name="discover_connection">Prüfe deine Verbindung und versuche es erneut.</string>
-    <string name="discover_dismissed">Ausgeblendete Werke</string>
     <string name="discover_reset_hidden">Ausgeblendete Werke wieder anzeigen</string>
-    <string name="discover_topic">Thema</string>
     <string name="discover_select_three">%1$d von 3 ausgewählt</string>
-    <string name="discover_refreshing">Wird aktualisiert</string>
     <string name="discover_search_creators">Kreative suchen</string>
     <string name="discover_offline">Eine gespeicherte Kopie wird angezeigt.</string>
     <string name="discover_learn">Aus dem Verlauf lernen</string>

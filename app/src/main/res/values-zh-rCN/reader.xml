@@ -78,4 +78,8 @@
   <string name="reader_published">发布于 %1$s</string>
   <string name="reader_original_text">原文</string>
   <string name="reader_translation">AI 译文</string>
+    <string name="reader_image_model">图像模型</string>
+    <string name="reader_chat_model">对话模型</string>
+    <string name="reader_text_model">文本模型</string>
+    <string name="reader_code_model">代码模型</string>
 </resources>

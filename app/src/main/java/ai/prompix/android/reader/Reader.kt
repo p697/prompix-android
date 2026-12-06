@@ -5,9 +5,13 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivity
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -22,7 +26,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.net.toUri
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -34,6 +40,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ai.prompix.android.discover.facetName
 import ai.prompix.android.discover.LocalRecommendations
 import ai.prompix.android.discover.LocalAction
+import ai.prompix.android.review.PlayReview
 import ai.prompix.android.R
 import ai.prompix.android.data.*
 import coil3.compose.AsyncImage
@@ -53,7 +60,7 @@ internal fun copyPrompt(context: Context, text: String, personal: Boolean = fals
     catch (_: SecurityException) { false }
 }
 
-private fun safeWeb(url: String): Uri? = Uri.parse(url).takeIf {
+private fun safeWeb(url: String): Uri? = url.toUri().takeIf {
     it.scheme == "https" && !it.host.isNullOrBlank() && it.userInfo == null
 }
 
@@ -70,13 +77,16 @@ fun Reader(work: Work, repository: PrompixRepository, onBack: () -> Unit, onOpen
     key(work.id) { WorkReader(work, repository, onBack, onOpen, initialVersionId) }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun WorkReader(work: Work, repo: PrompixRepository, onBack: () -> Unit, onOpen: (Work) -> Unit, initialVersionId: String?) {
     val context = LocalContext.current
+    val activity = LocalActivity.current as? ComponentActivity
     val scope = rememberCoroutineScope()
     val library by repo.library.collectAsStateWithLifecycle(initialValue = LibraryState())
-    var locale by rememberSaveable { mutableStateOf(contentLocale()) }
+    val appLocale = LocalConfiguration.current.locales[0]
+    var languageOverride by rememberSaveable { mutableStateOf<String?>(null) }
+    val locale = languageOverride ?: contentLocale(appLocale)
     var attempt by remember { mutableIntStateOf(0) }
     var detail by remember { mutableStateOf(work.takeIf { it.prompt.isNotBlank() }) }
     var loadedLocale by remember { mutableStateOf(detail?.locale) }
@@ -105,7 +115,6 @@ private fun WorkReader(work: Work, repo: PrompixRepository, onBack: () -> Unit, 
         }
     }
     val media = detail ?: work
-    val appLocale = context.resources.configuration.locales[0]
     val metadata = remember(media, appLocale) { readingMetadata(media, appLocale) }
     val ready = detail != null && !removed
     val versions = library.versions.filter { it.workId == work.id }
@@ -157,11 +166,12 @@ private fun WorkReader(work: Work, repo: PrompixRepository, onBack: () -> Unit, 
     }
     LaunchedEffect(copied) { if (copied) { delay(1600); copied = false } }
     val state = rememberLazyListState()
+    val showToolbarTitle by remember(state) { derivedStateOf { state.firstVisibleItemIndex > 0 } }
     val creator = media.creator
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { if (state.firstVisibleItemIndex > 0) Text(media.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = { if (showToolbarTitle) Text(media.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = { IconButton(onClick = onBack) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.reader_back))
                 } },
@@ -195,7 +205,10 @@ private fun WorkReader(work: Work, repo: PrompixRepository, onBack: () -> Unit, 
                     Text(stringResource(if (selected == null) R.string.reader_write else R.string.reader_edit))
                 }
                 Button(enabled = prompt.isNotBlank(), onClick = { copied = copyPrompt(context, prompt, selected != null)
-                    if (copied) LocalRecommendations.get(context).record(media, LocalAction.COPIED)
+                    if (copied) {
+                        LocalRecommendations.get(context).record(media, LocalAction.COPIED)
+                        activity?.let { scope.launch { PlayReview.afterDetailCopy(it) } }
+                    }
                 }, modifier = Modifier.weight(1f)) {
                     Text(stringResource(if (copied) R.string.reader_copied else R.string.reader_copy))
                 }
@@ -207,24 +220,30 @@ private fun WorkReader(work: Work, repo: PrompixRepository, onBack: () -> Unit, 
             Box(Modifier.fillMaxSize().padding(insets), contentAlignment = Alignment.Center) {
                 Text(stringResource(R.string.reader_unavailable), Modifier.padding(24.dp), style = MaterialTheme.typography.titleLarge)
             }
-        } else LazyColumn(state = state, contentPadding = PaddingValues(bottom = 24.dp),
-            modifier = Modifier.fillMaxSize().padding(insets)) {
-            item("media") { WorkMedia(media) }
-            item("title") {
-                Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    val model = media.model.takeUnless { it.isBlank() || it.equals("unspecified", true) }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        if (model != null) Text(model, modifier = Modifier.clickable(role = androidx.compose.ui.semantics.Role.Button) { filter("model", model, model) }
-                        .heightIn(min = 48.dp).wrapContentHeight(), style = MaterialTheme.typography.labelMedium, fontFamily = FontFamily.Monospace,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (metadata.parameters.isNotEmpty()) Text(metadata.parameters.joinToString(" · "),
+        } else ReaderLayout(media, state, Modifier.fillMaxSize().padding(insets), ready,
+            onRetry = if (loadFailure) ({ attempt++ }) else null, title = {
+            Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                val model = modelLabel(media.model, media.modelFamily)
+                val generic = if (model == null) genericModelLabel(media.model) else null
+                if (model != null || generic != null || metadata.parameters.isNotEmpty()) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.Center) {
+                        if (model != null) Text(model, modifier = Modifier.clickable(role = androidx.compose.ui.semantics.Role.Button) {
+                            if (modelLabel(media.model, null) != null) filter("model", media.model, model)
+                            else media.modelFamily?.let { filter("modelFamily", it, model) }
+                        }.heightIn(min = 48.dp).wrapContentHeight(), style = MaterialTheme.typography.labelMedium,
+                            fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (generic != null) Text(stringResource(generic), modifier = Modifier.align(Alignment.CenterVertically),
                             style = MaterialTheme.typography.labelMedium, fontFamily = FontFamily.Monospace,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (metadata.parameters.isNotEmpty()) Text(metadata.parameters.joinToString(" · "),
+                            modifier = Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.labelMedium,
+                            fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Text(media.title, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.SemiBold)
                 }
+                Text(media.title, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.SemiBold)
             }
+        }) {
             if (loadFailure) item("retry") { TextButton(onClick = { attempt++ }, modifier = Modifier.padding(horizontal = 12.dp)) {
                 Text(stringResource(R.string.reader_retry_load))
             } } else if (loading) item("loading") { LinearProgressIndicator(Modifier.fillMaxWidth().padding(20.dp)) }
@@ -240,7 +259,7 @@ private fun WorkReader(work: Work, repo: PrompixRepository, onBack: () -> Unit, 
                                 }
                                 DropdownMenu(languagesOpen, { languagesOpen = false }) {
                                     (listOf("original") + media.languages + (loadedLocale ?: locale)).distinct().forEach { code ->
-                                        DropdownMenuItem({ Text(languageName(code)) }, onClick = { locale = code; languagesOpen = false; attempt++ })
+                                        DropdownMenuItem({ Text(languageName(code)) }, onClick = { languageOverride = code; languagesOpen = false; attempt++ })
                                     }
                                 }
                             } else TextButton(onClick = { sheet = "version-actions" }) { Text(stringResource(R.string.reader_manage)) }
@@ -308,7 +327,9 @@ private fun WorkReader(work: Work, repo: PrompixRepository, onBack: () -> Unit, 
                         TextButton(onClick = { sheet = "feedback" }) { Text(stringResource(R.string.reader_report)) }
                     }
                 }
-                item("related") { RelatedWorks(media, repo, library, onOpen) }
+                item("related") {
+                    RelatedWorks(media.id, relatedFeedQuery(media, metadata.facets, contentLocale(appLocale)), repo, library, onOpen)
+                }
             }
         }
     }
@@ -318,6 +339,7 @@ private fun WorkReader(work: Work, repo: PrompixRepository, onBack: () -> Unit, 
         "wall" -> FilteredWorks(filterTitle, when (filterType) {
             "creator" -> FeedQuery(creator = filterValue)
             "model" -> FeedQuery(model = filterValue)
+            "modelFamily" -> FeedQuery(modelFamily = filterValue)
             "facet" -> FeedQuery(kind = media.kind, facet = filterValue)
             else -> FeedQuery(tag = filterValue)
         }, repo, library, { sheet = null }, { next -> sheet = null; onOpen(next) })
@@ -356,6 +378,58 @@ private fun WorkReader(work: Work, repo: PrompixRepository, onBack: () -> Unit, 
                 dismissButton = { TextButton(onClick = { sheet = null }) { Text(stringResource(R.string.reader_cancel)) } })
         }
     }
+}
+
+@Composable
+internal fun ReaderLayout(work: Work, state: LazyListState, modifier: Modifier, detailReady: Boolean,
+                          onRetry: (() -> Unit)?, title: @Composable () -> Unit, content: LazyListScope.() -> Unit) {
+    val hasMedia = work.imageUrl != null || work.images.isNotEmpty() || work.videoUrl != null
+    val restoringPosition = remember(state) { state.firstVisibleItemIndex != 0 || state.firstVisibleItemScrollOffset != 0 }
+    // A one-row loading list would clamp a restored position before the real rows exist.
+    if (!detailReady && (restoringPosition || (work.title.isBlank() && !hasMedia))) {
+        Box(modifier, contentAlignment = Alignment.Center) {
+            if (onRetry == null) CircularProgressIndicator()
+            else TextButton(onClick = onRetry) { Text(stringResource(R.string.reader_retry_load)) }
+        }
+        return
+    }
+    BoxWithConstraints(modifier) {
+        val besideText = hasMedia && maxWidth >= 540.dp && maxWidth >= maxHeight * 0.8f
+        val viewportHeight = maxHeight
+        if (besideText) {
+            val width = minOf(maxWidth * .4f, viewportHeight * work.mediaRatio)
+            Row(Modifier.fillMaxSize()) {
+                Box(Modifier.width(width).padding(start = 16.dp, top = 12.dp, bottom = 12.dp)) {
+                    WorkMedia(work, viewportHeight - 24.dp)
+                }
+                LazyColumn(state = state, modifier = Modifier.weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {
+                    item("heading") { title() }
+                    content()
+                }
+            }
+        } else {
+            // Leave space for the work's title and prompt even when a portrait cover opens in a short split pane.
+            val coverHeight = if (maxWidth >= maxHeight * .7f) viewportHeight * .47f else viewportHeight * .60f
+            LazyColumn(state = state, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+                // The first key is stable when a card gains artwork from its detail response.
+                item("heading") {
+                    Column {
+                        if (hasMedia) WorkMedia(work, coverHeight)
+                        title()
+                    }
+                }
+                content()
+            }
+        }
+    }
+}
+
+private fun genericModelLabel(rawName: String): Int? = when (rawName.trim().lowercase(Locale.ROOT)) {
+    "图像模型", "image model" -> R.string.reader_image_model
+    "通用对话模型", "language model" -> R.string.reader_chat_model
+    "通用文本模型", "text model" -> R.string.reader_text_model
+    "通用代码模型", "code model" -> R.string.reader_code_model
+    else -> null
 }
 
 @Composable

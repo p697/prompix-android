@@ -1,0 +1,7 @@
+Wie ist dieses Bild entstanden? Öffne ein Bild, Video oder Spiel und lies den Prompt dahinter. Kopiere ihn, wechsle zwischen Original und verfügbarer Übersetzung oder schreibe deine eigene Fassung.
+
+Entdecke Werke nach Modell, Stil oder Einsatzgebiet. Die Tagesausgabe stellt eine Auswahl zusammen. Im Widget auf dem Startbildschirm kannst du sie direkt öffnen.
+
+Gespeicherte Prompts und eigene Versionen bleiben auf deinem Gerät und lassen sich offline lesen. Über einen Werklink können andere das Original auch im Browser ansehen.
+
+Der Android-Client ist Open Source. Die Nutzung ist kostenlos und ohne Konto möglich.

@@ -44,6 +44,24 @@ internal fun <T> resource(vararg keys: Any?, block: suspend () -> T): Resource<T
     return state
 }
 
+/** The service publishes usage covers on type-scoped directories. Global counts stay global. */
+@Composable
+private fun directory(repository: PrompixRepository, kind: String?, refresh: Int, library: LibraryState): Resource<Browse> {
+    val hidden = library.hiddenCreators.map { it.id }
+    val main = resource(repository, kind, refresh, library.removed, hidden) { repository.browse(kind) }
+    val counts = main.value ?: return main
+    if (kind != null || counts.uses.isEmpty() || counts.uses.any { it.coverUrl != null }) return main
+    val sample = resource(repository, refresh, library.removed, hidden) { repository.browse("image") }.value ?: return main
+    return remember(counts, sample) {
+        val covers = sample.uses.associate { it.id to it.coverUrl }
+        Resource(counts.copy(uses = counts.uses.map { it.copy(coverUrl = covers[it.id]) }))
+    }
+}
+
+internal fun List<Facet>.displayModels(): List<Facet> = mapNotNull { facet ->
+    modelFamilyLabel(facet.id)?.takeIf { facet.count > 0 }?.let { facet.copy(name = it) }
+}
+
 private val sortLabels = linkedMapOf("recommended" to R.string.discover_recommended, "latest" to R.string.discover_latest,
     "heat" to R.string.discover_heat, "random" to R.string.discover_random)
 
@@ -60,7 +78,7 @@ internal fun Home(model: ExploreModel, repository: PrompixRepository, library: L
         var showFilters by rememberSaveable { mutableStateOf(false) }
         var refresh by rememberSaveable { mutableIntStateOf(0) }
         val category = kind.ifBlank { null }
-        val metadata = resource(repository, category, refresh) { repository.browse(kind = category) }
+        val metadata = directory(repository, category, refresh, library)
         val issue = if (kind.isEmpty() && family.isEmpty() && sort == "recommended")
             resource(repository, refresh) { repository.pack() }.value else null
         val sessionKey = "$kind/$sort/$family"
@@ -69,10 +87,10 @@ internal fun Home(model: ExploreModel, repository: PrompixRepository, library: L
         } else null
         // A cursor is bound to the interests chosen at the start of its session.
         var sessionInterests by rememberSaveable(model.interests, model.learning, seed) {
-            mutableStateOf<ArrayList<String>?>(if (sort == "recommended") null else arrayListOf())
+            mutableStateOf<List<String>?>(if (sort == "recommended") null else emptyList())
         }
         LaunchedEffect(model.interests, model.learning, seed) {
-            if (sessionInterests == null) sessionInterests = ArrayList(model.newSessionTopics())
+            if (sessionInterests == null) sessionInterests = model.newSessionTopics()
         }
         val interests = sessionInterests
         if (interests == null) {
@@ -91,7 +109,6 @@ internal fun Home(model: ExploreModel, repository: PrompixRepository, library: L
             RemoteWall(model, repository, query, library, onOpen, action, onRefresh = ::refreshAll) {
                 Column {
                     Heading("Prompix", brand = true) {
-                        IconButton(onClick = { refreshAll() }) { Icon(Icons.Outlined.Refresh, stringResource(R.string.discover_refresh)) }
                         IconButton(onClick = { showFilters = true }) { Icon(Icons.Outlined.Tune, stringResource(R.string.discover_filters)) }
                         IconButton(onClick = settings) { Icon(Icons.Outlined.Settings, stringResource(R.string.discover_settings)) }
                     }
@@ -100,9 +117,14 @@ internal fun Home(model: ExploreModel, repository: PrompixRepository, library: L
                     LazyRow(contentPadding = PaddingValues(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         items(uses.take(9), key = Facet::id) { facet ->
                             val name = facetName(facet.id, facet.name)
-                            AssistChip(onClick = { navigate("facet/$kind", facet.id, name) }, label = { Text(name) },
-                                leadingIcon = facet.coverUrl?.let { url -> { AsyncImage(url, null,
-                                    Modifier.size(24.dp).clip(RoundedCornerShape(4.dp)), contentScale = ContentScale.Crop) } })
+                            Row(Modifier.clip(RoundedCornerShape(8.dp)).clickable { navigate("facet/$kind", facet.id, name) }
+                                .heightIn(min = 48.dp).padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                                facet.coverUrl?.let { url ->
+                                    AsyncImage(url, null, Modifier.size(34.dp).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop)
+                                    Spacer(Modifier.width(6.dp))
+                                }
+                                Text(name, style = MaterialTheme.typography.labelLarge)
+                            }
                         }
                         item {
                             AssistChip(onClick = { action { context.visit("image-to-prompt") } },
@@ -136,12 +158,19 @@ internal fun Home(model: ExploreModel, repository: PrompixRepository, library: L
         }
         if (showFilters) ModalBottomSheet(onDismissRequest = { showFilters = false }) {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
-                SectionTitle(stringResource(R.string.discover_sort))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { SectionTitle(stringResource(R.string.discover_sort)) }
+                    TextButton(onClick = { showFilters = false; refreshAll() }, modifier = Modifier.padding(end = 8.dp)) {
+                        Icon(Icons.Outlined.Refresh, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.discover_refresh))
+                    }
+                }
                 Chips(sortLabels.keys.toList(), sort, { stringResource(sortLabels.getValue(it)) }) {
                     if (it == "random" && sort == it) refreshAll()
                     sort = it
                 }
-                val models = metadata.value?.models.orEmpty().filter { it.count > 0 }
+                val models = metadata.value?.models.orEmpty().displayModels()
                 if (models.isNotEmpty()) {
                     SectionTitle(stringResource(R.string.discover_models))
                     SheetRow(stringResource(R.string.discover_all)) { family = ""; showFilters = false }
@@ -163,7 +192,10 @@ internal fun Home(model: ExploreModel, repository: PrompixRepository, library: L
 internal fun Chips(ids: List<String>, selection: String, label: @Composable (String) -> String, pick: (String) -> Unit) {
     LazyRow(contentPadding = PaddingValues(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         items(ids, key = { it }) { id ->
-            FilterChip(selected = selection == id, onClick = { pick(id) }, label = { Text(label(id)) })
+            FilterChip(selected = selection == id, onClick = { pick(id) }, label = { Text(label(id)) },
+                shape = CircleShape, colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.onSurface,
+                    selectedLabelColor = MaterialTheme.colorScheme.surface))
         }
     }
 }
@@ -192,11 +224,42 @@ internal fun Search(model: ExploreModel, repository: PrompixRepository, library:
             !valid -> EmptyState(stringResource(R.string.discover_search_limit))
             query.isNotEmpty() && query != committed -> LinearProgressIndicator(Modifier.fillMaxWidth())
             query.isNotEmpty() -> key(kind, committed) {
-                RemoteWall(model, repository, FeedQuery(kind = kind.ifBlank { null }, q = committed), library,
-                    { work -> model.rememberSearch(committed); focus.clearFocus(); onOpen(work) }, action)
+                val matches = resource(repository, committed, kind, library.hiddenCreators, retry) {
+                    repository.creators(q = committed, kind = kind.ifBlank { null }).items.take(6)
+                }.value.orEmpty()
+                val workQuery = FeedQuery(kind = kind.ifBlank { null }, q = committed)
+                RemoteWall(model, repository, workQuery, library, { work ->
+                    model.rememberSearch(committed)
+                    focus.clearFocus()
+                    onOpen(work)
+                }, action, onRefresh = { retry++; model.fetch(workQuery, refresh = true) }) {
+                    if (matches.isNotEmpty()) {
+                        Column {
+                            SectionTitle(stringResource(R.string.discover_creators))
+                            LazyRow(contentPadding = PaddingValues(horizontal = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(matches, key = Creator::id) { creator ->
+                                    AssistChip(onClick = {
+                                        model.rememberSearch(committed)
+                                        focus.clearFocus()
+                                        navigate("creator", creator.id, creator.name)
+                                    }, label = { Text(creator.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                        leadingIcon = {
+                                            if (creator.avatarUrl != null) AsyncImage(creator.avatarUrl, null,
+                                                Modifier.size(24.dp).clip(CircleShape), contentScale = ContentScale.Crop)
+                                            else Icon(Icons.Outlined.Person, null)
+                                        })
+                                }
+                            }
+                        }
+                    }
+                }
             }
             else -> {
-                val browse = resource(repository, kind, retry) { repository.browse(kind.ifBlank { null }) }
+                val browse = directory(repository, kind.ifBlank { null }, retry, library)
+                val creatorPreviews = resource(repository, kind, library.removed, library.hiddenCreators, retry) {
+                    repository.creators(kind = kind.ifBlank { null }).items.filter { it.avatarUrl != null }.take(3)
+                }.value.orEmpty()
                 val creatorsTitle = stringResource(R.string.discover_creators)
                 LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
                     if (model.recent.isNotEmpty()) {
@@ -210,12 +273,24 @@ internal fun Search(model: ExploreModel, repository: PrompixRepository, library:
                             }
                         }
                     }
-                    item { SheetRow(creatorsTitle) { navigate("creators", "", creatorsTitle) } }
+                    item {
+                        ListItem(headlineContent = { Text(creatorsTitle, style = MaterialTheme.typography.titleMedium) },
+                            leadingContent = { Icon(Icons.Outlined.PeopleOutline, null) },
+                            trailingContent = {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    creatorPreviews.forEach { creator ->
+                                        AsyncImage(creator.avatarUrl, null, Modifier.size(26.dp).clip(CircleShape), contentScale = ContentScale.Crop)
+                                    }
+                                    Icon(Icons.Outlined.ChevronRight, null)
+                                }
+                            }, modifier = Modifier.clickable { navigate("creators", "", creatorsTitle) })
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                    }
                     if (browse.failed) item { EmptyState(stringResource(R.string.discover_load_error)) { retry++ } }
                     else if (browse.value == null) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
                     browse.value?.let { directory ->
                         val groups = listOf(R.string.discover_uses to directory.uses, R.string.discover_styles to directory.styles,
-                            R.string.discover_subjects to directory.subjects, R.string.discover_models to directory.models)
+                            R.string.discover_subjects to directory.subjects, R.string.discover_models to directory.models.displayModels())
                         groups.forEach { (heading, entries) ->
                             val active = entries.filter { it.count > 0 }
                             if (active.isNotEmpty()) item(key = heading) {
@@ -223,15 +298,17 @@ internal fun Search(model: ExploreModel, repository: PrompixRepository, library:
                                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     items(active, key = Facet::id) { facet ->
                                         val name = facetName(facet.id, facet.name)
-                                        Column(Modifier.widthIn(max = 150.dp).clip(RoundedCornerShape(8.dp))
-                                            .clickable { navigate(if (heading == R.string.discover_models) "model/$kind" else "facet/$kind", facet.id, name) }
-                                            .padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                            if (facet.coverUrl != null) AsyncImage(facet.coverUrl, null,
-                                                Modifier.size(width = 94.dp, height = 72.dp).clip(RoundedCornerShape(8.dp)),
-                                                contentScale = ContentScale.Crop)
-                                            Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
-                                                Text(name, style = MaterialTheme.typography.labelLarge)
+                                        val open = { navigate(if (heading == R.string.discover_models) "model/$kind" else "facet/$kind", facet.id, name) }
+                                        if (heading == R.string.discover_uses && facet.coverUrl != null) {
+                                            Column(Modifier.width(100.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = open)) {
+                                                AsyncImage(facet.coverUrl, null, Modifier.size(width = 100.dp, height = 76.dp)
+                                                    .clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
+                                                Text(name, Modifier.padding(vertical = 6.dp, horizontal = 2.dp),
+                                                    style = MaterialTheme.typography.labelLarge)
                                             }
+                                        } else {
+                                            SuggestionChip(onClick = open, shape = RoundedCornerShape(10.dp),
+                                                label = { Text(name) })
                                         }
                                     }
                                 }

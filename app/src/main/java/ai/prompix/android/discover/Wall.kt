@@ -188,7 +188,7 @@ internal fun ArtworkCard(work: Work, onOpen: () -> Unit, onLongClick: (() -> Uni
         }
         if (leaf) {
             Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                Text(work.model.ifBlank { "Prompt" }, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                Text(modelLabel(work.model, work.modelFamily) ?: stringResource(R.string.reader_prompt), maxLines = 1, overflow = TextOverflow.Ellipsis,
                     fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall)
                 Spacer(Modifier.height(4.dp))
                 Text(work.excerpt, maxLines = 4, overflow = TextOverflow.Ellipsis, fontFamily = FontFamily.Serif,

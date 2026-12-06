@@ -18,11 +18,18 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.core.graphics.scale
+import androidx.core.net.toUri
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
@@ -69,7 +76,7 @@ private fun uploadImage(resolver: ContentResolver, uri: Uri): ByteArray {
             BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
         } ?: throw IOException()
         val longest = maxOf(raw.width, raw.height)
-        if (longest <= maxEdge) raw else Bitmap.createScaledBitmap(raw, (raw.width * maxEdge / longest).coerceAtLeast(1),
+        if (longest <= maxEdge) raw else raw.scale((raw.width * maxEdge / longest).coerceAtLeast(1),
             (raw.height * maxEdge / longest).coerceAtLeast(1), true).also { if (it !== raw) raw.recycle() }
     }
     return try {
@@ -85,12 +92,15 @@ private fun uploadImage(resolver: ContentResolver, uri: Uri): ByteArray {
 @Composable
 fun FeedbackSheet(work: Work? = null, onDismiss: () -> Unit) {
     val context = LocalContext.current
+    val localeTag = LocalConfiguration.current.locales[0].toLanguageTag().take(20)
     val scope = rememberCoroutineScope()
     var id by rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
     var kind by rememberSaveable { mutableStateOf(if (work != null) "content" else "bug") }
     var message by rememberSaveable { mutableStateOf("") }
     var contact by rememberSaveable { mutableStateOf("") }
-    var images by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    var images by rememberSaveable(stateSaver = listSaver<List<String>, String>(save = { it }, restore = { it.toList() })) {
+        mutableStateOf<List<String>>(emptyList())
+    }
     var error by remember { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf(false) }
     var sent by rememberSaveable { mutableStateOf(false) }
@@ -101,7 +111,7 @@ fun FeedbackSheet(work: Work? = null, onDismiss: () -> Unit) {
     }
     fun edited() { error = 0; id = UUID.randomUUID().toString() }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(5)) { selected ->
-        if (selected.isNotEmpty()) { images = ArrayList((images + selected.map(Uri::toString)).distinct().take(5)); edited() }
+        if (selected.isNotEmpty()) { images = (images + selected.map(Uri::toString)).distinct().take(5); edited() }
     }
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { value ->
         if (value == SheetValue.Hidden && !sent && (busy || message.isNotBlank() || contact.isNotBlank() || images.isNotEmpty())) {
@@ -128,20 +138,21 @@ fun FeedbackSheet(work: Work? = null, onDismiss: () -> Unit) {
                     enabled = !busy, minLines = 3, maxLines = 7,
                     label = { Text(stringResource(if (kind == "takedown") R.string.reader_takedown_reason else R.string.reader_message)) })
                 OutlinedTextField(contact, { if (it.length <= 254) { contact = it; edited() } }, Modifier.fillMaxWidth(),
-                    enabled = !busy, singleLine = true, label = { Text(stringResource(R.string.reader_contact)) },
+                    enabled = !busy, singleLine = true, isError = error == R.string.reader_bad_email, label = { Text(stringResource(R.string.reader_contact)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     images.forEachIndexed { index, value ->
                         Box(Modifier.size(68.dp)) {
                             AsyncImage(value, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                            FilledIconButton(enabled = !busy, onClick = { images = ArrayList(images - value); edited() },
+                            FilledIconButton(enabled = !busy, onClick = { images = images - value; edited() },
                                 modifier = Modifier.align(Alignment.TopEnd).size(48.dp)) {
                                 Icon(Icons.Default.Close, stringResource(R.string.reader_remove_attachment, index + 1))
                             }
                         }
                     }
                 }
-                if (error != 0) Text(stringResource(error), color = MaterialTheme.colorScheme.error)
+                if (error != 0) Text(stringResource(error), color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     TextButton(enabled = !busy && images.size < 5, onClick = {
                         picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
@@ -159,10 +170,10 @@ fun FeedbackSheet(work: Work? = null, onDismiss: () -> Unit) {
                                         val form = MultipartBody.Builder().setType(MultipartBody.FORM)
                                         mapOf("id" to id, "kind" to kind, "message" to message.trim(), "contact" to email,
                                             "contentID" to work?.id.orEmpty(), "title" to work?.title.orEmpty().take(300),
-                                            "locale" to context.resources.configuration.locales[0].toLanguageTag().take(20),
+                                            "locale" to localeTag,
                                             "client" to "android").forEach { (key, value) -> form.addFormDataPart(key, value) }
                                         images.forEachIndexed { index, uri ->
-                                            val data = uploadImage(context.contentResolver, Uri.parse(uri))
+                                            val data = uploadImage(context.contentResolver, uri.toUri())
                                             form.addFormDataPart("images", "image-$index.jpg", data.toRequestBody("image/jpeg".toMediaType()))
                                         }
                                         val request = Request.Builder().url("https://admin.prompix.ai/feedback").post(form.build()).build()

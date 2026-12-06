@@ -43,7 +43,8 @@ internal fun decodeWork(item: JSONObject, revision: String, locale: String, path
     val translation = item.optJSONObject("localization")?.optJSONObject("translations")?.optJSONObject(locale)
     val original = item.string("prompt").orEmpty()
     val source = item.optJSONObject("source")
-    val proportions = item.optJSONObject("generation")?.string("outputAspect")?.split(':')
+    val generation = item.optJSONObject("generation")
+    val proportions = generation?.string("outputAspect")?.split(':')
     val aspect = proportions?.takeIf { it.size == 2 }?.let { (w, h) ->
         val width = w.toFloatOrNull()
         val height = h.toFloatOrNull()
@@ -61,6 +62,7 @@ internal fun decodeWork(item: JSONObject, revision: String, locale: String, path
     return Work(
         id = id, revision = revision, kind = item.getString("kind"), title = translation?.string("title") ?: item.getString("title"),
         summary = translation?.string("summary") ?: item.string("summary").orEmpty(), model = item.string("model").orEmpty(),
+        modelFamily = generation?.string("modelFamily") ?: item.string("modelFamily"),
         prompt = translation?.string("prompt") ?: original, originalPrompt = original, excerpt = item.string("excerpt").orEmpty(),
         imageUrl = images.firstOrNull(), videoUrl = secureUrl(media?.string("videoURL"), true),
         demoUrl = secureUrl(media?.string("playURL") ?: media?.string("demoURL")), images = images,

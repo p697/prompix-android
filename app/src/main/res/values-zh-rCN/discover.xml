@@ -13,7 +13,6 @@
     <string name="discover_image">图片</string>
     <string name="discover_video">视频</string>
     <string name="discover_game">游戏</string>
-    <string name="discover_close">关闭</string>
     <string name="discover_back">返回</string>
     <string name="discover_retry">重试</string>
     <string name="discover_load_error">暂时无法加载这一页。</string>
@@ -41,7 +40,6 @@
     <string name="discover_versions">我的版本</string>
     <string name="discover_add_collection">新建收藏夹</string>
     <string name="discover_name">名称</string>
-    <string name="discover_create">创建</string>
     <string name="discover_cancel">取消</string>
     <string name="discover_delete">删除</string>
     <string name="discover_rename">重命名</string>
@@ -80,16 +78,10 @@
     <string name="discover_art_three">暮色拱门</string>
     <string name="discover_search_limit">最多输入 8 个词、120 个字符。</string>
     <string name="discover_actions">更多操作</string>
-    <string name="discover_loading">加载中</string>
     <string name="discover_sort">排序</string>
     <string name="discover_apply">完成</string>
-    <string name="discover_open_browser">在浏览器打开</string>
-    <string name="discover_connection">请检查网络连接后重试。</string>
-    <string name="discover_dismissed">已隐藏的作品</string>
     <string name="discover_reset_hidden">恢复显示已隐藏的作品</string>
-    <string name="discover_topic">主题</string>
     <string name="discover_select_three">已选 %1$d / 3</string>
-    <string name="discover_refreshing">刷新中</string>
     <string name="discover_search_creators">查找创作者</string>
     <string name="discover_offline">正在显示离线副本。</string>
     <string name="discover_learn">从浏览中学习</string>

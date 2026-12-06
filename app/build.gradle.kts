@@ -10,6 +10,7 @@ android {
         applicationId = "ai.prompix.android"
         minSdk = 26
         targetSdk = 36
+        manifestPlaceholders["verifyWebsiteLinks"] = "false"
         versionCode = 1
         versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -23,6 +24,9 @@ android {
                 manifest.srcFile(rootProject.file("benchmark/target/AndroidManifest.xml"))
             }
         }
+        listOf("debug", "preview", "benchmark", "profileGen").forEach { name ->
+            maybeCreate(name).java.srcDir("src/noPlayReview/java")
+        }
         listOf("release", "preview", "debug").forEach { name ->
             maybeCreate(name).java.srcDir("src/standard/java")
         }
@@ -32,6 +36,7 @@ android {
     buildTypes {
         debug { applicationIdSuffix = ".debug" }
         release {
+            manifestPlaceholders["verifyWebsiteLinks"] = "true"
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
@@ -39,6 +44,7 @@ android {
         for (variant in listOf("benchmark", "profileGen")) {
             create(variant) {
                 initWith(getByName("release"))
+                manifestPlaceholders["verifyWebsiteLinks"] = "false"
                 applicationIdSuffix = if (variant == "benchmark") ".benchmark" else ".profilegen"
                 signingConfig = signingConfigs.getByName("debug")
                 matchingFallbacks += "release"
@@ -48,6 +54,7 @@ android {
         }
         create("preview") {
             initWith(getByName("release"))
+            manifestPlaceholders["verifyWebsiteLinks"] = "false"
             applicationIdSuffix = ".preview"
             versionNameSuffix = "-preview"
             signingConfig = signingConfigs.getByName("debug")
@@ -67,7 +74,9 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     implementation("androidx.navigation3:navigation3-ui:1.0.0")
+    implementation("androidx.window:window:1.4.0")
     implementation("androidx.browser:browser:1.9.0")
+    releaseImplementation("com.google.android.play:review:2.0.2")
     implementation("androidx.media3:media3-exoplayer:1.8.0")
     implementation("androidx.media3:media3-ui:1.8.0")
     implementation("io.coil-kt.coil3:coil-compose:3.3.0")

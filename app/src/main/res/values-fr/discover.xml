@@ -12,7 +12,6 @@
     <string name="discover_image">Images</string>
     <string name="discover_video">Vidéos</string>
     <string name="discover_game">Jeux</string>
-    <string name="discover_close">Fermer</string>
     <string name="discover_back">Retour</string>
     <string name="discover_retry">Réessayer</string>
     <string name="discover_load_error">Impossible de charger cette page.</string>
@@ -40,7 +39,6 @@
     <string name="discover_versions">Mes versions</string>
     <string name="discover_add_collection">Nouvelle collection</string>
     <string name="discover_name">Nom</string>
-    <string name="discover_create">Créer</string>
     <string name="discover_cancel">Annuler</string>
     <string name="discover_delete">Supprimer</string>
     <string name="discover_rename">Renommer</string>
@@ -79,16 +77,10 @@
     <string name="discover_art_three">Arches au crépuscule</string>
     <string name="discover_search_limit">Utilisez huit mots et 120 caractères au maximum.</string>
     <string name="discover_actions">Autres actions</string>
-    <string name="discover_loading">Chargement</string>
     <string name="discover_sort">Trier par</string>
     <string name="discover_apply">Terminé</string>
-    <string name="discover_open_browser">Ouvrir dans le navigateur</string>
-    <string name="discover_connection">Vérifiez votre connexion et réessayez.</string>
-    <string name="discover_dismissed">Œuvres masquées</string>
     <string name="discover_reset_hidden">Réafficher les œuvres masquées</string>
-    <string name="discover_topic">Thème</string>
     <string name="discover_select_three">%1$d sur 3 sélectionnés</string>
-    <string name="discover_refreshing">Actualisation</string>
     <string name="discover_search_creators">Rechercher des créateurs</string>
     <string name="discover_offline">Une copie enregistrée est affichée.</string>
     <string name="discover_learn">Apprendre de ma navigation</string>

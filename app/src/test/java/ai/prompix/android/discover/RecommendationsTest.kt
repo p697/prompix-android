@@ -1,5 +1,6 @@
 package ai.prompix.android.discover
 
+import ai.prompix.android.data.Facet
 import ai.prompix.android.data.Work
 import ai.prompix.android.data.Creator
 import ai.prompix.android.data.Issue
@@ -50,5 +51,12 @@ class RecommendationsTest {
         assertFalse(issue.homeEligible(LibraryState(removed = setOf(works[0].id)), today))
         assertFalse(issue.copy(date = "2026-01-07").homeEligible(LibraryState(), today))
         assertFalse(issue.copy(date = "2026-01-11").homeEligible(LibraryState(), today))
+    }
+
+    @Test fun directoryUsesPublicModelNamesAndOmitsUnclassifiedAndEmptyFamilies() {
+        val result = listOf(Facet("other", "other", 99, null), Facet("gpt-image", "gpt image", 7, null),
+            Facet("flux", "flux", 2, null), Facet("claude", "claude", 0, null)).displayModels()
+        assertEquals(listOf("GPT Image", "FLUX"), result.map(Facet::name))
+        assertEquals(listOf("gpt-image", "flux"), result.map(Facet::id))
     }
 }

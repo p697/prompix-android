@@ -11,6 +11,14 @@
 | `data/` | Public HTTP contract, cancellation, cache, on-device SQLite transactions and removal processing |
 | `res/values*/` | Localized interface text and accessibility labels |
 
+## Platform choices
+
+- The client targets API 36 and runs from API 26. Kotlin, Jetpack Compose and Navigation 3 keep text, focus, gestures and back navigation in the Android view hierarchy and accessibility tree. Window size and fold position control the layout, so the reader can use the same route on phones and in expanded windows.
+- The neutral paper, graphite and darkroom palettes keep the artwork’s colors intact. Material 3 supplies controls, touch targets and sheets. The system provides the sharesheet, photo picker and system-bar placement.
+- SQLiteOpenHelper gives the library a small, explicit schema for saved works, versions, membership and removal checkpoints. Their changes can commit in one transaction. Contributors maintain migration tests when changing this schema. Separate bounded artwork storage keeps large binary data out of these transactions.
+- The independently maintained catalogue service can update its content without a client release. On-device editing works offline. The hosted image-to-prompt tool opens in a Custom Tab, which keeps model credentials and processing outside the app.
+- The release and preview variants share R8 shrinking and resource optimization. The preview has its own package and signing identity so it can be installed separately. AndroidX profiles come from the first launch and a measured gallery-to-reader journey; performance timing belongs on physical devices.
+
 ## From a card to a saved prompt
 
 A wall session owns its filtering, seed and pagination cursor. A subsequent page belongs to the release of the preceding page. Feed cards carry artwork proportions and a short excerpt. Fetch full detail before copying where the card supplies only an excerpt. Locale and revision distinguish detail snapshots.

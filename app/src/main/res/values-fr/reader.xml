@@ -78,4 +78,8 @@
   <string name="reader_published">Publication le %1$s</string>
   <string name="reader_original_text">Texte original</string>
   <string name="reader_translation">Traduction par IA</string>
+    <string name="reader_image_model">Modèle d’image</string>
+    <string name="reader_chat_model">Modèle de dialogue</string>
+    <string name="reader_text_model">Modèle de texte</string>
+    <string name="reader_code_model">Modèle de code</string>
 </resources>

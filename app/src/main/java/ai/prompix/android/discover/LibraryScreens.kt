@@ -28,7 +28,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
 @Composable
-internal fun Saved(repository: PrompixRepository, library: LibraryState, navigate: Navigate,
+internal fun Saved(repository: PrompixRepository, library: LibraryState, navigate: Navigate, discover: () -> Unit,
                    onOpen: (Work) -> Unit, onVersion: (Work, String) -> Unit, action: Action) {
     var section by rememberSaveable { mutableStateOf("decks") }
     var create by rememberSaveable { mutableStateOf(false) }
@@ -44,14 +44,26 @@ internal fun Saved(repository: PrompixRepository, library: LibraryState, navigat
         Chips(sections.keys.toList(), section, { stringResource(sections.getValue(it)) }) { section = it }
         when (section) {
             "decks" -> LazyColumn {
-                item { FolderRow(allTitle, library.works, library.works.size) { navigate("deck", "", allTitle) } }
+                if (library.works.isNotEmpty() || library.decks.isNotEmpty())
+                    item { FolderRow(allTitle, library.works, library.works.size) { navigate("deck", "", allTitle) } }
                 items(library.decks, key = Deck::id) { deck ->
                     val byId = remember(library.works) { library.works.associateBy(Work::id) }
                     FolderRow(deck.name, deck.workIds.take(4).mapNotNull(byId::get), deck.workIds.size) {
                         navigate("deck", deck.id, deck.name)
                     }
                 }
-                if (library.works.isEmpty() && library.decks.isEmpty()) item { EmptyState(stringResource(R.string.discover_saved_empty)) }
+                if (library.works.isEmpty() && library.decks.isEmpty()) item {
+                    Column(Modifier.fillParentMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center) {
+                        Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                            Icon(Icons.Outlined.Bookmarks, null, Modifier.padding(16.dp).size(32.dp))
+                        }
+                        Text(stringResource(R.string.discover_saved_empty), Modifier.padding(vertical = 16.dp),
+                            style = MaterialTheme.typography.bodyLarge,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                        OutlinedButton(onClick = discover) { Text(stringResource(R.string.discover_discover)) }
+                    }
+                }
             }
             "creators" -> LazyColumn {
                 if (library.creators.isEmpty()) item { EmptyState(stringResource(R.string.discover_creators_empty)) }

@@ -6,7 +6,14 @@ The release build uses application ID `ai.prompix.android`. Increase `versionCod
 
 Run `scripts/verify.sh`. Release bundles are written to `app/build/outputs/bundle/release/` under the configured build directory. A build without an owner-supplied signing identity produces an unsigned release bundle. To prepare a Play upload use Android Studio's **Generate Signed Bundle / APK** action, select Android App Bundle and the release variant, and supply the owner's upload keystore. Store the upload key and its recovery information outside this repository. Play App Signing uses a separate distribution certificate.
 
-For a signed bundle, check the signer with `jarsigner -verify -verbose -certs <bundle.aab>`. Validate the bundle with the Android bundletool release used for submission. Upload to the internal track and install from Play. Test upgrade, launch, media playback, editing, returning from a share and a real website link from another app.
+To sign an already-verified unsigned bundle without rebuilding it, use a separate output file. Run the following in a protected environment with the publisher’s upload key. Let the tool prompt for the passwords.
+
+```sh
+jarsigner -keystore /path/to/upload-keystore.jks \
+  -signedjar Prompix-play-signed.aab Prompix-1.0.0-play-unsigned.aab upload-key-alias
+```
+
+For a signed bundle, check the signer with `jarsigner -verify -verbose -certs <bundle.aab>`. Run `python3 scripts/check-bundle.py <bundle.aab>` to verify ART profile files, fixture exclusion and native ELF alignment. Validate the bundle with the Android bundletool release used for submission. Upload to the internal track and install from Play. Test upgrade, launch, media playback, editing, returning from a share and a real website link from another app.
 
 ## Installable preview
 
@@ -26,7 +33,7 @@ Check both the unprefixed and Chinese work paths, a removed work and an ordinary
 ## Store and quality review
 
 - Verify the account and registered package. If the personal-account testing policy applies, allow at least twelve continuously opted-in closed testers for fourteen days before applying for production access.
-- Prepare screenshots from the release candidate on Android, the full description, contact details, target audience, content rating, ads declaration, the [Android privacy policy](privacy.md) and the Data safety form. Store text and original graphics are in `fastlane/metadata/android/`. Add device screenshots captured from this candidate after checking the rights for the displayed works.
+- Prepare screenshots from the release candidate on Android, the full description, contact details, target audience, content rating, ads declaration, the [Android privacy policy](privacy.md) and the Data safety form. Store text and original graphics are in `fastlane/metadata/android/`. The English phone listing includes five unretouched Android captures. The displayed catalogue works are credited to Prompix Studio under CC0-1.0, and the welcome illustrations are drawn by the app. Recheck artwork rights whenever replacing a capture.
 - Catalogue queries and selected interests reach the catalogue service. A feedback report may contain user text, optional contact details and a selected image. Validate every declaration using the signed build and the applicable service practices.
 - Record results from a physical mid-range phone and an expanded window. Check the system back gesture, keyboard, TalkBack, 200% type, rotation, offline saved content, process death and moderation. Inspect native libraries for 16 KB page compatibility.
 - Review the Play pre-launch report and device availability. Release gradually and review Android vitals before expanding.

@@ -13,7 +13,6 @@
     <string name="discover_image">Images</string>
     <string name="discover_video">Videos</string>
     <string name="discover_game">Games</string>
-    <string name="discover_close">Close</string>
     <string name="discover_back">Back</string>
     <string name="discover_retry">Try again</string>
     <string name="discover_load_error">Could not load this page.</string>
@@ -41,7 +40,6 @@
     <string name="discover_versions">My versions</string>
     <string name="discover_add_collection">New collection</string>
     <string name="discover_name">Name</string>
-    <string name="discover_create">Create</string>
     <string name="discover_cancel">Cancel</string>
     <string name="discover_delete">Delete</string>
     <string name="discover_rename">Rename</string>
@@ -80,16 +78,10 @@
     <string name="discover_art_three">Arches at dusk</string>
     <string name="discover_search_limit">Use up to eight words and 120 characters.</string>
     <string name="discover_actions">More actions</string>
-    <string name="discover_loading">Loading</string>
     <string name="discover_sort">Sort by</string>
     <string name="discover_apply">Done</string>
-    <string name="discover_open_browser">Open in browser</string>
-    <string name="discover_connection">Check your connection and try again.</string>
-    <string name="discover_dismissed">Hidden works</string>
     <string name="discover_reset_hidden">Show hidden works again</string>
-    <string name="discover_topic">Topic</string>
     <string name="discover_select_three">%1$d of 3 selected</string>
-    <string name="discover_refreshing">Refreshing</string>
     <string name="discover_search_creators">Find creators</string>
     <string name="discover_offline">Showing a saved copy.</string>
     <string name="discover_learn">Learn from browsing</string>

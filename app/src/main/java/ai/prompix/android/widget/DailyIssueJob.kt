@@ -2,6 +2,7 @@ package ai.prompix.android.widget
 
 import android.app.job.JobParameters
 import android.app.job.JobService
+import android.database.sqlite.SQLiteException
 import ai.prompix.android.PrompixApplication
 import ai.prompix.android.data.ContentUnavailable
 import ai.prompix.android.data.Work
@@ -49,6 +50,8 @@ class DailyIssueJob : JobService() {
             } catch (error: ContentUnavailable) {
                 // The service has withdrawn today's edition. Never keep its old cover indefinitely.
                 if (error.status == 404 && WidgetShelf.read(application)?.date == LocalDate.now().toString()) WidgetShelf.clear(application)
+                DailyIssueWidget.render(application)
+            } catch (_: SQLiteException) {
                 DailyIssueWidget.render(application)
             } catch (_: IOException) {
                 DailyIssueWidget.render(application)

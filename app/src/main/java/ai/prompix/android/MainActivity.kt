@@ -3,6 +3,7 @@ package ai.prompix.android
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.core.view.WindowCompat
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -11,6 +12,15 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalDensity
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.window.layout.FoldingFeature
+import androidx.window.layout.WindowInfoTracker
+import kotlinx.coroutines.flow.map
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -30,7 +40,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        val transparent = android.graphics.Color.TRANSPARENT
+        val style = SystemBarStyle.auto(transparent, transparent)
+        enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
         if (savedInstanceState == null) accept(intent)
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -45,16 +57,23 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        val hinge = WindowInfoTracker.getOrCreate(this).windowLayoutInfo(this).map { layout ->
+            layout.displayFeatures.filterIsInstance<FoldingFeature>().firstOrNull {
+                it.isSeparating && it.orientation == FoldingFeature.Orientation.VERTICAL
+            }?.bounds
+        }
         setContent {
+            val separatingHinge by hinge.collectAsStateWithLifecycle(initialValue = null)
             var appearance by remember { mutableStateOf(getSharedPreferences("explore", MODE_PRIVATE).getString("theme", "system") ?: "system") }
             PrompixTheme(appearance, onDarkChanged = { dark ->
-                val style = if (dark) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-                    else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
-                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+                WindowCompat.getInsetsController(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = !dark
+                    isAppearanceLightNavigationBars = !dark
+                }
             }) {
                 Surface(Modifier.fillMaxSize()) {
                     Box(Modifier.fillMaxSize().safeDrawingPadding()) {
-                        Gallery(repository, incoming, { incoming = null }, { appearance = it })
+                        Gallery(repository, incoming, separatingHinge, { incoming = null }, { appearance = it })
                     }
                 }
             }
@@ -74,8 +93,8 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun Gallery(repository: PrompixRepository, incoming: String?, consume: () -> Unit, onTheme: (String) -> Unit) {
-    var stack by rememberSaveable { mutableStateOf(arrayListOf("gallery")) }
+private fun Gallery(repository: PrompixRepository, incoming: String?, hinge: android.graphics.Rect?, consume: () -> Unit, onTheme: (String) -> Unit) {
+    var stack by rememberSaveable { mutableStateOf<List<String>>(arrayListOf("gallery")) }
     val cards = remember { mutableStateMapOf<String, Work>() }
     fun open(id: String, version: String? = null) {
         val route = if (version == null) "work/$id" else "work/$id/$version"
@@ -93,9 +112,17 @@ private fun Gallery(repository: PrompixRepository, incoming: String?, consume: (
         val active = stack.drop(1).map { it.substringAfter('/').substringBefore('/') }.toSet()
         cards.keys.retainAll(active)
     }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val wide = maxWidth >= 840.dp
-        val strategy = remember(wide) { GalleryLayout(wide) }
+    var leftInWindow by remember { mutableFloatStateOf(0f) }
+    BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { leftInWindow = it.positionInWindow().x }) {
+        val density = LocalDensity.current
+        val left = hinge?.let { with(density) { (it.left - leftInWindow).toDp() } }
+        val gap = hinge?.let { with(density) { it.width().toDp() } } ?: 0.dp
+        val canSplitAtHinge = left != null && left >= 280.dp && maxWidth - left - gap >= 280.dp
+        val wide = canSplitAtHinge || maxWidth >= 840.dp
+        val split = if (canSplitAtHinge && left != null) {
+            if (LocalLayoutDirection.current == LayoutDirection.Rtl) maxWidth - left - gap else left
+        } else null
+        val strategy = remember(wide, split, gap) { GalleryLayout(wide, split, gap) }
         NavDisplay(backStack = stack, onBack = ::back, sceneStrategy = strategy, entryProvider = { route ->
             if (route == "gallery") {
                 NavEntry(route) {

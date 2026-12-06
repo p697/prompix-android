@@ -88,20 +88,17 @@ internal fun FillSheet(template: FilledTemplate, editing: Boolean, busy: Boolean
     }
 }
 
+internal fun relatedFeedQuery(work: Work, facets: List<String>, locale: String): FeedQuery =
+    if (facets.isNotEmpty()) FeedQuery(like = work.id, locale = locale)
+    else FeedQuery(kind = work.kind, sort = "curated", locale = locale)
+
 @Composable
-internal fun RelatedWorks(work: Work, repo: PrompixRepository, library: LibraryState, onOpen: (Work) -> Unit) {
-    val id = work.id
-    val query = remember(work.raw) {
-        val facets = runCatching { org.json.JSONObject(work.raw).optJSONObject("facets") }.getOrNull()
-        if (listOf("useCase", "subject", "style").any { (facets?.optJSONArray(it)?.length() ?: 0) > 0 })
-            FeedQuery(like = id)
-        else FeedQuery(kind = work.kind, sort = "recommended")
-    }
+internal fun RelatedWorks(id: String, query: FeedQuery, repo: PrompixRepository, library: LibraryState, onOpen: (Work) -> Unit) {
     var openAll by rememberSaveable { mutableStateOf(false) }
-    var related by remember(id) { mutableStateOf(emptyList<Work>()) }
+    var related by remember(id, query) { mutableStateOf(emptyList<Work>()) }
     var failed by remember { mutableStateOf(false) }
     var attempt by remember { mutableIntStateOf(0) }
-    LaunchedEffect(id, attempt) {
+    LaunchedEffect(id, query, attempt) {
         try { failed = false; related = repo.feed(query).items.filter { it.id != id } }
         catch (e: CancellationException) { throw e }
         catch (_: Exception) { failed = true }

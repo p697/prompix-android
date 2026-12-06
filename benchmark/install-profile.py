@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Import reviewed human-readable AndroidX profile outputs from one real generation run."""
+"""Import reviewed human-readable AndroidX profile outputs from real startup and journey collections."""
 from argparse import ArgumentParser
 from pathlib import Path
 import re
@@ -24,11 +24,12 @@ def merge(paths):
 
 if __name__ == "__main__":
     parser = ArgumentParser(description=__doc__)
-    parser.add_argument("--startup-baseline", type=Path, required=True)
     parser.add_argument("--journey-baseline", type=Path, required=True)
     parser.add_argument("--startup-profile", type=Path, required=True)
     args = parser.parse_args()
-    baseline = merge([args.startup_baseline, args.journey_baseline])
+    if args.startup_profile.samefile(args.journey_baseline):
+        parser.error("Provide both the startup and the journey collection outputs.")
+    baseline = merge([args.startup_profile, args.journey_baseline])
     startup = merge([args.startup_profile])
     out = Path(__file__).resolve().parents[1] / "app/src/main/generated/baselineProfiles"
     out.mkdir(parents=True, exist_ok=True)

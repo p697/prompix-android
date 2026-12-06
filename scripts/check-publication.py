@@ -39,7 +39,12 @@ def check_strings():
 
 
 def check_listings():
-    for listing in STORE.iterdir():
+    locales = {"de-DE", "en-US", "es-ES", "fr-FR", "ja-JP", "ko-KR", "pt-BR", "zh-CN", "zh-TW"}
+    listings = sorted(folder for folder in STORE.iterdir() if folder.is_dir())
+    actual = {folder.name for folder in listings}
+    if actual != locales:
+        raise ValueError(f"Unexpected Play listing locales: {sorted(actual ^ locales)}")
+    for listing in listings:
         for name, limit in (("title", 30), ("short_description", 80), ("full_description", 4000)):
             content = (listing / (name + ".txt")).read_text().strip()
             if not 0 < len(content) <= limit:
@@ -50,7 +55,21 @@ def check_listings():
             raise ValueError(f"Unexpected Play image format or dimensions: {name}")
 
 
+def check_phone_screenshots():
+    folder = STORE / "en-US/images/phoneScreenshots"
+    files = sorted(f for f in folder.iterdir() if f.is_file())
+    if not 4 <= len(files) <= 8:
+        raise ValueError(f"Expected four to eight English phone screenshots, found {len(files)}")
+    for file in files:
+        with file.open("rb") as stream:
+            header = stream.read(29)
+        if (file.suffix != ".png" or header[:16] != bytes.fromhex("89504e470d0a1a0a0000000d49484452")
+                or header[16:26] != struct.pack(">IIBB", 1080, 1920, 8, 2)):
+            raise ValueError(f"Expected a 1080 × 1920 24-bit RGB PNG: {file.name}")
+
+
 if __name__ == "__main__":
     check_strings()
     check_listings()
-    print("All nine locales, store text limits and graphic dimensions passed.")
+    check_phone_screenshots()
+    print("All nine locales, store text limits, graphic dimensions and phone screenshots passed.")

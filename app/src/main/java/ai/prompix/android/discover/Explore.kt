@@ -73,16 +73,16 @@ fun Explore(repository: PrompixRepository, onOpen: (Work) -> Unit, onTheme: (Str
     var title by rememberSaveable { mutableStateOf("") }
     var feedback by rememberSaveable { mutableStateOf(false) }
     val holder = rememberSaveableStateHolder()
-    var trail by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    var trail by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
     fun navigate(type: String, id: String, label: String) {
-        if (route.isNotEmpty()) trail = ArrayList(trail + listOf(route, subject, title))
+        if (route.isNotEmpty()) trail = trail + listOf(route, subject, title)
         route = type; subject = id; title = label
     }
     fun back() {
         if (trail.size >= 3) {
             val previous = trail.takeLast(3)
             route = previous[0]; subject = previous[1]; title = previous[2]
-            trail = ArrayList(trail.dropLast(3))
+            trail = trail.dropLast(3)
         } else route = ""
     }
     fun open(work: Work) { model.learn(work); onOpen(work) }
@@ -155,7 +155,7 @@ fun Explore(repository: PrompixRepository, onOpen: (Work) -> Unit, onTheme: (Str
                             }
                             tab == "home" -> Home(model, repository, library, { navigate("settings", "", "") }, ::navigate, ::open, { block -> action(block) })
                             tab == "search" -> Search(model, repository, library, ::navigate, ::open, { block -> action(block) })
-                            else -> Saved(repository, library, ::navigate, ::open, onOpenVersion, { block -> action(block) })
+                            else -> Saved(repository, library, ::navigate, { tab = "home" }, ::open, onOpenVersion, { block -> action(block) })
                         }
                     }
                 }

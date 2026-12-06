@@ -12,7 +12,6 @@
     <string name="discover_image">圖片</string>
     <string name="discover_video">影片</string>
     <string name="discover_game">遊戲</string>
-    <string name="discover_close">關閉</string>
     <string name="discover_back">返回</string>
     <string name="discover_retry">再試一次</string>
     <string name="discover_load_error">無法載入這個頁面。</string>
@@ -40,7 +39,6 @@
     <string name="discover_versions">我的版本</string>
     <string name="discover_add_collection">新增收藏夾</string>
     <string name="discover_name">名稱</string>
-    <string name="discover_create">建立</string>
     <string name="discover_cancel">取消</string>
     <string name="discover_delete">刪除</string>
     <string name="discover_rename">重新命名</string>
@@ -79,16 +77,10 @@
     <string name="discover_art_three">暮色拱門</string>
     <string name="discover_search_limit">最多可輸入八個詞、120 個字元。</string>
     <string name="discover_actions">更多動作</string>
-    <string name="discover_loading">載入中</string>
     <string name="discover_sort">排序方式</string>
     <string name="discover_apply">完成</string>
-    <string name="discover_open_browser">在瀏覽器中開啟</string>
-    <string name="discover_connection">請檢查網路連線後再試一次。</string>
-    <string name="discover_dismissed">已隱藏的作品</string>
     <string name="discover_reset_hidden">恢復顯示已隱藏的作品</string>
-    <string name="discover_topic">主題</string>
     <string name="discover_select_three">已選 %1$d／3 項</string>
-    <string name="discover_refreshing">重新整理中</string>
     <string name="discover_search_creators">尋找創作者</string>
     <string name="discover_offline">目前顯示已儲存的副本。</string>
     <string name="discover_learn">從瀏覽紀錄中學習</string>

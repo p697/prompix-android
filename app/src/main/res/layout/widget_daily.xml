@@ -4,7 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_surface"
-    android:clipToOutline="true"
+    style="@style/WidgetPhotoContainer"
     android:orientation="vertical">
     <FrameLayout
         android:layout_width="match_parent"
@@ -20,6 +20,7 @@
                 android:layout_height="match_parent"
                 android:layout_weight="1"
                 android:scaleType="centerCrop"
+                android:contentDescription="@string/discover_today"
                 android:visibility="gone" />
             <ImageView
                 android:id="@+id/widget_work_two"
@@ -28,6 +29,7 @@
                 android:layout_marginStart="2dp"
                 android:layout_weight="1"
                 android:scaleType="centerCrop"
+                android:contentDescription="@string/discover_today"
                 android:visibility="gone" />
         </LinearLayout>
         <TextView
@@ -59,7 +61,7 @@
             android:includeFontPadding="false"
             android:maxLines="1"
             android:textColor="@color/widget_muted"
-            android:textSize="10sp" />
+            android:textSize="11sp" />
         <TextView
             android:id="@+id/widget_title"
             android:layout_width="match_parent"

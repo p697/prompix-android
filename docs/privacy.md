@@ -16,6 +16,8 @@ Personal versions stay local. Copying writes the chosen text to the system clipb
 
 If you add the daily home-screen widget, Android periodically refreshes its public content when a network connection is available. The widget can display a downloaded edition between updates.
 
+A Google Play installation retains a bounded count of successful reader copies and the version and date of its last in-app review attempt locally. If you submit a rating or an optional review through the Play card, Google Play handles it under its own terms. Prompix passes no prompt text or work identifier to the review API. [Google Play in-app review data handling](https://developer.android.com/guide/playcore/in-app-review#data-safety)
+
 ## Feedback and external pages
 
 Submitting feedback sends your message, the report type, a random report identifier, app and language information, and any work reference, contact address or selected attachments you include to Prompix support. The Android photo picker gives access to the image you select. Prompix retains support correspondence as needed to address the request and follow up. You can ask support to remove information that is no longer necessary, subject to legal obligations and ongoing disputes.

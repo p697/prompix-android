@@ -156,7 +156,7 @@ fun DailyIssueScreen(repository: PrompixRepository, date: String, onBack: () -> 
                                 val work = works[index]
                                 Column {
                                     ArtworkCard(work, { onOpen(work) })
-                                    Text(String.format(Locale.ROOT, "%02d", index + 1) + work.model.takeIf { it.isNotBlank() }?.let { "  ·  $it" }.orEmpty(),
+                                    Text(String.format(Locale.ROOT, "%02d", index + 1) + modelLabel(work.model, work.modelFamily)?.let { "  ·  $it" }.orEmpty(),
                                         Modifier.padding(top = 4.dp), fontFamily = FontFamily.Monospace,
                                         style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }

@@ -8,6 +8,7 @@ import java.io.IOException
 import java.util.UUID
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import okhttp3.HttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -34,12 +35,18 @@ class OfflineLibraryTest {
     @Volatile private var restricted = false
     @Volatile private var omitPresentation = false
     @Volatile private var throttled = false
+    @Volatile private var lastCreatorUrl: HttpUrl? = null
     private val transport = FeedTransport(OkHttpClient.Builder().retryOnConnectionFailure(false).addInterceptor { chain ->
         if (offline) throw IOException("No network")
         val request = chain.request()
         val schema = JSONObject().put("schemaVersion", 3)
         val item = JSONObject().put("id", workId).put("kind", "image").put("title", "Example")
         val status = when (request.url.encodedPath) {
+            "/v3/creators" -> {
+                lastCreatorUrl = request.url
+                schema.put("release", "feed-" + revision).put("items", JSONArray()).put("nextCursor", JSONObject.NULL)
+                if (request.url.queryParameter("kind") != null && request.url.queryParameter("sort") == null) 400 else 200
+            }
             "/v3/feed" -> {
                 item.put("revision", revision)
                 schema.put("release", "feed-" + revision).put("items", JSONArray().put(item)).put("nextCursor", "page-two")
@@ -70,6 +77,20 @@ class OfflineLibraryTest {
     @After fun close() {
         db.close()
         context.deleteDatabase(dbName)
+    }
+
+    @Test fun creatorScopeUsesSortedDirectoryAndPreservesExplicitOrder() = runBlocking {
+        for (kind in listOf(null, "image", "video", "game")) {
+            for (search in listOf("", " art ")) {
+                repo.creators(q = search, kind = kind)
+                val request = requireNotNull(lastCreatorUrl)
+                assertEquals(kind, request.queryParameter("kind"))
+                assertEquals(search.trim(), request.queryParameter("q"))
+                assertEquals(if (kind == null) null else "recommended", request.queryParameter("sort"))
+            }
+        }
+        repo.creators(sort = "count", kind = "image")
+        assertEquals("count", requireNotNull(lastCreatorUrl).queryParameter("sort"))
     }
 
     @Test fun filledFieldsSurviveReopeningAndFreeformEditingClearsThem() = runBlocking {
@@ -112,7 +133,8 @@ class OfflineLibraryTest {
                     old.execSQL("INSERT INTO versions VALUES ('v','work','Title','Private words',1)")
                     old.version = version
                 }
-                LibraryDatabase(context, oldName).use { upgraded ->
+                val upgraded = LibraryDatabase(context, oldName)
+                try {
                     val db = upgraded.writableDatabase
                     db.rawQuery("SELECT text,template_data FROM versions WHERE id='v'", null).use {
                         assertTrue(it.moveToFirst())
@@ -121,7 +143,7 @@ class OfflineLibraryTest {
                     }
                     assertEquals("withheld", db.one("SELECT name FROM sqlite_master WHERE name='withheld'"))
                     assertEquals(3, db.version)
-                }
+                } finally { upgraded.close() }
             } finally { context.deleteDatabase(oldName) }
         }
     }

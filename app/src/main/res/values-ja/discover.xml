@@ -12,7 +12,6 @@
     <string name="discover_image">画像</string>
     <string name="discover_video">動画</string>
     <string name="discover_game">ゲーム</string>
-    <string name="discover_close">閉じる</string>
     <string name="discover_back">戻る</string>
     <string name="discover_retry">再試行</string>
     <string name="discover_load_error">ページを読み込めませんでした。</string>
@@ -40,7 +39,6 @@
     <string name="discover_versions">自分のバージョン</string>
     <string name="discover_add_collection">新しいコレクション</string>
     <string name="discover_name">名前</string>
-    <string name="discover_create">作成</string>
     <string name="discover_cancel">キャンセル</string>
     <string name="discover_delete">削除</string>
     <string name="discover_rename">名前を変更</string>
@@ -79,16 +77,10 @@
     <string name="discover_art_three">夕暮れのアーチ</string>
     <string name="discover_search_limit">8語、120文字以内で入力してください。</string>
     <string name="discover_actions">その他の操作</string>
-    <string name="discover_loading">読み込み中</string>
     <string name="discover_sort">並べ替え</string>
     <string name="discover_apply">完了</string>
-    <string name="discover_open_browser">ブラウザで開く</string>
-    <string name="discover_connection">接続を確認して、もう一度お試しください。</string>
-    <string name="discover_dismissed">非表示の作品</string>
     <string name="discover_reset_hidden">非表示の作品を再表示</string>
-    <string name="discover_topic">トピック</string>
     <string name="discover_select_three">3つのうち%1$dつ選択</string>
-    <string name="discover_refreshing">更新中</string>
     <string name="discover_search_creators">クリエイターを探す</string>
     <string name="discover_offline">保存済みのコピーを表示しています。</string>
     <string name="discover_learn">閲覧から学習</string>

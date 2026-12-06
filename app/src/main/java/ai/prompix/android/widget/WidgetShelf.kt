@@ -3,6 +3,7 @@ package ai.prompix.android.widget
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import androidx.core.graphics.scale
 import android.util.AtomicFile
 import android.util.Base64
 import java.io.ByteArrayOutputStream
@@ -80,7 +81,7 @@ internal object WidgetShelf {
         val sample = Integer.highestOneBit((longest / 200).coerceAtLeast(1))
         val decoded = BitmapFactory.decodeByteArray(data, 0, data.size, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
         val scale = minOf(1f, 200f / maxOf(decoded.width, decoded.height))
-        val image = Bitmap.createScaledBitmap(decoded, (decoded.width * scale).toInt().coerceAtLeast(1), (decoded.height * scale).toInt().coerceAtLeast(1), true)
+        val image = decoded.scale((decoded.width * scale).toInt().coerceAtLeast(1), (decoded.height * scale).toInt().coerceAtLeast(1), true)
         return try {
             ByteArrayOutputStream().use { output ->
                 if (!image.compress(Bitmap.CompressFormat.JPEG, 80, output) || output.size() > 60_000) null else output.toByteArray()

@@ -9,7 +9,9 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
-import android.net.Uri
+import android.database.sqlite.SQLiteException
+import androidx.core.net.toUri
+import java.io.IOException
 import android.os.Build
 import android.os.Bundle
 import android.util.SizeF
@@ -81,15 +83,25 @@ class DailyIssueWidget : AppWidgetProvider() {
             val today = LocalDate.now()
             val cache = incoming ?: WidgetShelf.read(context)
             val issue = cache?.takeIf { WidgetShelf.isReadable(it, contentLocale(), today) }?.let { candidate ->
-                val allowed = (context.applicationContext as PrompixApplication).repository.widgetVisible(
-                    candidate.works.associate { it.id to it.creator })
+                val allowed = try {
+                    (context.applicationContext as PrompixApplication).repository.widgetVisible(
+                        candidate.works.associate { it.id to it.creator })
+                } catch (_: SQLiteException) {
+                    // If moderation cannot be read, the launcher shows an empty edition.
+                    emptySet()
+                }
                 candidate.copy(works = candidate.works.filter { it.id in allowed })
             }
             // Remove stale languages, days, image bytes from newly hidden works and empty issues.
             if (issue == null || issue.works.isEmpty()) {
                 WidgetShelf.clear(context)
             } else if (incoming != null || issue.works.size != cache?.works?.size) {
-                WidgetShelf.store(context, issue)
+                try {
+                    WidgetShelf.store(context, issue)
+                } catch (_: IOException) {
+                    // A failed replacement must not leave a previous, now hidden image on disk.
+                    WidgetShelf.clear(context)
+                }
             }
             val manager = AppWidgetManager.getInstance(context)
             val shown = issue?.takeIf { it.works.isNotEmpty() }
@@ -106,7 +118,7 @@ class DailyIssueWidget : AppWidgetProvider() {
         }
 
         private fun intent(context: Context, link: String): PendingIntent {
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(link), context, MainActivity::class.java)
+            val intent = Intent(Intent.ACTION_VIEW, link.toUri(), context, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         }
@@ -129,7 +141,7 @@ class DailyIssueWidget : AppWidgetProvider() {
                 val data = work?.thumbnail
                 val bitmap = data?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
                 views.setViewVisibility(slot, if (bitmap == null) View.GONE else View.VISIBLE)
-                if (bitmap != null && work != null) {
+                if (bitmap != null) {
                     views.setImageViewBitmap(slot, bitmap)
                     views.setContentDescription(slot, work.label)
                     views.setOnClickPendingIntent(slot, intent(context, work.link))

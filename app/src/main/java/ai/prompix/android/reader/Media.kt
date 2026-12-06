@@ -30,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
@@ -47,8 +48,11 @@ import ai.prompix.android.data.Work
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 
+internal val Work.mediaRatio: Float
+    get() = aspectRatio.takeIf { it.isFinite() && it > 0f }?.coerceIn(.72f, 2.5f) ?: 1f
+
 @Composable
-internal fun WorkMedia(work: Work) {
+internal fun WorkMedia(work: Work, heightLimit: Dp) {
     val images = remember(work.images, work.imageUrl) {
         (listOfNotNull(work.imageUrl) + work.images).filter(String::isNotBlank).distinct()
     }
@@ -58,18 +62,20 @@ internal fun WorkMedia(work: Work) {
     var preview by rememberSaveable(work.id) { mutableStateOf(false) }
     val movie = !work.videoUrl.isNullOrBlank()
     val action = stringResource(if (movie) R.string.reader_play else R.string.reader_enlarge)
-    Box(Modifier.fillMaxWidth().aspectRatio(work.aspectRatio.takeIf { it.isFinite() && it > 0 }?.coerceIn(0.72f, 2.5f) ?: 1f)
-        .background(MaterialTheme.colorScheme.surfaceVariant)) {
-        HorizontalPager(pager, modifier = Modifier.fillMaxSize()) { index ->
-            Box(Modifier.fillMaxSize().clickable(role = Role.Button, onClickLabel = action) { preview = true },
-                contentAlignment = Alignment.Center) {
-                if (images.isNotEmpty()) ReaderImage(images[index], work.title, ContentScale.Fit)
-                if (movie) Surface(shape = CircleShape, color = Color.Black.copy(alpha = 0.62f)) {
-                    Icon(Icons.Default.PlayArrow, action, Modifier.padding(12.dp).size(32.dp), tint = Color.White)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val height = minOf(maxWidth / work.mediaRatio, heightLimit.coerceAtLeast(1.dp))
+        Box(Modifier.fillMaxWidth().height(height).background(MaterialTheme.colorScheme.surfaceVariant)) {
+            HorizontalPager(pager, modifier = Modifier.fillMaxSize()) { index ->
+                Box(Modifier.fillMaxSize().clickable(role = Role.Button, onClickLabel = action) { preview = true },
+                    contentAlignment = Alignment.Center) {
+                    if (images.isNotEmpty()) ReaderImage(images[index], work.title, ContentScale.Fit)
+                    if (movie) Surface(shape = CircleShape, color = Color.Black.copy(alpha = 0.62f)) {
+                        Icon(Icons.Default.PlayArrow, action, Modifier.padding(12.dp).size(32.dp), tint = Color.White)
+                    }
                 }
             }
+            if (pages > 1) PageNumber(pager.currentPage, pages, Modifier.align(Alignment.BottomEnd).padding(12.dp))
         }
-        if (pages > 1) PageNumber(pager.currentPage, pages, Modifier.align(Alignment.BottomEnd).padding(12.dp))
     }
     if (preview) {
         Dialog(onDismissRequest = { preview = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {

@@ -78,4 +78,8 @@
   <string name="reader_published">게시일 %1$s</string>
   <string name="reader_original_text">원문</string>
   <string name="reader_translation">AI 번역</string>
+    <string name="reader_image_model">이미지 모델</string>
+    <string name="reader_chat_model">대화 모델</string>
+    <string name="reader_text_model">텍스트 모델</string>
+    <string name="reader_code_model">코드 모델</string>
 </resources>

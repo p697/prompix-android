@@ -120,7 +120,9 @@ class PrompixRepository internal constructor(
     }
 
     suspend fun creators(q: String = "", cursor: String? = null, release: String? = null, sort: String? = null, kind: String? = null): Page<Creator> = readContent {
-        val url = transport.url("creators", mapOf("q" to q.trim(), "cursor" to cursor, "supports" to "game", "limit" to "30", "sort" to sort, "kind" to kind))
+        // The service accepts a kind filter only on its sorted creator directory.
+        val order = sort ?: kind?.let { "recommended" }
+        val url = transport.url("creators", mapOf("q" to q.trim(), "cursor" to cursor, "supports" to "game", "limit" to "30", "sort" to order, "kind" to kind))
         val (body, offline) = fetchPage("creators", url, url.toString(), cursor)
         val page = readPage(body, release, cursor, { row ->
             val creator = row.getJSONObject("creator").asCreator(row.getInt("count"))
@@ -158,7 +160,7 @@ class PrompixRepository internal constructor(
             if (!offline) keepResponse(url.toString(), body.toString())
             visibleWorks(covers.map { it.second }).mapTo(mutableSetOf()) { it.id }
         }
-        val images = covers.filter { it.second.id in allowed }.associate { it.first to it.second.imageUrl }
+        val images = covers.filter { it.second.id in allowed }.associate { it.first to (it.second.previewUrl ?: it.second.imageUrl) }
         fun facets(list: List<JSONObject>) = list.filter { it.optInt("count") > 0 }.map { entry ->
             val id = entry.getString("id")
             Facet(id, entry.string("name") ?: id.replace('-', ' '), entry.getInt("count"), images[id])
@@ -200,7 +202,7 @@ class PrompixRepository internal constructor(
     suspend fun save(work: Work) {
         database.write {
             putWork(work)
-            execSQL("UPDATE works SET saved=1,saved_at=? WHERE id=? AND saved=0", arrayOf(System.currentTimeMillis(), work.id))
+            execSQL("UPDATE works SET saved=1,saved_at=? WHERE id=? AND saved=0", arrayOf<Any>(System.currentTimeMillis(), work.id))
         }
         pinPreview(work)
     }
@@ -253,7 +255,7 @@ class PrompixRepository internal constructor(
         database.write {
             if (present) {
                 putWork(work)
-                execSQL("UPDATE works SET saved=1,saved_at=? WHERE id=? AND saved=0", arrayOf(System.currentTimeMillis(), work.id))
+                execSQL("UPDATE works SET saved=1,saved_at=? WHERE id=? AND saved=0", arrayOf<Any>(System.currentTimeMillis(), work.id))
                 execSQL("INSERT OR IGNORE INTO members(deck,work) VALUES(?,?)", arrayOf(deckId, work.id))
             } else delete("members", "deck=? AND work=?", arrayOf(deckId, work.id))
         }
@@ -268,7 +270,7 @@ class PrompixRepository internal constructor(
 
     private suspend fun setCreatorFlag(creator: Creator, column: String, enabled: Boolean) = database.write {
         execSQL("INSERT OR IGNORE INTO creators(id,data) VALUES(?,?)", arrayOf(creator.id, creator.payload()))
-        execSQL("UPDATE creators SET data=?, " + column + "=? WHERE id=?", arrayOf(creator.payload(), if (enabled) 1 else 0, creator.id))
+        execSQL("UPDATE creators SET data=?, " + column + "=? WHERE id=?", arrayOf<Any>(creator.payload(), if (enabled) 1 else 0, creator.id))
         delete("creators", "id=? AND saved=0 AND hidden=0", arrayOf(creator.id))
         Unit
     }
@@ -291,7 +293,7 @@ class PrompixRepository internal constructor(
     suspend fun createVersion(work: Work, name: String, text: String): String = database.write {
         val id = UUID.randomUUID().toString()
         putWork(work)
-        execSQL("INSERT INTO versions(id,work,name,text,modified) VALUES(?,?,?,?,?)", arrayOf(id, work.id, name.cleanName(), text, System.currentTimeMillis()))
+        execSQL("INSERT INTO versions(id,work,name,text,modified) VALUES(?,?,?,?,?)", arrayOf<Any>(id, work.id, name.cleanName(), text, System.currentTimeMillis()))
         id
     }
 
@@ -330,7 +332,7 @@ class PrompixRepository internal constructor(
     }
 
     suspend fun renameVersion(id: String, name: String) = database.write {
-        execSQL("UPDATE versions SET name=?,modified=? WHERE id=?", arrayOf(name.cleanName(), System.currentTimeMillis(), id))
+        execSQL("UPDATE versions SET name=?,modified=? WHERE id=?", arrayOf<Any>(name.cleanName(), System.currentTimeMillis(), id))
     }
 
     suspend fun deleteVersion(id: String) = database.write {

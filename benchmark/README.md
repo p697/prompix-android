@@ -38,15 +38,14 @@ Use the same dedicated phone, or a dedicated Android 13+ emulator for profile ge
 ~/.local/bin/agent-resource run --label "Android baseline profile" -- ./gradlew --max-workers=2 :benchmark:connectedProfileGenAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=ai.prompix.benchmark.StarterProfile
 ```
 
-Find the files from this completed run under `outputs/connected_android_test_additional_output` in the benchmark build directory. AndroidX includes the test name and profile type in each filename. Supply the exact three paths to import only the current run:
+Collect both passing methods on the same device with the same target build. AndroidX Benchmark 1.4.1 writes a startup profile for `StarterProfile#startup` and a baseline profile for `StarterProfile#journey`. Each has a stable filename and a timestamped copy under `outputs/connected_android_test_additional_output` in the benchmark build directory. Save the stable file outside the build directory before rerunning an individual method, since Gradle can clear the previous connected-test output. To rerun only the journey, replace the class argument above with `-Pandroid.testInstrumentationRunnerArguments.class=ai.prompix.benchmark.StarterProfile#journey`.
 
 ```sh
 python3 benchmark/install-profile.py \
-  --startup-baseline /path/to/startup-baseline-prof.txt \
-  --journey-baseline /path/to/journey-baseline-prof.txt \
-  --startup-profile /path/to/startup-startup-prof.txt
+  --startup-profile /path/to/StarterProfile_startup-startup-prof.txt \
+  --journey-baseline /path/to/StarterProfile_journey-baseline-prof.txt
 ```
 
-The importer verifies Prompix rules, excludes fixture-only code and merges flags for shared methods. It writes `baseline-prof.txt` and `startup-prof.txt` into `app/src/main/generated/baselineProfiles/`. Inspect the diff and record the device, commit, run date and test results in the PR. Verify the rebuilt APK contains `assets/dexopt/baseline.prof` and the release bundle contains its ART profile metadata. Commit profiles only after genuine device generation. The geometric artwork is original test data and can be reproduced using `python3 benchmark/target/paint.py`.
+The importer verifies Prompix rules and excludes fixture-only code. It writes the startup collection to `startup-prof.txt` and merges both collections into `baseline-prof.txt`, combining flags for shared methods. Both files go in `app/src/main/generated/baselineProfiles/`. Inspect the diff and record the device, commit, run date and test results in the PR. Verify the rebuilt APK contains `assets/dexopt/baseline.prof` and the release bundle contains its ART profile metadata. Commit profiles only after genuine device generation. The geometric artwork is original test data and can be reproduced using `python3 benchmark/target/paint.py`.
 
 References: [Macrobenchmark](https://developer.android.com/topic/performance/benchmarking/macrobenchmark-overview), [metrics](https://developer.android.com/topic/performance/benchmarking/macrobenchmark-metrics), [Baseline Profiles](https://developer.android.com/topic/performance/baselineprofiles/create-baselineprofile).

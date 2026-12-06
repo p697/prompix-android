@@ -78,4 +78,8 @@
   <string name="reader_published">公開日：%1$s</string>
   <string name="reader_original_text">原文</string>
   <string name="reader_translation">AI翻訳</string>
+    <string name="reader_image_model">画像生成モデル</string>
+    <string name="reader_chat_model">対話モデル</string>
+    <string name="reader_text_model">テキスト生成モデル</string>
+    <string name="reader_code_model">コード生成モデル</string>
 </resources>

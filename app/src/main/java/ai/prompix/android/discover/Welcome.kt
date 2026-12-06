@@ -15,6 +15,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -39,6 +41,8 @@ import ai.prompix.android.data.Work
 import ai.prompix.android.R
 import coil3.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
+import kotlin.random.Random
+import androidx.compose.ui.graphics.PointMode
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
@@ -54,20 +58,24 @@ internal fun Welcome(repository: PrompixRepository, library: LibraryState, onFin
     }
     WelcomeTour(live = live, loadDetail = { work ->
         repository.detail(work.id, work.revision.takeIf(String::isNotBlank))
+    }, coverVersion = library.removed to library.hiddenCreators, loadCovers = {
+        repository.browse("image").uses.mapNotNull { use -> use.coverUrl?.let { use.id to it } }.toMap()
     }, onFinish = onFinish)
 }
 
 @Composable
-internal fun WelcomeTour(live: List<Work>, loadDetail: suspend (Work) -> Work, onFinish: (Set<String>) -> Unit) {
+internal fun WelcomeTour(live: List<Work>, loadDetail: suspend (Work) -> Work,
+                         coverVersion: Any? = null, loadCovers: suspend () -> Map<String, String> = { emptyMap() },
+                         onFinish: (Set<String>) -> Unit) {
     var step by rememberSaveable { mutableIntStateOf(0) }
-    var selected by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    var selected by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
     BackHandler(step == 1) { step = 0 }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val availableHeight = maxHeight
         Column(Modifier.widthIn(max = 680.dp).fillMaxSize().align(Alignment.Center)) {
             Heading("Prompix", back = if (step == 1) ({ step = 0 }) else null, brand = true)
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.Center) {
+                verticalArrangement = if (step == 1) Arrangement.Top else Arrangement.Center) {
                 if (step == 0) {
                     val scope = rememberCoroutineScope()
                     val pager = rememberPagerState(pageCount = { studies.size + live.size })
@@ -116,7 +124,10 @@ internal fun WelcomeTour(live: List<Work>, loadDetail: suspend (Work) -> Work, o
                         }
                     }
                 } else {
-                    Text(stringResource(R.string.discover_choose), Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                    val covers = resource(coverVersion) { loadCovers() }.value.orEmpty()
+                    val useIds = listOf("portraits", "fashion", "illustration", "product-ads", "short-films", "travel")
+                    Spacer(Modifier.height((availableHeight * .035f).coerceIn(8.dp, 32.dp)))
+                    Text(stringResource(R.string.discover_choose), Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
                         style = MaterialTheme.typography.headlineLarge, fontFamily = FontFamily.Serif)
                     val rows = interestLabels.entries.chunked(if (LocalDensity.current.fontScale >= 1.5f) 1 else 2)
                     Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -131,10 +142,14 @@ internal fun WelcomeTour(live: List<Work>, loadDetail: suspend (Work) -> Work, o
                                         .background(MaterialTheme.colorScheme.surfaceVariant)
                                         .then(if (active) Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, shape) else Modifier)
                                         .toggleable(active, enabled = selectable, role = Role.Checkbox) {
-                                            selected = ArrayList(if (active) selected - entry.key else selected + entry.key)
+                                            selected = if (active) selected - entry.key else selected + entry.key
                                         }) {
-                                        Box(Modifier.fillMaxWidth().height((availableHeight * .09f).coerceIn(44.dp, 80.dp))) {
-                                            PrintStudy(if (index < 3) index + 6 else index, Modifier.fillMaxSize().graphicsLayer { alpha = if (selectable) 1f else .45f })
+                                        Box(Modifier.fillMaxWidth().height((availableHeight * .145f).coerceIn(54.dp, 124.dp)).clipToBounds()) {
+                                            val frame = Modifier.fillMaxSize().graphicsLayer { alpha = if (selectable) 1f else .45f }
+                                            PrintStudy(if (index < 3) index + 6 else index, frame)
+                                            covers[useIds[index]]?.let { url ->
+                                                AsyncImage(url, null, frame, contentScale = ContentScale.Crop)
+                                            }
                                             if (active) Icon(Icons.Outlined.CheckCircle, null,
                                                 Modifier.align(Alignment.TopEnd).padding(5.dp), tint = Color.White)
                                         }
@@ -163,16 +178,27 @@ internal fun WelcomeTour(live: List<Work>, loadDetail: suspend (Work) -> Work, o
 /** Original geometric prints. The first-run tour works offline and needs no downloaded artwork. */
 @Composable
 private fun PrintStudy(index: Int, modifier: Modifier = Modifier) {
-    Canvas(modifier) {
+    Canvas(modifier.drawWithCache {
+        // The same stock and ink grain stays tied to the print while the pager moves.
+        val random = Random(5101 + index)
+        val ink = List(840) { Offset(random.nextFloat() * size.width, random.nextFloat() * size.height) }
+        val paper = List(640) { Offset(random.nextFloat() * size.width, random.nextFloat() * size.height) }
+        val stroke = (.6.dp).toPx()
+        onDrawWithContent {
+            drawContent()
+            drawPoints(ink, PointMode.Points, Color.Black.copy(alpha = .14f), strokeWidth = stroke)
+            drawPoints(paper, PointMode.Points, Color.White.copy(alpha = .24f), strokeWidth = stroke)
+        }
+    }) {
         val w = size.width
         val h = size.height
         when (index) {
             0 -> {
                 drawRect(Color(0xFFF3D7B1))
                 drawCircle(Color(0xFFDC573D), .15f * w, Offset(.7f * w, .37f * h))
-                ridge(Color(0xFF9794AB), floatArrayOf(0f,.71f,.25f,.40f,.56f,.77f,.75f,.57f,1f,.73f))
-                ridge(Color(0xFF525F80), floatArrayOf(0f,.77f,.17f,.65f,.32f,.79f,.54f,.53f,.78f,.80f,1f,.64f))
-                ridge(Color(0xFF293952), floatArrayOf(0f,.87f,.28f,.78f,.51f,.87f,.79f,.74f,1f,.82f))
+                ridge(Color(0xFF9C98AC), floatArrayOf(0f,.69f,.08f,.62f,.14f,.54f,.19f,.53f,.26f,.39f,.3f,.44f,.33f,.45f,.45f,.61f,.54f,.65f,.64f,.62f,.73f,.52f,.81f,.53f,.88f,.60f,1f,.63f))
+                ridge(Color(0xFF5E6784), floatArrayOf(0f,.76f,.09f,.69f,.14f,.70f,.19f,.65f,.29f,.73f,.34f,.70f,.44f,.58f,.48f,.55f,.54f,.48f,.61f,.56f,.67f,.59f,.76f,.71f,.85f,.65f,.91f,.63f,1f,.59f))
+                ridge(Color(0xFF293952), floatArrayOf(0f,.87f,.12f,.85f,.18f,.81f,.27f,.79f,.33f,.80f,.43f,.86f,.52f,.82f,.58f,.81f,.68f,.78f,.76f,.77f,.85f,.72f,.93f,.73f,1f,.76f))
             }
             1 -> {
                 drawRect(Color(0xFF254885))

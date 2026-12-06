@@ -66,6 +66,7 @@ data class Work(
     val raw: String = "",
     val locale: String = "original",
     val topics: List<String> = emptyList(),
+    val modelFamily: String? = null,
 ) {
     /** The hosted 480px cover preserves bandwidth and decode memory on a two-column wall. */
     val previewUrl: String?

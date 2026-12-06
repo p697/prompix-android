@@ -3,4 +3,5 @@
     <color name="widget_ink">#141415</color>
     <color name="widget_muted">#62625E</color>
     <dimen name="widget_radius">20dp</dimen>
+    <style name="WidgetPhotoContainer" />
 </resources>
