@@ -1,0 +1,106 @@
+package ai.prompix.android.data
+
+import java.net.URI
+import java.util.Locale
+
+fun contentLocale(locale: Locale = Locale.getDefault()): String = when (locale.language) {
+    "zh" -> if (locale.script == "Hant" || (locale.script != "Hans" && locale.country in setOf("TW", "HK", "MO"))) "zh-Hant" else "zh-Hans"
+    "pt" -> "pt-BR"
+    "ja", "ko", "es", "fr", "de" -> locale.language
+    else -> "en"
+}
+
+data class FeedQuery(
+    val kind: String? = null,
+    val q: String = "",
+    val sort: String? = null,
+    val creator: String? = null,
+    val facet: String? = null,
+    val modelFamily: String? = null,
+    val like: String? = null,
+    val seed: String? = null,
+    val interests: List<String> = emptyList(),
+    val locale: String = contentLocale(),
+    val collection: String? = null,
+    val mode: String? = null,
+    val tag: String? = null,
+    val model: String? = null,
+) {
+    internal fun parameters(): Map<String, String?> = mapOf(
+        "kind" to kind, "q" to q.trim().replace(Regex("\\s+"), " ").ifEmpty { null },
+        "sort" to sort, "creator" to creator, "facet" to facet, "modelFamily" to modelFamily,
+        "like" to like, "seed" to seed, "interests" to interests.distinct().take(3).sorted().joinToString(",").ifEmpty { null },
+        "locale" to locale, "collection" to collection, "mode" to mode, "model" to model, "tag" to tag,
+        "supports" to "game", "limit" to "30",
+    )
+}
+
+data class Page<T>(val items: List<T>, val nextCursor: String?, val release: String, val offline: Boolean = false)
+data class Creator(val id: String, val name: String, val avatarUrl: String? = null, val profileUrl: String? = null, val count: Int = 0,
+    val previewUrl: String? = null, val previewWorkId: String? = null)
+data class Variable(val key: String, val label: String, val value: String)
+data class Shot(val time: String, val text: String)
+data class Work(
+    val id: String,
+    val revision: String = "",
+    val kind: String = "image",
+    val title: String = "",
+    val summary: String = "",
+    val model: String = "",
+    val prompt: String = "",
+    val originalPrompt: String = "",
+    val excerpt: String = "",
+    val imageUrl: String? = null,
+    val videoUrl: String? = null,
+    val demoUrl: String? = null,
+    val images: List<String> = emptyList(),
+    val aspectRatio: Float = 1f,
+    val creator: Creator? = null,
+    val tags: List<String> = emptyList(),
+    val languages: List<String> = emptyList(),
+    val shareUrl: String = "",
+    val sourceUrl: String? = null,
+    val license: String? = null,
+    val variables: List<Variable> = emptyList(),
+    val shots: List<Shot> = emptyList(),
+    val raw: String = "",
+    val locale: String = "original",
+    val topics: List<String> = emptyList(),
+    val modelFamily: String? = null,
+) {
+    /** The hosted 480px cover preserves bandwidth and decode memory on a two-column wall. */
+    val previewUrl: String?
+        get() = imageUrl?.let { if (hostedImage.matches(it)) it.replace("/media/", "/media/w480/") else it }
+}
+
+private val hostedImage = Regex("""https://api[.]prompix[.](dev|ai)/media/[a-f0-9]{64}[.](jpg|png|webp)""")
+data class Issue(val date: String, val title: String, val items: List<Work>, val number: Int?)
+data class Facet(val id: String, val name: String, val count: Int, val coverUrl: String?)
+data class Browse(val uses: List<Facet>, val styles: List<Facet>, val subjects: List<Facet>, val models: List<Facet>)
+data class Deck(val id: String, val name: String, val workIds: List<String>)
+data class Version(val id: String, val workId: String, val name: String, val text: String, val updatedAt: Long, val work: Work, val template: FilledTemplate? = null)
+data class LibraryState(
+    val works: List<Work> = emptyList(),
+    val decks: List<Deck> = emptyList(),
+    val versions: List<Version> = emptyList(),
+    val creators: List<Creator> = emptyList(),
+    val hiddenCreators: List<Creator> = emptyList(),
+    val dismissed: Set<String> = emptySet(),
+    val removed: Set<String> = emptySet(),
+)
+
+internal val workIdPattern = Regex("[a-z0-9-]{1,200}")
+private val publicPath = Regex("/(?:[a-z]{2}(?:-[A-Za-z]{2,4})?/)?prompts/([a-z0-9-]{1,200})/?")
+
+/** Accept only public work addresses belonging to Prompix, including old readable IDs. */
+fun workIdFromLink(url: String): String? {
+    val uri = runCatching { URI(url) }.getOrNull() ?: return null
+    if (uri.scheme != "https" || uri.host != "prompix.ai" || uri.userInfo != null || uri.port !in listOf(-1, 443)) return null
+    val segment = publicPath.matchEntire(uri.rawPath.orEmpty())?.groupValues?.get(1) ?: return null
+    val code = segment.substringAfterLast('-')
+    return when {
+        Regex("x[0-9a-z]{8,17}").matches(code) -> code.drop(1).toBigInteger(36).takeIf { it.signum() > 0 }?.let { "x-post-" + it } ?: segment
+        Regex("p[0-9a-z]{16}").matches(code) -> code.drop(1).toBigInteger(36).takeIf { it.bitLength() <= 80 }?.let { "pc-" + it.toString(16).padStart(20, '0') } ?: segment
+        else -> segment
+    }
+}

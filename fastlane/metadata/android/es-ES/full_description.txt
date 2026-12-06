@@ -1,0 +1,7 @@
+Abre una imagen, un vídeo o un juego para leer el prompt que hay detrás. Copia el texto, consulta la traducción cuando esté disponible o escribe tu propia versión.
+
+Explora la galería por modelo, uso o estilo. Descubre la edición del día desde la aplicación o desde el widget de la pantalla de inicio.
+
+Organiza las obras en colecciones. Tus prompts guardados y tus versiones se conservan en este dispositivo para que puedas leerlos sin conexión. Comparte el enlace público de una obra para que otra persona pueda abrirla en la web.
+
+El cliente de Android es de código abierto. Puedes explorar gratis y sin cuenta.

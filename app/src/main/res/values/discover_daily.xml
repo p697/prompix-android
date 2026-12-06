@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="discover_past_issues">Past issues</string>
+    <string name="discover_unread_issue">%1$s · Unread</string>
+    <string name="discover_next_issue">Next issue · %1$s</string>
+    <string name="discover_recently_active">Recently updated</string>
+    <string name="discover_work_count">Number of works</string>
+</resources>

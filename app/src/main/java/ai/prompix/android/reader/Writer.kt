@@ -1,0 +1,169 @@
+package ai.prompix.android.reader
+
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.Job
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.createSavedStateHandle
+import ai.prompix.android.discover.LocalRecommendations
+import ai.prompix.android.discover.LocalAction
+import ai.prompix.android.R
+import ai.prompix.android.data.PrompixRepository
+import ai.prompix.android.data.Work
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+
+internal class WriterModel(private val state: SavedStateHandle) : ViewModel() {
+    private var repository: PrompixRepository? = null
+    private var work: Work? = null
+    var versionName by mutableStateOf("")
+        private set
+    private var saved = ""
+    private var job: Job? = null
+    var session by mutableStateOf<String?>(null)
+        private set
+    var id: String? = null
+        private set
+    var text by mutableStateOf("")
+        private set
+    var saving by mutableStateOf(false)
+        private set
+    var failed by mutableStateOf(false)
+        private set
+
+    suspend fun open(token: String, repo: PrompixRepository, item: Work, versionId: String?, name: String, initial: String) {
+        if (session == token) return
+        job?.join()
+        val restoredId = if (token == state.get<String>("session")) state.get<String>("id") ?: versionId else versionId
+        val version = restoredId?.let { key -> repo.library.first().versions.firstOrNull { it.id == key } }
+        state["session"] = token
+        id = version?.id
+        state["id"] = id
+        work = item
+        repository = repo
+        versionName = version?.name ?: name
+        saved = version?.text ?: initial
+        text = saved
+        failed = false
+        session = token
+    }
+
+    // Only the current editor is retained. Instance state contains identifiers, never the prompt body.
+    fun finish() {
+        session = null
+        state.remove<String>("session")
+        state.remove<String>("id")
+        id = null
+        work = null
+        repository = null
+        saved = ""
+        text = ""
+    }
+
+    fun change(value: String) {
+        text = value
+        flush()
+    }
+
+    fun flush() {
+        val repo = repository ?: return
+        val item = work ?: return
+        if (saving || text == saved) return
+        saving = true
+        failed = false
+        job = viewModelScope.launch {
+            try {
+                while (text != saved) {
+                    val next = text
+                    val existing = id
+                    if (existing == null) {
+                        id = repo.createVersion(item, versionName, next)
+                        state["id"] = id
+                    } else repo.updateVersion(existing, next)
+                    saved = next
+                }
+            } catch (e: CancellationException) { throw e }
+              catch (_: Exception) { failed = true }
+            finally { saving = false }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun Writer(work: Work, repo: PrompixRepository, versionId: String?, name: String, initial: String,
+                    session: String, onClose: (String?) -> Unit) {
+    val writer = viewModel<WriterModel>(key = "active-writer") { WriterModel(createSavedStateHandle()) }
+    var openFailed by remember(session) { mutableStateOf(false) }
+    var attempt by remember(session) { mutableIntStateOf(0) }
+    LaunchedEffect(session, attempt) {
+        openFailed = false
+        try { writer.open(session, repo, work, versionId, name, initial) }
+        catch (e: CancellationException) { throw e }
+        catch (_: Exception) { openFailed = true }
+    }
+    fun finish() {
+        val updated = writer.id
+        writer.finish()
+        onClose(updated)
+    }
+    var closing by remember { mutableStateOf(false) }
+    var confirmLoss by remember { mutableStateOf(false) }
+    fun close() {
+        if (writer.failed) confirmLoss = true else if (writer.saving) closing = true else finish()
+    }
+    LaunchedEffect(closing, writer.saving, writer.failed) {
+        if (closing && !writer.saving) {
+            closing = false
+            if (writer.failed) confirmLoss = true else finish()
+        }
+    }
+    Dialog(onDismissRequest = ::close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
+                TopAppBar(title = { Text(if (writer.session == session) writer.versionName else name, maxLines = 1) }, navigationIcon = {
+                    IconButton(onClick = ::close) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.reader_back)) }
+                }, actions = { TextButton(onClick = ::close) { Text(stringResource(R.string.reader_done)) } })
+                if (openFailed) TextButton(onClick = { attempt++ }) { Text(stringResource(R.string.reader_retry_load)) }
+                OutlinedTextField(writer.text, writer::change, Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp),
+                    enabled = writer.session == session, label = { Text(stringResource(R.string.reader_my_prompt)) },
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Serif))
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text(stringResource(when {
+                        writer.failed -> R.string.reader_save_failed
+                        writer.saving -> R.string.reader_saving
+                        writer.id == null -> R.string.reader_edit_hint
+                        else -> R.string.reader_saved_here
+                    }), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite })
+                    if (writer.failed) TextButton(onClick = writer::flush) { Text(stringResource(R.string.reader_retry)) }
+                    val context = LocalContext.current
+                    TextButton(enabled = writer.text.isNotBlank(), onClick = {
+                        if (copyPrompt(context, writer.text, personal = true)) LocalRecommendations.get(context).record(work, LocalAction.COPIED)
+                    }) {
+                        Text(stringResource(R.string.reader_copy))
+                    }
+                }
+            }
+        }
+    }
+    if (confirmLoss) AlertDialog(onDismissRequest = { confirmLoss = false }, title = { Text(stringResource(R.string.reader_unsaved)) },
+        dismissButton = { TextButton(onClick = { confirmLoss = false }) { Text(stringResource(R.string.reader_keep_editing)) } },
+        confirmButton = { TextButton(onClick = ::finish) { Text(stringResource(R.string.reader_discard)) } })
+}

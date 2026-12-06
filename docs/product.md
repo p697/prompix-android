@@ -1,0 +1,29 @@
+# Using Prompix on Android
+
+Prompix is a catalogue of prompts behind images, videos and games. A work connects the result to the author's prompt, the model and the source information available for that work. You can browse without an account, copy a prompt into another tool or keep an edited version on your device.
+
+## From discovery to reuse
+
+| What you want to do | On Android |
+| --- | --- |
+| Find a starting point | Swipe through sample works on first launch, copy a prompt and choose three interests. Discover offers image, video and game filters, model filters and sorting. Browse by use or open the daily issue and its archive. |
+| Find something specific | Search for works and matching creators. The search directory also offers uses, styles, subjects and model families. Open a creator to browse more of their work. |
+| Understand and use a prompt | Open the work, zoom images or play its recording. Switch between the original and available translations. Copy the full prompt, follow a related work or share its public website link. A playable game opens its author's link when supplied. |
+| Make it your own | Fill in a work's fields or write a personal version. You can reopen a filled version and change its fields, rename versions and organize saved works into collections. Saved text and private versions remain usable offline. A downloaded cover can accompany a saved work; videos stream on demand. |
+| Control what appears | Adjust interests and local learning in Settings. Dismiss a work or hide a creator. The work's feedback form accepts content reports and takedown requests. |
+
+## How the platforms differ
+
+| Experience | Android | iOS and the website |
+| --- | --- | --- |
+| Navigation | Discover, Search and Saved are primary destinations. Content types sit inside Discover. Compact windows open one page at a time; the expanded layout can keep the wall alongside the reader. | iPhone puts All, Images, Videos, Games and Search in its system tab bar. The desktop website uses a wall and reading panel. |
+| Actions | Press and hold a wall card for its actions. The sharesheet sends a public link. Feedback attachments use the system photo picker. | iPhone uses its native context and share menus. With a mouse, website visitors can copy directly from a card on hover. |
+| Personal library | The app retains collections and prompt versions on the device. Signing into the phone's Google account does not link this library to another platform. | The iPhone library is local to that app. The website keeps its library in browser storage. Each platform can open the same public work link. |
+| Daily issue | A resizable Home Screen widget opens a dated issue or a featured work. It can draw the most recent eligible cached issue offline. | The iPhone widget also offers Lock Screen placements. Web visitors can open a dated issue directly in the browser. |
+| Image to prompt | The Discover shortcut opens the hosted tool in a browser tab. The catalogue, reader and editor run natively. | iPhone also opens the hosted tool. Web visitors use it directly on the site. |
+
+Both mobile apps can invite a rating after five successful copies from a work's reader. Android asks Google Play to present its own review card after the copy confirmation, while the reader remains active. The app requests it at most once per marketing version, with at least 90 days between attempts on that installation. Google Play controls whether the card appears. [Google Play in-app reviews](https://developer.android.com/guide/playcore/in-app-review)
+
+The iPhone welcome carousel can play bundled silent video loops. Android shows still artwork and includes original illustrated studies for offline first launch.
+
+The [verification record](verification.md) describes the tested devices and flows. The [architecture guide](architecture.md) maps each feature to its code.
