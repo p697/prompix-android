@@ -5,7 +5,7 @@
 | Directory | Responsibility |
 | --- | --- |
 | Application root | Theme, verified-link intent routing, Navigation 3 back stack and compact or expanded presentation |
-| `discover/` | Two-step introduction, discovery and search, daily issue, creator, collection and settings screens |
+| `discover/` | Offline film introduction, discovery and search, daily issue, creator, collection and settings screens |
 | `reader/` | Work detail, media, language choice, editor, versions, attribution and explicit feedback |
 | `widget/` | Responsive home-screen edition, bounded local preview bytes and network-constrained JobScheduler updates |
 | `data/` | Public HTTP contract, cancellation, cache, on-device SQLite transactions and removal processing |
@@ -18,6 +18,14 @@
 - SQLiteOpenHelper gives the library a small, explicit schema for saved works, versions, membership and removal checkpoints. Their changes can commit in one transaction. Contributors maintain migration tests when changing this schema. Separate bounded artwork storage keeps large binary data out of these transactions.
 - The independently maintained catalogue service can update its content without a client release. On-device editing works offline. The hosted image-to-prompt tool opens in a Custom Tab, which keeps model credentials and processing outside the app.
 - The release and preview variants share R8 shrinking and resource optimization. The preview has its own package and signing identity so it can be installed separately. AndroidX profiles come from the first launch and a measured gallery-to-reader journey; performance timing belongs on physical devices.
+
+## First launch
+
+The six introduction cards read their posters, silent H.264 clips and translated prompts from local resources. Only the front film plays. The tour respects the device's power saver, reduced animation and touch-exploration settings. Select one to three interests to enter Discover, or replay the introduction from Settings. The replay leaves the library intact. [Artwork and licensing](onboarding-art.md)
+
+The card fan moves with a horizontal drag. TalkBack exposes previous and next actions on the current film. Compose shared bounds connect the artwork to the six interest tiles. Keep the system Back action and explicit Back button consistent. A cover stays visible until Media3 renders its first frame. [Compose shared transitions](https://developer.android.com/develop/ui/compose/animation/shared-elements) · [Accessibility semantics](https://developer.android.com/develop/ui/compose/accessibility/semantics)
+
+On a fresh installation, the default recommended wall can show four fixed Studio revisions while the first network request runs. The gallery applies its normal recommendation ordering when live results arrive. Loading cards can display the work’s title and excerpt in its palette until the image arrives. A thumbnail failure leaves an explicit retry action. [Bundled edition](onboarding-art.md#studio-selection-on-the-first-discover-wall)
 
 ## From a card to a saved prompt
 

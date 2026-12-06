@@ -2,4 +2,5 @@
 <resources>
     <string name="discover_previous_work">Vorheriges Werk</string>
     <string name="discover_next_work">Nächstes Werk</string>
+    <string name="replay_welcome">Einführung erneut ansehen</string>
 </resources>

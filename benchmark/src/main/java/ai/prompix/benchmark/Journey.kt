@@ -23,7 +23,7 @@ internal fun MacrobenchmarkScope.prepareFixture(returning: Boolean) {
     pressHome()
 }
 
-internal fun MacrobenchmarkScope.welcome() = requireNotNull(device.wait(Until.findObject(By.text("Get started")), timeout)) {
+internal fun MacrobenchmarkScope.welcome() = requireNotNull(device.wait(Until.findObject(By.text("Let’s explore")), timeout)) {
     "Use the English app language, compact portrait window, and an unlocked device."
 }
 
@@ -74,7 +74,7 @@ private fun MacrobenchmarkScope.waitForCard(settled: Boolean): CardTarget {
 
 internal fun MacrobenchmarkScope.completeTour() {
     welcome().click()
-    for (name in listOf("Portraits", "Fashion", "Illustration")) {
+    for (name in listOf("Portraits & characters", "Fashion & style", "Illustration & art")) {
         val option = device.wait(Until.findObject(By.text(name)), timeout)
             ?: device.wait(Until.findObject(By.descContains(name)), timeout)
         requireNotNull(option) { "Missing tour choice: " + name }.click()

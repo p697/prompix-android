@@ -66,8 +66,11 @@ internal class LibraryDatabase(context: Context, name: String = "prompix-library
             val creator = JSONObject(getString(0)).let { it.asCreator(it.optInt("count")) }
             if (creator.previewWorkId in excluded) creator.copy(previewUrl = null, previewWorkId = null) else creator
         }
-        LibraryState(all.filter { it.second }.map { it.first }, decks, versions, creators("saved"), creators("hidden"),
-            strings("SELECT id FROM dismissed").toSet(), excluded)
+        val unavailable = missingStudioRevisions()
+        val missingSaved = byId.filter { (id, work) -> unavailable[id] == work.revision }.keys
+        LibraryState(all.filter { it.second && it.first.id !in missingSaved }.map { it.first },
+            decks.map { it.copy(workIds = it.workIds - missingSaved) }, versions.filter { it.workId !in missingSaved },
+            creators("saved"), creators("hidden"), strings("SELECT id FROM dismissed").toSet(), excluded, unavailable)
     }
 }
 
@@ -90,14 +93,21 @@ internal fun SQLiteDatabase.one(sql: String, vararg args: String): String? = raw
     if (it.moveToFirst()) it.getString(0) else null
 }
 
-internal fun SQLiteDatabase.requireAvailable(id: String) {
+internal fun SQLiteDatabase.missingStudioRevisions(): Map<String, String> =
+    rows("SELECT key,value FROM metadata WHERE key GLOB 'studio-missing/*'") {
+        getString(0).substringAfter('/') to getString(1)
+    }.toMap()
+
+internal fun SQLiteDatabase.requireAvailable(id: String, revision: String? = null) {
     if (one("SELECT id FROM removed WHERE id=?", id) != null) throw ContentUnavailable(410)
     if (one("SELECT id FROM withheld WHERE id=?", id) != null) throw ContentUnavailable(404)
+    if (revision != null && one("SELECT value FROM metadata WHERE key=?", "studio-missing/$id") == revision)
+        throw ContentUnavailable(404)
 }
 
 internal fun SQLiteDatabase.putWork(work: Work) {
     require(work.raw.isNotEmpty() && work.originalPrompt.isNotEmpty())
-    requireAvailable(work.id)
+    requireAvailable(work.id, work.revision)
     val values = ContentValues().apply { put("locale", work.locale); put("data", work.payload()) }
     if (update("works", values, "id=?", arrayOf(work.id)) == 0) {
         values.put("id", work.id)
@@ -127,5 +137,6 @@ internal fun SQLiteDatabase.visibleWorks(works: List<Work>, hideCreators: Boolea
     val removed = strings("SELECT id FROM removed UNION SELECT id FROM withheld").toSet()
     val dismissed = if (hideDismissed) strings("SELECT id FROM dismissed").toSet() else emptySet()
     val hidden = if (hideCreators) strings("SELECT id FROM creators WHERE hidden=1").toSet() else emptySet()
-    return works.filter { it.id !in removed && it.id !in dismissed && it.creator?.id !in hidden }
+    val missing = missingStudioRevisions()
+    return works.filter { it.id !in removed && it.id !in dismissed && it.creator?.id !in hidden && missing[it.id] != it.revision }
 }

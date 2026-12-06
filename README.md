@@ -3,9 +3,10 @@
 Discover an image, video or game, copy the prompt behind it, and adapt a personal version. The Android client reads the public Prompix catalogue. Saved prompts, versions, collections and interests live on the device.
 
 <p>
+  <img width="24%" alt="Six silent Studio films with a prompt to copy" src="fastlane/metadata/android/en-US/images/phoneScreenshots/05-copy-your-first-prompt.png">
+  <img width="24%" alt="Choosing visual interests" src="fastlane/metadata/android/en-US/images/phoneScreenshots/04-choose-interests.png">
   <img width="24%" alt="A saved gallery of six artworks" src="fastlane/metadata/android/en-US/images/phoneScreenshots/01-saved-gallery.png">
   <img width="24%" alt="Reading the prompt for a misty island scene" src="fastlane/metadata/android/en-US/images/phoneScreenshots/02-read-a-prompt.png">
-  <img width="24%" alt="Original prompt alongside a saved personal version" src="fastlane/metadata/android/en-US/images/phoneScreenshots/03-work-with-versions.png">
 </p>
 
 ## Try it on Android
@@ -21,7 +22,7 @@ Install JDK 17, Android SDK Platform 36, Build Tools 36.0.0 and platform-tools. 
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Debug uses the application ID `ai.prompix.android.debug`. The production application ID is `ai.prompix.android`. Public browsing requires an internet connection. No account, API key or sibling repository is needed.
+Debug uses the application ID `ai.prompix.android.debug`. The production application ID is `ai.prompix.android`. The film introduction and a small Prompix Studio edition travel with the app. Browsing the current online catalogue requires an internet connection. No account, API key or sibling repository is needed.
 
 ## Develop
 
@@ -36,4 +37,4 @@ Debug uses the application ID `ai.prompix.android.debug`. The production applica
 
 ## License and content
 
-New client source is distributed under the [Apache License 2.0](LICENSE). The Gradle Wrapper carries its upstream notices. The catalogue, third-party media, creator identities and Prompix marks have separate rights. Keep downloaded works out of commits. Each work links to its original source and license when available.
+New client source is distributed under the [Apache License 2.0](LICENSE). The Gradle Wrapper carries its upstream notices. The catalogue, third-party media, creator identities and Prompix marks have separate rights. The first-run films, prompts and interest covers are original Prompix Studio works released under CC0. See the [first-run artwork credits](docs/onboarding-art.md). Keep third-party catalogue downloads out of commits. Each work links to its original source and license when available.

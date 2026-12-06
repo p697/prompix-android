@@ -93,13 +93,14 @@ private fun WorkReader(work: Work, repo: PrompixRepository, onBack: () -> Unit, 
     var loading by remember { mutableStateOf(false) }
     var loadFailure by remember { mutableStateOf(false) }
     var gone by remember { mutableStateOf(false) }
-    val removed = work.id in library.removed || gone
+    val displayedRevision = detail?.revision ?: work.revision
+    val removed = work.id in library.removed || library.missingRevisions[work.id] == displayedRevision || gone
     LaunchedEffect(work.id, locale, work.revision, attempt, removed) {
         if (!removed) {
             loadFailure = false
             loading = true
             try {
-                if (detail == null) {
+                if (detail == null || loadedLocale != locale) {
                     repo.cachedDetail(work.id, work.revision.takeIf(String::isNotBlank), locale)?.let {
                         detail = it
                         loadedLocale = it.locale
@@ -409,12 +410,13 @@ internal fun ReaderLayout(work: Work, state: LazyListState, modifier: Modifier, 
             }
         } else {
             // Leave space for the work's title and prompt even when a portrait cover opens in a short split pane.
-            val coverHeight = if (maxWidth >= maxHeight * .7f) viewportHeight * .47f else viewportHeight * .60f
+            val compactPortrait = maxWidth < maxHeight * .7f
+            val coverHeight = if (compactPortrait) minOf(maxWidth * 1.5f, viewportHeight * .80f) else viewportHeight * .47f
             LazyColumn(state = state, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
                 // The first key is stable when a card gains artwork from its detail response.
                 item("heading") {
                     Column {
-                        if (hasMedia) WorkMedia(work, coverHeight)
+                        if (hasMedia) WorkMedia(work, coverHeight, fillPortrait = compactPortrait)
                         title()
                     }
                 }

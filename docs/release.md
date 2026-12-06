@@ -10,14 +10,14 @@ To sign an already-verified unsigned bundle without rebuilding it, use a separat
 
 ```sh
 jarsigner -keystore /path/to/upload-keystore.jks \
-  -signedjar Prompix-play-signed.aab Prompix-1.0.0-play-unsigned.aab upload-key-alias
+  -signedjar Prompix-play-signed.aab Prompix-1.0.0-rc.2-play-unsigned.aab upload-key-alias
 ```
 
 For a signed bundle, check the signer with `jarsigner -verify -verbose -certs <bundle.aab>`. Run `python3 scripts/check-bundle.py <bundle.aab>` to verify ART profile files, fixture exclusion and native ELF alignment. Validate the bundle with the Android bundletool release used for submission. Upload to the internal track and install from Play. Test upgrade, launch, media playback, editing, returning from a share and a real website link from another app.
 
 ## Installable preview
 
-The preview variant uses release optimization and a separate package, `ai.prompix.android.preview`. Install `app/build/outputs/apk/preview/app-preview.apk` to try the candidate beside a production installation. It uses the local development signing identity. Keep production upload signing separate.
+The preview variant uses release optimization and a separate package, `ai.prompix.android.preview`. Install `app/build/outputs/apk/preview/app-preview.apk` to try the candidate beside a production installation. It uses the local development signing identity. Keep the preview signing identity across published updates. Build the distributable preview in the same signing environment as the previous release. An isolated emulator’s `ANDROID_USER_HOME` can cause Gradle to create a different debug keystore. Compare the SHA-256 certificate fingerprint of both APKs with `apksigner verify --print-certs` before publishing. Use `adb -s <serial> install -r <preview.apk>` to keep local data. Testers who already finished the introduction can open Settings and choose **Revisit the introduction**.
 
 ## Website association
 
@@ -33,7 +33,7 @@ Check both the unprefixed and Chinese work paths, a removed work and an ordinary
 ## Store and quality review
 
 - Verify the account and registered package. If the personal-account testing policy applies, allow at least twelve continuously opted-in closed testers for fourteen days before applying for production access.
-- Prepare screenshots from the release candidate on Android, the full description, contact details, target audience, content rating, ads declaration, the [Android privacy policy](privacy.md) and the Data safety form. Store text and original graphics are in `fastlane/metadata/android/`. The English phone listing includes five unretouched Android captures. The displayed catalogue works are credited to Prompix Studio under CC0-1.0, and the welcome illustrations are drawn by the app. Recheck artwork rights whenever replacing a capture.
+- Prepare screenshots from the release candidate on Android, the full description, contact details, target audience, content rating, ads declaration, the [Android privacy policy](privacy.md) and the Data safety form. Store text and original graphics are in `fastlane/metadata/android/`. The English phone listing includes five unretouched Android captures. The displayed catalogue works are credited to Prompix Studio under CC0-1.0, and the introduction uses bundled Prompix Studio films and stills. See the [artwork credits](onboarding-art.md). Recheck artwork rights whenever replacing a capture.
 - Catalogue queries and selected interests reach the catalogue service. A feedback report may contain user text, optional contact details and a selected image. Validate every declaration using the signed build and the applicable service practices.
 - Record results from a physical mid-range phone and an expanded window. Check the system back gesture, keyboard, TalkBack, 200% type, rotation, offline saved content, process death and moderation. Inspect native libraries for 16 KB page compatibility.
 - Review the Play pre-launch report and device availability. Release gradually and review Android vitals before expanding.

@@ -87,8 +87,22 @@ fun Explore(repository: PrompixRepository, onOpen: (Work) -> Unit, onTheme: (Str
     }
     fun open(work: Work) { model.learn(work); onOpen(work) }
     LaunchedEffect(model.theme) { onTheme(model.theme) }
-    if (!model.tourComplete) {
-        Welcome(repository, library) { choices -> model.updateInterests(choices, finishTour = true) }
+    if (!model.tourComplete || route == "welcome") {
+        var submittedChoices by rememberSaveable { mutableStateOf<List<String>?>(null) }
+        BackHandler(enabled = model.tourComplete && !model.savingInterests) { back() }
+        LaunchedEffect(submittedChoices, model.savingInterests, model.failedInterests, model.interests) {
+            if (route == "welcome" && submittedChoices?.toSet() == model.interests &&
+                !model.savingInterests && model.failedInterests == null) {
+                route = ""
+                trail = emptyList()
+                tab = "home"
+            }
+        }
+        WelcomeTour(initialInterests = model.interests, saving = model.savingInterests,
+            failedInterests = model.failedInterests) { choices ->
+            if (route == "welcome") submittedChoices = choices.toList()
+            model.updateInterests(choices, finishTour = true)
+        }
         return
     }
     BackHandler(route.isNotEmpty() || tab != "home") {
@@ -117,7 +131,7 @@ fun Explore(repository: PrompixRepository, onOpen: (Work) -> Unit, onTheme: (Str
                 Box(Modifier.fillMaxSize().padding(padding)) {
                     holder.SaveableStateProvider(if (route.isEmpty()) tab else "$route/$subject") {
                         when {
-                            route == "settings" -> Settings(model, repository, library, ::back,
+                            route == "settings" -> Settings(model, repository, library, ::back, { navigate("welcome", "", "") },
                                 { feedback = true }, { work -> action(work) })
                             route == "creators" -> CreatorDirectory(repository, library, ::back,
                                 { creator -> model.retain(creator); navigate("creator", creator.id, creator.name) })

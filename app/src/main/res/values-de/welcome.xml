@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="welcome_progress">Fortschritt der Einführung</string>
+    <string name="welcome_progress_value">Seite %1$d von %2$d</string>
+    <string name="welcome_pause">Animation pausieren</string>
+    <string name="welcome_play">Animation abspielen</string>
+    <string name="welcome_save_error">Deine Auswahl konnte nicht gespeichert werden. Prüfe den Gerätespeicher und versuche es erneut.</string>
+</resources>

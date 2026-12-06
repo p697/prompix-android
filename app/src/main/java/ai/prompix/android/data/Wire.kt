@@ -81,7 +81,7 @@ internal fun decodeWork(item: JSONObject, revision: String, locale: String, path
             Shot(times.joinToString("–").let { if (it.isEmpty()) it else it + "s" }, text)
         },
         raw = item.toString(), locale = if (original.isNotEmpty() && translation?.string("prompt") == null) "original" else locale,
-        topics = item.strings("topics"),
+        topics = item.strings("topics"), paletteHex = item.optJSONArray("palette")?.optJSONObject(0)?.string("hex"),
     )
 }
 

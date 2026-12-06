@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tour_dragon_valley_title">雾谷中的龙</string>
+    <string name="tour_dragon_valley_prompt" formatted="false">电影感航拍：黎明时分，镜头跟随一条修长的古龙滑翔穿过雾气弥漫的山谷。它的鳞片是饱经风霜的石板灰，带着些许苔绿和暗淡的金色，几乎与石崖融为一体。下方，一条蜿蜒的翠绿河流穿行在长满松树的陡峭喀斯特山峰之间；低云在山谷中飘移，河岸边坐落着一座瓦顶的小渔村。巨龙缓慢而优雅地飞行，双翼半收，尾巴拖过薄雾。镜头：从后上方缓慢跟拍的无人机镜头，运动轻柔自然。柔和的漫射晨光，低饱和的自然色彩，空气感薄雾，35mm 胶片拍摄，颗粒细腻，真实的尺度与质感。不要文字，不要标志。</string>
+    <string name="tour_salt_flat_title">暮色盐原</string>
+    <string name="tour_salt_flat_prompt" formatted="false">黄昏，一颗外星球上，一位身穿沙色长外套的独行旅人走过淡粉色的盐湖，镜头从远处的背后望去。一颗巨大的带环行星占据了半边天空，它的光环在地面投下柔和的条状阴影。微风扬起她靴子周围闪烁的尘埃，吹动她的外套；远方，一处聚居地的点点灯火坐落在平滑的白色台地脚下。远景，缓慢平稳地推近。65mm 胶片拍摄，柔和的黄昏自然光，玫瑰、沙色与淡蓝的低饱和粉彩色调，宁静而辽阔。不要文字。</string>
+    <string name="tour_seaside_bicycle_title">海边的单车</string>
+    <string name="tour_seaside_bicycle_prompt" formatted="false">手绘 2D 动画电影的一幕，初夏的午后。一个留着黑色短发、穿白色水手服的高中女生骑着一辆旧自行车冲下陡峭的海边坡道；深蓝的大海和高耸的白色积雨云铺满背景，电线、一个小小的铁路道口和绿色树篱从身旁滑过。她的头发和裙摆在风中飘动，她把双脚从踏板上抬起片刻，笑了起来。镜头：侧面跟拍，慢慢转到她的前方。水彩绘画风的背景，柔和的赛璐璐上色，干净的线稿，温暖的阳光，轻微的胶片颗粒。不要文字。</string>
+    <string name="tour_biplane_title">飞越云海</string>
+    <string name="tour_biplane_prompt" formatted="false">日落时分，从一架老式木制双翼机的敞开座舱里越肩拍摄，飞机飞行在云海之上。飞行员戴皮手套的手搭在操纵杆上，帆布机翼在风中轻颤，一缕细细的发动机烟向后飘散。另一架漆成褪色奶油色和橄榄绿的双翼机从右侧优雅地侧身掠过，俯冲进云层的缝隙，镶上一道金色的轮廓光。镜头保持稳定，带着发动机传来的轻微震动。温暖的低角度阳光，柔和的薄雾，云层里深蓝色的阴影，35mm 胶片拍摄，自然颗粒和柔和的光晕。宁静、浪漫、如画。不要文字，不要徽标。</string>
+    <string name="tour_noodle_stall_title">雨夜面摊</string>
+    <string name="tour_noodle_stall_prompt" formatted="false">雨夜，一座拥挤的巨型都市的街头，平视角度的 35mm 手持画面。一位穿着短款黄色飞行夹克、装着一条磨旧的镀铬机械前臂的女人，在路边面摊的塑料雨棚下等候；锅里冒着蒸汽，雨水从雨棚边缘滴落，酸黄、洋红和青绿色的霓虹倒映在湿漉漉的柏油路上。她身后拥挤的街道虚化成一片，全息广告牌在薄雾中发光；一辆方正的飞行汽车低低掠过头顶，车灯扫过她抬起的脸，掀起的风把蒸汽吹散。所有招牌和广告牌上只有抽象的霓虹图形、箭头和图标，绝不出现字母或文字。粗粝而有生活气息，电影感调色，深沉的暗部，变形宽银幕镜头光晕，自然的运动模糊。画面中任何地方都不要文字，不要标志。</string>
+    <string name="tour_phoenix_title">凤凰</string>
+    <string name="tour_phoenix_prompt" formatted="false">夜里，一只凤凰从熔岩湖中冲天而起，由活火构成的双翼舒展开来，火星盘旋着飞向天空；它从镜头旁升过，燃烧的尾迹把云层染成橙色，随后掠过一片幽暗的山脉。慢动作的余烬，高对比度，史诗奇幻，超写实的火焰。不要文字。</string>
+    <string name="discover_studio_edition">本机精选 · Prompix Studio</string>
+</resources>

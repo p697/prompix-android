@@ -24,16 +24,17 @@ class WelcomeTourTest {
     private fun text(resource: Int) =
         compose.onNodeWithText(InstrumentationRegistry.getInstrumentation().targetContext.getString(resource))
 
-    @Test fun originalPrintCopiesOfflineAndThreeSelectionsSurviveSteppingBack() {
+    @Test fun originalFilmPromptCopiesOfflineAndThreeSelectionsSurviveSteppingBack() {
         var chosen = emptySet<String>()
         compose.setContent {
-            MaterialTheme { WelcomeTour(emptyList(), { error("Offline first run must not fetch detail") }) { chosen = it } }
+            MaterialTheme { WelcomeTour() { chosen = it } }
         }
         text(R.string.discover_copy).performScrollTo().performClick()
         text(R.string.discover_copied).assertExists()
         text(R.string.discover_start).performClick()
         text(R.string.discover_enter).assertIsNotEnabled()
         text(R.string.discover_portrait).performScrollTo().performClick()
+        text(R.string.discover_enter).assertIsEnabled()
         text(R.string.discover_fashion).performScrollTo().performClick()
         text(R.string.discover_cinema).performScrollTo().performClick()
         text(R.string.discover_enter).assertIsEnabled()
@@ -48,7 +49,7 @@ class WelcomeTourTest {
         compose.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f)) {
-                MaterialTheme { WelcomeTour(emptyList(), { error("Unexpected network request") }) { } }
+                MaterialTheme { WelcomeTour() { } }
             }
         }
         text(R.string.discover_start).performClick()

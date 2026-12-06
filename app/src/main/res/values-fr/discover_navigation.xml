@@ -2,4 +2,5 @@
 <resources>
     <string name="discover_previous_work">Œuvre précédente</string>
     <string name="discover_next_work">Œuvre suivante</string>
+    <string name="replay_welcome">Revoir la présentation</string>
 </resources>

@@ -13,6 +13,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -23,6 +24,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import ai.prompix.android.R
 import ai.prompix.android.data.*
 import coil3.compose.AsyncImage
@@ -34,21 +36,22 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 internal typealias Action = (suspend () -> Unit) -> Unit
 internal typealias Navigate = (String, String, String) -> Unit
 
-internal fun LibraryState.visible(work: Work): Boolean = work.id !in removed &&
+internal fun LibraryState.visible(work: Work): Boolean = work.id !in removed && missingRevisions[work.id] != work.revision &&
     hiddenCreators.none { it.id == work.creator?.id }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun RemoteWall(model: ExploreModel, repository: PrompixRepository, query: FeedQuery,
                         library: LibraryState, onOpen: (Work) -> Unit, action: Action,
-                        onRefresh: (() -> Unit)? = null, header: @Composable () -> Unit = {}) {
+                        onRefresh: (() -> Unit)? = null, lead: (@Composable () -> Unit)? = null, header: @Composable () -> Unit = {}) {
     val wall = model.walls[query] ?: Wall()
+    var imageAttempt by remember(query) { mutableIntStateOf(0) }
     var operations by remember { mutableStateOf<Work?>(null) }
     val context = LocalContext.current
     val latestWall by rememberUpdatedState(wall)
     val visible = remember(wall.items, library, query) {
         wall.items.filter { work ->
-            work.id !in library.removed && (query.creator != null || library.hiddenCreators.none { it.id == work.creator?.id }) &&
+            work.id !in library.removed && library.missingRevisions[work.id] != work.revision && (query.creator != null || library.hiddenCreators.none { it.id == work.creator?.id }) &&
                 (query.sort != "recommended" || work.id !in library.dismissed)
         }
     }
@@ -64,8 +67,8 @@ internal fun RemoteWall(model: ExploreModel, repository: PrompixRepository, quer
             }
     }
     val currentItems by rememberUpdatedState(visible)
-    LaunchedEffect(query, grid, model.learning) {
-        if (!model.learning || query.sort != "recommended") return@LaunchedEffect
+    LaunchedEffect(query, grid, model.learning, wall.bundled) {
+        if (wall.bundled || !model.learning || query.sort != "recommended") return@LaunchedEffect
         snapshotFlow {
             if (grid.isScrollInProgress) emptySet() else grid.layoutInfo.visibleItemsInfo
                 .mapNotNull { (it.key as? String)?.takeIf { key -> key.startsWith("work-") }?.removePrefix("work-") }.toSet()
@@ -78,7 +81,7 @@ internal fun RemoteWall(model: ExploreModel, repository: PrompixRepository, quer
     }
     PullToRefreshBox(
         isRefreshing = wall.refreshing,
-        onRefresh = onRefresh ?: { model.fetch(query, refresh = true) },
+        onRefresh = { imageAttempt++; if (onRefresh != null) onRefresh() else model.fetch(query, refresh = true) },
         modifier = Modifier.fillMaxSize()
     ) {
         LazyVerticalStaggeredGrid(
@@ -87,13 +90,14 @@ internal fun RemoteWall(model: ExploreModel, repository: PrompixRepository, quer
             horizontalArrangement = Arrangement.spacedBy(6.dp), verticalItemSpacing = 6.dp
         ) {
             item(key = "header", span = StaggeredGridItemSpan.FullLine) { header() }
-            if (wall.offline) item(key = "offline", span = StaggeredGridItemSpan.FullLine) {
+            if (wall.offline || wall.bundled) item(key = "offline", span = StaggeredGridItemSpan.FullLine) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.discover_offline), Modifier.weight(1f).padding(start = 12.dp),
+                    Text(stringResource(if (wall.bundled) R.string.discover_studio_edition else R.string.discover_offline), Modifier.weight(1f).padding(start = 12.dp),
                         style = MaterialTheme.typography.bodySmall)
-                    TextButton(onClick = { model.fetch(query, refresh = true) }) { Text(stringResource(R.string.discover_retry)) }
+                    if (!wall.loading) TextButton(onClick = { model.fetch(query, refresh = true) }) { Text(stringResource(R.string.discover_retry)) }
                 }
             }
+            if (lead != null) item(key = "daily-issue") { lead() }
             if (!wall.ready && wall.loading) {
                 items(4, key = { "placeholder-$it" }) { index ->
                     Spacer(Modifier.fillMaxWidth().aspectRatio(if (index % 2 == 0) .75f else 1.15f)
@@ -103,7 +107,7 @@ internal fun RemoteWall(model: ExploreModel, repository: PrompixRepository, quer
             items(visible.size, key = { "work-" + visible[it].id }, contentType = { "work" }) { index ->
                 val work = visible[index]
                 ArtworkCard(work, onOpen = { onOpen(work) }, onLongClick = { operations = work },
-                    leaf = query.q.isEmpty() && work.excerpt.isNotBlank() && Math.floorMod(work.id.hashCode(), 4) == 1,
+                    imageAttempt = imageAttempt, leaf = query.q.isEmpty() && work.excerpt.isNotBlank() && Math.floorMod(work.id.hashCode(), 4) == 1,
                     onCopy = {
                         val full = if (work.prompt.isNotBlank()) work else repository.detail(work.id, work.revision)
                         require(full.prompt.isNotBlank())
@@ -115,7 +119,7 @@ internal fun RemoteWall(model: ExploreModel, repository: PrompixRepository, quer
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     when {
                         wall.loading -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 12.dp))
-                        wall.failed -> EmptyState(stringResource(R.string.discover_load_error)) {
+                        wall.failed && !wall.bundled -> EmptyState(stringResource(R.string.discover_load_error)) {
                             model.fetch(query, append = wall.cursor != null, refresh = true)
                         }
                         wall.cursor != null -> TextButton(onClick = { model.fetch(query, append = true) }) {
@@ -134,7 +138,8 @@ internal fun RemoteWall(model: ExploreModel, repository: PrompixRepository, quer
             SheetRow(stringResource(if (saved) R.string.discover_unsave else R.string.discover_save)) {
                 operations = null
                 action {
-                    if (saved) repository.unsave(work.id) else repository.save(repository.detail(work.id, work.revision))
+                    if (saved) repository.unsave(work.id) else repository.save(
+                        if (work.prompt.isNotBlank()) work else repository.detail(work.id, work.revision))
                     model.recommendations.record(work, if (saved) LocalAction.UNSAVED else LocalAction.SAVED)
                 }
             }
@@ -160,24 +165,52 @@ internal fun SheetRow(label: String, onClick: () -> Unit) {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun ArtworkCard(work: Work, onOpen: () -> Unit, onLongClick: (() -> Unit)? = null,
-                         leaf: Boolean = false, onCopy: suspend () -> Unit = {}, action: Action = {}) {
+                         leaf: Boolean = false, imageAttempt: Int = 0, onCopy: suspend () -> Unit = {}, action: Action = {}) {
     var copied by remember(work.id) { mutableStateOf(false) }
     LaunchedEffect(copied) { if (copied) { delay(1500); copied = false } }
-    val shape = RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(6.dp)
+    val swatch = remember(work.paletteHex) {
+        val hex = work.paletteHex?.removePrefix("#")
+        if (hex?.length == 6) hex.toLongOrNull(16)?.let { Color((0xFF000000 or it).toInt()) } else null
+    }
+    val paper = MaterialTheme.colorScheme.surface
+    val leafColor = lerp(paper, swatch ?: MaterialTheme.colorScheme.onSurface, if (swatch == null) .06f else .17f)
     Column(Modifier.fillMaxWidth().clip(shape).background(MaterialTheme.colorScheme.surfaceVariant)
         .combinedClickable(role = Role.Button, onClick = onOpen, onLongClickLabel = stringResource(R.string.discover_actions), onLongClick = onLongClick)) {
         val ratio = work.aspectRatio.takeIf { it.isFinite() && it > 0f }?.coerceIn(.55f, 2.15f) ?: .82f
-        var failed by remember(work.previewUrl) { mutableStateOf(false) }
-        Box(Modifier.fillMaxWidth().aspectRatio(ratio)) {
-            if (work.previewUrl != null && !failed) {
-                AsyncImage(model = work.previewUrl, contentDescription = work.title, modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop, onError = { failed = true })
-            } else {
+        var attempt by remember(work.previewUrl, imageAttempt) { mutableIntStateOf(0) }
+        var failed by remember(work.previewUrl, imageAttempt, attempt) { mutableStateOf(false) }
+        var loaded by remember(work.previewUrl, imageAttempt, attempt) { mutableStateOf(false) }
+        var showText by remember(work.previewUrl, imageAttempt, attempt) { mutableStateOf(false) }
+        LaunchedEffect(work.previewUrl, imageAttempt, attempt, loaded) {
+            if (!loaded && work.previewUrl != null) {
+                delay(350)
+                showText = true
+            }
+        }
+        Box(Modifier.fillMaxWidth().aspectRatio(ratio).background(leafColor)) {
+            if (!loaded && (showText || failed || work.previewUrl == null)) {
                 Column(Modifier.align(Alignment.CenterStart).padding(12.dp)) {
                     Text(work.title, fontFamily = FontFamily.Serif, style = MaterialTheme.typography.titleMedium,
-                        maxLines = 4, overflow = TextOverflow.Ellipsis)
-                    if (work.previewUrl == null && work.summary.isNotBlank())
-                        Text(work.summary, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    val excerpt = work.excerpt.ifBlank { work.summary }
+                    if (excerpt.isNotBlank() && !leaf && ratio < 1.25f) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(excerpt, fontFamily = FontFamily.Serif, style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+            if (work.previewUrl != null && !failed) {
+                key(attempt, imageAttempt) {
+                    AsyncImage(model = work.previewUrl, contentDescription = if (loaded || !showText) work.title else null,
+                        modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
+                        onSuccess = { loaded = true }, onError = { failed = true })
+                }
+            }
+            if (failed) {
+                IconButton(onClick = { attempt++ }, modifier = Modifier.align(Alignment.BottomEnd)) {
+                    Icon(Icons.Outlined.Refresh, stringResource(R.string.discover_retry), Modifier.size(19.dp))
                 }
             }
             if (work.kind == "video" || work.kind == "game") Surface(Modifier.align(Alignment.BottomStart).padding(6.dp),
@@ -187,15 +220,24 @@ internal fun ArtworkCard(work: Work, onOpen: () -> Unit, onLongClick: (() -> Uni
             }
         }
         if (leaf) {
-            Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                Text(modelLabel(work.model, work.modelFamily) ?: stringResource(R.string.reader_prompt), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            Column(Modifier.fillMaxWidth().background(leafColor).padding(start = 12.dp, end = 9.dp, top = 10.dp)) {
+                val promptLabel = stringResource(R.string.reader_prompt)
+                val model = modelLabel(work.model, work.modelFamily)
+                Text(if (model != null) "$promptLabel ▸ $model" else promptLabel, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall)
                 Spacer(Modifier.height(4.dp))
                 Text(work.excerpt, maxLines = 4, overflow = TextOverflow.Ellipsis, fontFamily = FontFamily.Serif,
                     style = MaterialTheme.typography.bodyMedium)
-                TextButton(onClick = { action { onCopy(); copied = true } }, modifier = Modifier.align(Alignment.End)) {
-                    Text(stringResource(if (copied) R.string.discover_copied else R.string.discover_copy),
-                        style = MaterialTheme.typography.labelMedium)
+                Box(Modifier.align(Alignment.End).heightIn(min = 48.dp).clickable(role = Role.Button) {
+                    action { onCopy(); copied = true }
+                }, contentAlignment = Alignment.Center) {
+                    Row(Modifier.border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .45f), RoundedCornerShape(50))
+                        .padding(horizontal = 9.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(if (copied) Icons.Outlined.Check else Icons.Outlined.ContentCopy, null, Modifier.size(13.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(stringResource(if (copied) R.string.discover_copied else R.string.discover_copy),
+                            style = MaterialTheme.typography.labelSmall)
+                    }
                 }
             }
         }
@@ -209,5 +251,28 @@ internal fun PlainGrid(works: List<Work>, onOpen: (Work) -> Unit, message: Strin
         item(key = "header", span = StaggeredGridItemSpan.FullLine) { header() }
         if (works.isEmpty()) item(key = "empty", span = StaggeredGridItemSpan.FullLine) { EmptyState(message) }
         items(works.size, key = { works[it].id }) { index -> ArtworkCard(works[index], { onOpen(works[index]) }) }
+    }
+}
+
+@Composable
+internal fun IssueContactSheet(issue: Issue, library: LibraryState, open: () -> Unit) {
+    val works = issue.items.filter(library::visible).take(6)
+    val label = stringResource(R.string.discover_today)
+    Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(6.dp))
+        .background(MaterialTheme.colorScheme.surfaceVariant).clickable(role = Role.Button, onClick = open)
+        .semantics { contentDescription = label + " · " + issue.title }) {
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            repeat(3) { row ->
+                Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    repeat(2) { column ->
+                        val work = works.getOrNull(row * 2 + column)
+                        AsyncImage(work?.previewUrl, null, Modifier.weight(1f).fillMaxHeight(), contentScale = ContentScale.Crop)
+                    }
+                }
+            }
+        }
+        Text(label, Modifier.align(Alignment.BottomStart).padding(7.dp)
+            .background(Color.Black.copy(alpha = .68f), RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 3.dp),
+            color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }

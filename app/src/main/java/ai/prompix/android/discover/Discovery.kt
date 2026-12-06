@@ -15,6 +15,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -106,7 +108,10 @@ internal fun Home(model: ExploreModel, repository: PrompixRepository, library: L
             if (seed == null) model.fetch(query, refresh = true)
         }
         key(query) {
-            RemoteWall(model, repository, query, library, onOpen, action, onRefresh = ::refreshAll) {
+            RemoteWall(model, repository, query, library, onOpen, action, onRefresh = ::refreshAll,
+                lead = issue?.takeIf { it.homeEligible(library) }?.let { edition ->
+                    @Composable { IssueContactSheet(edition, library) { navigate("issue", edition.date, issueLabel) } }
+                }) {
                 Column {
                     Heading("Prompix", brand = true) {
                         IconButton(onClick = { showFilters = true }) { Icon(Icons.Outlined.Tune, stringResource(R.string.discover_filters)) }
@@ -114,45 +119,33 @@ internal fun Home(model: ExploreModel, repository: PrompixRepository, library: L
                     }
                     Chips(kindLabels.keys.toList(), kind, { stringResource(kindLabels.getValue(it)) }) { kind = it }
                     val uses = metadata.value?.uses.orEmpty().filter { it.count > 0 }
+                    val wall = model.walls[query]
+                    val showShortcuts = uses.isNotEmpty() || (wall != null && wall.ready && !wall.bundled && !wall.offline && !wall.failed)
+                    if (kind.isEmpty() && family.isEmpty() && sort == "recommended" && showShortcuts)
                     LazyRow(contentPadding = PaddingValues(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         items(uses.take(9), key = Facet::id) { facet ->
                             val name = facetName(facet.id, facet.name)
-                            Row(Modifier.clip(RoundedCornerShape(8.dp)).clickable { navigate("facet/$kind", facet.id, name) }
-                                .heightIn(min = 48.dp).padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                                facet.coverUrl?.let { url ->
-                                    AsyncImage(url, null, Modifier.size(34.dp).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop)
-                                    Spacer(Modifier.width(6.dp))
-                                }
-                                Text(name, style = MaterialTheme.typography.labelLarge)
+                            Box(Modifier.width(108.dp).height(76.dp).clip(RoundedCornerShape(6.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .clickable { navigate("facet/$kind", facet.id, name) }, contentAlignment = Alignment.BottomStart) {
+                                if (facet.coverUrl != null) AsyncImage(coverThumbnail(facet.coverUrl), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                Spacer(Modifier.fillMaxSize().background(Brush.verticalGradient(
+                                    0f to Color.Transparent, 1f to Color.Black.copy(alpha = .66f))))
+                                Text(name, Modifier.padding(8.dp), color = Color.White, style = MaterialTheme.typography.labelLarge,
+                                    maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
                         }
                         item {
-                            AssistChip(onClick = { action { context.visit("image-to-prompt") } },
-                                leadingIcon = { Icon(Icons.Outlined.ImageSearch, null, Modifier.size(18.dp)) },
-                                label = { Text(stringResource(R.string.discover_tool)) })
+                            Column(Modifier.width(108.dp).height(76.dp).clip(RoundedCornerShape(6.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .clickable { action { context.visit("image-to-prompt") } }.padding(8.dp),
+                                verticalArrangement = Arrangement.SpaceBetween) {
+                                Icon(Icons.Outlined.ImageSearch, null, Modifier.size(22.dp))
+                                Text(stringResource(R.string.discover_tool), style = MaterialTheme.typography.labelLarge, maxLines = 2)
+                            }
                         }
                     }
-                    if (issue != null && issue.homeEligible(library)) {
-                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surface)
-                            .clickable { navigate("issue", issue.date, issueLabel) }.padding(8.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.height(72.dp).width(100.dp).clip(RoundedCornerShape(6.dp)),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                issue.items.filter(library::visible).take(6).chunked(3).forEach { row ->
-                                    Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        row.forEach { work -> AsyncImage(work.previewUrl, null,
-                                            Modifier.weight(1f).fillMaxHeight(), contentScale = ContentScale.Crop) }
-                                    }
-                                }
-                            }
-                            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                                Text(issueLabel, style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace)
-                                Text(issue.title.ifBlank { issue.date }, style = MaterialTheme.typography.titleMedium, maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis)
-                            }
-                            Icon(Icons.Outlined.ChevronRight, null)
-                        }
-                    }
+
                 }
             }
         }

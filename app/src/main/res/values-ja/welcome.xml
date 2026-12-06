@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="welcome_progress">紹介の進行状況</string>
+    <string name="welcome_progress_value">%1$d / %2$d ページ</string>
+    <string name="welcome_pause">アニメーションを一時停止</string>
+    <string name="welcome_play">アニメーションを再生</string>
+    <string name="welcome_save_error">選択内容を保存できませんでした。端末の空き容量を確認して、もう一度お試しください。</string>
+</resources>
