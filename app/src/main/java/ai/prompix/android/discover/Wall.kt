@@ -209,7 +209,8 @@ internal fun SheetRow(label: String, onClick: () -> Unit) {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun ArtworkCard(work: Work, onOpen: () -> Unit, onLongClick: (() -> Unit)? = null,
-                         leaf: Boolean = false, imageAttempt: Int = 0, onCopy: suspend () -> Unit = {}, action: Action = {}) {
+                         leaf: Boolean = false, imageAttempt: Int = 0, onCopy: suspend () -> Unit = {}, action: Action = {},
+                         fillFrame: Boolean = false) {
     var decoded by remember(work.previewUrl, imageAttempt) { mutableStateOf<coil3.Image?>(null) }
     val returning = artworkPlaceholder(work.id, source = true)
     var copied by remember(work.id) { mutableStateOf(false) }
@@ -235,7 +236,8 @@ internal fun ArtworkCard(work: Work, onOpen: () -> Unit, onLongClick: (() -> Uni
                 showText = true
             }
         }
-        Box(Modifier.fillMaxWidth().aspectRatio(ratio)
+        val frame = if (fillFrame) Modifier.fillMaxSize() else Modifier.fillMaxWidth().aspectRatio(ratio)
+        Box(frame
             .then(if (work.previewUrl != null) Modifier.workArtworkSource(work.id) else Modifier).background(leafColor)) {
             if (!loaded && returning != null) {
                 androidx.compose.foundation.Image(returning, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)

@@ -105,7 +105,7 @@ class ReaderDetailGeometryTest {
         val firstCover = compose.onNodeWithContentDescription(seed.title, useUnmergedTree = true).getUnclippedBoundsInRoot()
         val firstTitle = compose.onNodeWithText(seed.title).getUnclippedBoundsInRoot()
         val firstPrompt = compose.onNodeWithText(label).getUnclippedBoundsInRoot()
-        val edit = compose.onNodeWithText(context.getString(R.string.reader_write))
+        val edit = compose.onNodeWithContentDescription(context.getString(R.string.reader_write))
         val window = compose.onNodeWithTag("reader-window")
         val before = "window=${window.getUnclippedBoundsInRoot()} write=${edit.getUnclippedBoundsInRoot()} copy=$button title=$firstTitle prompt=$firstPrompt"
         respond.countDown()

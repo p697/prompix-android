@@ -89,6 +89,10 @@ internal fun WorkMedia(work: Work, heightLimit: Dp, fillPortrait: Boolean = fals
                     }
                 }
             }
+            if (fillPortrait && !movie && work.mediaRatio <= .8f) {
+                Spacer(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(24.dp)
+                    .paperEdge(MaterialTheme.colorScheme.surface))
+            }
             if (pages > 1) PageNumber(pager.currentPage, pages, Modifier.align(Alignment.BottomEnd).padding(12.dp))
         }
     }

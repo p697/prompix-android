@@ -83,7 +83,9 @@ class MainActivity : ComponentActivity() {
                 }
             }) {
                 Surface(Modifier.fillMaxSize()) {
-                    Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+                    Box(Modifier.fillMaxSize().windowInsetsPadding(
+                        WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+                    )) {
                         Gallery(repository, incoming, separatingHinge, { incoming = null }, { appearance = it })
                     }
                 }
@@ -188,21 +190,25 @@ private fun Gallery(repository: PrompixRepository, incoming: String?, hinge: and
                             LocalArtworkNavigation provides if (motion && !wide)
                                 ArtworkNavigation(shared, route, origins[route], posters) { id, action -> anchor.open(route, id, action) } else null
                         ) {
-                            when {
-                                route == "gallery" -> Explore(repository, library, { open(it, route) }, onTheme) { work, version ->
-                                    open(work, route, version)
-                                }
-                                route.startsWith("daily/") -> DailyIssueScreen(repository, library, route.substringAfter('/'),
-                                    ::back, { open(it, route) })
-                                else -> {
-                                    val id = route.substringAfter('/').substringBefore('/')
-                                    Reader(cards[route] ?: Work(id = id), repository, library, ::back,
-                                        { open(it, route) }, initialVersionId = route.split('/').getOrNull(2),
-                                        initialDetail = session.details[route],
-                                        onResolved = { snapshot ->
-                                            if (snapshot == null) session.details.remove(route)
-                                            else if (route in stack) session.details[route] = snapshot
-                                        })
+                            val entryInsets = if (route.startsWith("work/")) Modifier else
+                                Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+                            Box(Modifier.fillMaxSize().then(entryInsets)) {
+                                when {
+                                    route == "gallery" -> Explore(repository, library, { open(it, route) }, onTheme) { work, version ->
+                                        open(work, route, version)
+                                    }
+                                    route.startsWith("daily/") -> DailyIssueScreen(repository, library, route.substringAfter('/'),
+                                        ::back, { open(it, route) })
+                                    else -> {
+                                        val id = route.substringAfter('/').substringBefore('/')
+                                        Reader(cards[route] ?: Work(id = id), repository, library, ::back,
+                                            { open(it, route) }, initialVersionId = route.split('/').getOrNull(2),
+                                            initialDetail = session.details[route],
+                                            onResolved = { snapshot ->
+                                                if (snapshot == null) session.details.remove(route)
+                                                else if (route in stack) session.details[route] = snapshot
+                                            })
+                                    }
                                 }
                             }
                         }

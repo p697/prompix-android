@@ -30,6 +30,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -181,7 +184,8 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
     var expanded by rememberSaveable(selectedId, loadedLocale) { mutableStateOf(false) }
     var folded by remember(selectedId, loadedLocale, prompt) { mutableStateOf(false) }
     var info by rememberSaveable { mutableStateOf(false) }
-    var copied by remember { mutableStateOf(false) }
+    var copyAcknowledgement by remember(selectedId, prompt) { mutableIntStateOf(0) }
+    val haptics = LocalHapticFeedback.current
     var writeToken by rememberSaveable { mutableStateOf("") }
     var editorId by rememberSaveable { mutableStateOf<String?>(null) }
     var filterType by rememberSaveable { mutableStateOf("tag") }
@@ -210,8 +214,14 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
         writeToken = UUID.randomUUID().toString()
         sheet = "editor"
     }
-    LaunchedEffect(copied) { if (copied) { delay(1600); copied = false } }
+    LaunchedEffect(copyAcknowledgement) {
+        if (copyAcknowledgement > 0) {
+            delay(1600)
+            copyAcknowledgement = 0
+        }
+    }
     val state = rememberLazyListState()
+    val actionScroll = rememberReaderActionScroll(state)
     var coverHeight by remember(work.id) { mutableIntStateOf(0) }
     val creator = media.creator
     ReaderScaffold(
@@ -239,22 +249,22 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
                 }
             }
         },
-        bottomBar = { if (!removed) Surface(tonalElevation = 2.dp) {
-            Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(enabled = ready && (prompt.isNotBlank() || selected != null), onClick = { editor(false) }, modifier = Modifier.weight(1f)) {
-                    Text(stringResource(if (selected == null) R.string.reader_write else R.string.reader_edit))
-                }
-                Button(enabled = ready && prompt.isNotBlank(), onClick = { copied = copyPrompt(context, prompt, selected != null)
-                    if (copied) {
+        bottomBar = {
+            if (!removed) ReaderActions(
+                editingVersion = selected != null, copied = copyAcknowledgement > 0,
+                editEnabled = ready && (prompt.isNotBlank() || selected != null),
+                copyEnabled = ready && prompt.isNotBlank(), compact = actionScroll.compact,
+                onEdit = { editor(false) },
+                onCopy = {
+                    if (copyPrompt(context, prompt, selected != null)) {
+                        copyAcknowledgement++
+                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                         LocalRecommendations.get(context).record(media, LocalAction.COPIED)
                         activity?.let { scope.launch { PlayReview.afterDetailCopy(it) } }
                     }
-                }, modifier = Modifier.weight(1f)) {
-                    Text(stringResource(if (copied) R.string.reader_copied else R.string.reader_copy))
                 }
-            }
-        } }
+            )
+        }
     ) { insets ->
         if (removed) {
             Box(Modifier.fillMaxSize().padding(insets), contentAlignment = Alignment.Center) {
@@ -266,7 +276,7 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
                 if (loadFailure) TextButton(onClick = { attempt++ }) { Text(stringResource(R.string.reader_retry_load)) }
                 else CircularProgressIndicator()
             }
-        } else ReaderLayout(artwork, state, Modifier.fillMaxSize().padding(insets), ready,
+        } else ReaderLayout(artwork, state, Modifier.fillMaxSize().padding(insets).nestedScroll(actionScroll), ready,
             onRetry = if (loadFailure) ({ attempt++ }) else null, onCoverMeasured = { coverHeight = it }, hasVersionRow = versions.isNotEmpty(), entranceTitle = openingTitle ?: entrance.title.take(512), title = {
             Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 val model = modelLabel(media.model, media.modelFamily)
@@ -277,7 +287,7 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
                         if (modelLabel(media.model, null) != null) filter("model", media.model, model)
                         else media.modelFamily?.let { filter("modelFamily", it, model) }
                     }.heightIn(min = 48.dp).wrapContentHeight(), style = MaterialTheme.typography.labelMedium,
-                        fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                     if (generic != null) Text(stringResource(generic), modifier = Modifier.align(Alignment.CenterVertically),
                         style = MaterialTheme.typography.labelMedium, fontFamily = FontFamily.Monospace,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -318,7 +328,7 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
                     }
                     if (!ready) {
                         if (loadFailure) TextButton(onClick = { attempt++ }) { Text(stringResource(R.string.reader_retry_load)) }
-                        else LinearProgressIndicator(Modifier.fillMaxWidth())
+                        else ReaderPromptPlaceholder()
                     } else {
                         if (versions.isNotEmpty()) LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             item { FilterChip(selected == null, { selectedId = null }, { Text(stringResource(R.string.reader_original)) }) }
@@ -330,11 +340,11 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
                         if (selected == null && media.shots.isNotEmpty() && media.variables.isEmpty() && (loadedLocale == "original" || prompt == media.originalPrompt)) {
                             media.shots.forEach { shot ->
                                 Text(shot.time, style = MaterialTheme.typography.labelMedium, fontFamily = FontFamily.Monospace)
-                                SelectionContainer { Text(shot.text, fontFamily = FontFamily.Serif, style = MaterialTheme.typography.bodyLarge) }
+                                SelectionContainer { Text(shot.text, style = readerPromptStyle()) }
                             }
                         } else {
                             SelectionContainer {
-                                Text(remember(prompt) { promptText(prompt) }, style = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Serif),
+                                Text(remember(prompt) { promptText(prompt) }, style = readerPromptStyle(),
                                     maxLines = if (expanded) Int.MAX_VALUE else 8, overflow = TextOverflow.Ellipsis,
                                     onTextLayout = { if (!expanded) folded = it.hasVisualOverflow })
                             }
@@ -349,7 +359,10 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
                         if (tags.isNotEmpty()) LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             items(tags, key = { it }) { tag ->
                                 val name = facetName(tag, tag)
-                                AssistChip(onClick = { filter(if (taggedFacets) "facet" else "tag", tag, name) }, label = { Text(name) })
+                                Text(name, modifier = Modifier.widthIn(min = 48.dp).heightIn(min = 48.dp)
+                                    .clickable(role = androidx.compose.ui.semantics.Role.Button) { filter(if (taggedFacets) "facet" else "tag", tag, name) }
+                                    .wrapContentHeight().padding(end = 6.dp),
+                                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                         val playUrl = media.demoUrl
@@ -365,12 +378,13 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
                 } }
                 item("attribution") {
                     HorizontalDivider(Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp))
-                    ListItem(headlineContent = { Text(metadata.credit ?: stringResource(R.string.reader_information)) },
-                        supportingContent = media.license?.let { license -> { Text(if (license == "Source-author-rights" || license == "X-API-Terms")
-                            stringResource(R.string.reader_creator_rights) else license) } }, trailingContent = {
-                            Icon(if (info) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, stringResource(R.string.reader_information))
-                        }, modifier = Modifier.clickable { info = !info })
-                    if (info) Column(Modifier.padding(horizontal = 20.dp)) {
+                    ReaderDisclosure(metadata.credit, info) { info = !info }
+                    if (info) Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        media.license?.let { license ->
+                            Text(if (license == "Source-author-rights" || license == "X-API-Terms")
+                                stringResource(R.string.reader_creator_rights) else license,
+                                style = MaterialTheme.typography.bodySmall)
+                        }
                         metadata.published?.let { date ->
                             Text(stringResource(R.string.reader_published, date), style = MaterialTheme.typography.bodySmall)
                         }
@@ -473,7 +487,7 @@ internal fun ReaderLayout(work: Work, state: LazyListState, modifier: Modifier, 
             val compactPortrait = maxWidth < maxHeight
             val fraction = .48f + .12f * ((viewportHeight.value - 520f) / 160f).coerceIn(0f, 1f)
             val coverHeight = viewportHeight * if (compactPortrait) fraction else .47f
-            val bodyLine = with(LocalDensity.current) { MaterialTheme.typography.bodyLarge.lineHeight.toDp() }
+            val bodyLine = with(LocalDensity.current) { readerPromptStyle().lineHeight.toDp() }
             // Prompt section top inset, language control, row gap and two body lines.
             val promptSpace = 14.dp + 48.dp + 8.dp + bodyLine * 2 + if (hasVersionRow) 56.dp else 0.dp
             val measure = rememberTextMeasurer()
