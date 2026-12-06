@@ -16,6 +16,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -227,7 +228,7 @@ internal fun CreatorDirectory(repository: PrompixRepository, library: LibrarySta
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun Settings(model: ExploreModel, repository: PrompixRepository, library: LibraryState, back: () -> Unit,
-                      feedback: () -> Unit, action: Action) {
+                      replayWelcome: () -> Unit, feedback: () -> Unit, action: Action) {
     val context = LocalContext.current
     val themes = linkedMapOf("system" to R.string.discover_system, "paper" to R.string.discover_paper,
         "graphite" to R.string.discover_graphite, "darkroom" to R.string.discover_darkroom)
@@ -243,10 +244,17 @@ internal fun Settings(model: ExploreModel, repository: PrompixRepository, librar
             SectionTitle(stringResource(R.string.discover_interests))
             FlowRow(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 interestLabels.forEach { (id, label) ->
-                    FilterChip(selected = id in model.interests,
+                    FilterChip(selected = id in model.interests, enabled = !model.savingInterests,
                         onClick = { model.updateInterests(if (id in model.interests) model.interests - id else model.interests + id) },
                         label = { Text(stringResource(label)) })
                 }
+            }
+            model.failedInterests?.let { pending ->
+                ListItem(headlineContent = { Text(stringResource(R.string.welcome_save_error),
+                    Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }) },
+                    trailingContent = { TextButton(onClick = { model.updateInterests(pending) }) {
+                        Text(stringResource(R.string.discover_retry))
+                    } })
             }
             ListItem(headlineContent = { Text(stringResource(R.string.discover_learn)) },
                 trailingContent = { Switch(checked = model.learning, onCheckedChange = null) },
@@ -266,6 +274,7 @@ internal fun Settings(model: ExploreModel, repository: PrompixRepository, librar
         }
         item {
             HorizontalDivider()
+            SheetRow(stringResource(R.string.replay_welcome), replayWelcome)
             SheetRow(stringResource(R.string.discover_feedback), feedback)
             SheetRow(stringResource(R.string.discover_privacy)) {
                 action { context.openPage("https://github.com/p697/prompix-android/blob/main/docs/privacy.md") }

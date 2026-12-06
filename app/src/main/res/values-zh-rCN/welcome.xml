@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="welcome_progress">引导进度</string>
+    <string name="welcome_progress_value">第 %1$d 页，共 %2$d 页</string>
+    <string name="welcome_pause">暂停动画</string>
+    <string name="welcome_play">播放动画</string>
+    <string name="welcome_save_error">未能保存你的选择。请检查设备存储空间，然后重试。</string>
+</resources>

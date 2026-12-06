@@ -24,8 +24,10 @@ class PrompixRepository internal constructor(
     private val removals = Mutex()
     private val previews = PinnedPreviews(context.applicationContext)
     private val previewLock = Mutex()
+    private val studio = StudioEdition(context.applicationContext)
+    private fun localImage(work: Work) = previews.local(studio.localImage(work))
     val library: Flow<LibraryState> = database.library.map { state ->
-        state.copy(works = state.works.map(previews::local), versions = state.versions.map { it.copy(work = previews.local(it.work)) })
+        state.copy(works = state.works.map(::localImage), versions = state.versions.map { it.copy(work = localImage(it.work)) })
     }.flowOn(Dispatchers.IO)
 
     suspend fun feed(query: FeedQuery = FeedQuery(), cursor: String? = null, release: String? = null): Page<Work> = readContent {
@@ -44,8 +46,11 @@ class PrompixRepository internal constructor(
             }
         }
         val visible = database.write(notify = false) {
-            if (!offline && cursor == null) keepResponse(cacheKey, body.toString())
-            visibleWorks(page.items, hideCreators = query.creator == null, hideDismissed = query.sort == "recommended")
+            if (!offline) {
+                page.items.forEach { studio.observe(this, it, current = cursor == null) }
+                if (cursor == null) keepResponse(cacheKey, body.toString())
+            }
+            visibleWorks(page.items, hideCreators = query.creator == null, hideDismissed = query.sort == "recommended").map(studio::localImage)
         }
         page.copy(items = visible, nextCursor = if (offline) null else page.nextCursor, offline = offline)
     }
@@ -56,9 +61,13 @@ class PrompixRepository internal constructor(
         database.read {
             val body = one("SELECT data FROM cache WHERE key=?", key)?.let(::JSONObject) ?: return@read null
             val page = readPage(body, null, null, { decodeCard(it, query.locale) }, Work::id)
-            page.copy(items = visibleWorks(page.items, hideCreators = query.creator == null, hideDismissed = query.sort == "recommended"), nextCursor = null, offline = true)
+            page.copy(items = visibleWorks(page.items, hideCreators = query.creator == null, hideDismissed = query.sort == "recommended").map(studio::localImage), nextCursor = null, offline = true)
         }
     }
+
+    /** A separate offline edition, never a ranked feed page or a pagination source. */
+    suspend fun bundledHome(query: FeedQuery): List<Work> = if (!studio.eligible(query)) emptyList()
+        else readContent { database.read { studio.home(this, query.locale) } }
 
     private suspend fun fetchPage(path: String, url: okhttp3.HttpUrl, key: String, cursor: String?): Pair<JSONObject, Boolean> {
         try {
@@ -82,6 +91,19 @@ class PrompixRepository internal constructor(
                 database.write { forgetWork(id); previews.remove(id) }
                 onVisibilityChanged()
             }
+            if (error is ContentUnavailable && error.status == 404 && studio.includes(id, revision)) {
+                database.write {
+                    if (revision == null) {
+                        execSQL("INSERT OR IGNORE INTO withheld(id) VALUES(?)", arrayOf(id))
+                        delete("cache", "work=? OR work IS NULL", arrayOf(id))
+                    } else {
+                        // Historical revisions have their own detail URL. Other saved revisions remain valid.
+                        execSQL("INSERT OR REPLACE INTO metadata(key,value) VALUES(?,?)", arrayOf("studio-missing/$id", revision))
+                        delete("cache", "work=? AND revision=?", arrayOf(id, revision))
+                    }
+                }
+                onVisibilityChanged()
+            }
             if (!error.allowsOffline) throw error
             return@readContent cachedDetail(id, revision, locale) ?: throw error
         }
@@ -101,21 +123,32 @@ class PrompixRepository internal constructor(
         if (work.id != id || (revision != null && revision != work.revision) || work.originalPrompt.isBlank()) throw InvalidResponse()
         database.write(notify = false) {
             requireAvailable(id)
+            if (studio.includes(id, work.revision)) {
+                delete("metadata", "key=? AND value=?", arrayOf("studio-missing/$id", work.revision))
+            }
+            studio.observe(this, work, current = revision == null)
             keepResponse("detail/" + id + "/" + work.revision + "/" + locale, body.toString(), id, work.revision, locale)
         }
-        work
+        studio.localImage(work)
     }
 
     suspend fun cachedDetail(id: String, revision: String? = null, locale: String = contentLocale()): Work? = readContent {
         database.read {
-            requireAvailable(id)
+            requireAvailable(id, revision)
+            val missing = one("SELECT value FROM metadata WHERE key=?", "studio-missing/$id")
             val query = "SELECT data FROM cache WHERE work=? AND locale=?" + (if (revision == null) "" else " AND revision=?") + " ORDER BY touched DESC,rowid DESC LIMIT 1"
             val args = listOfNotNull(id, locale, revision).toTypedArray()
             val cached = one(query, *args)
-            if (cached != null) return@read previews.local(decodeDetail(JSONObject(cached), locale))
-            val kept = one("SELECT data FROM works WHERE id=?", id)?.let(::JSONObject) ?: return@read null
-            if (revision != null && revision != kept.string("revision")) return@read null
-            previews.local(decodeDetail(kept, locale))
+            if (cached != null) return@read localImage(decodeDetail(JSONObject(cached), locale))
+            val kept = one("SELECT data FROM works WHERE id=?", id)?.let(::JSONObject)
+            if (kept != null && kept.string("revision") != missing && (revision == null || revision == kept.string("revision"))) {
+                val saved = localImage(decodeDetail(kept, locale))
+                if (locale != "original" && saved.locale != locale) {
+                    studio.detail(this, id, saved.revision, locale)?.let { return@read it }
+                }
+                return@read saved
+            }
+            studio.detail(this, id, revision, locale)
         }
     }
 
@@ -219,6 +252,7 @@ class PrompixRepository internal constructor(
 
     private suspend fun pinPreview(work: Work) = previewLock.withLock {
         val canonical = decodeDetail(JSONObject(work.payload()), work.locale)
+        if (studio.localImage(canonical).imageUrl != canonical.imageUrl) return@withLock
         val staging = try { previews.download(canonical) } catch (_: IOException) { null } ?: return@withLock
         try {
             database.write {
@@ -346,7 +380,7 @@ private suspend fun <T> readContent(action: suspend () -> T): T = withContext(Di
     try { action() } catch (_: org.json.JSONException) { throw InvalidResponse() }
 }
 
-private val IOException.allowsOffline: Boolean
+internal val IOException.allowsOffline: Boolean
     get() = when (this) {
         is ContentUnavailable -> status == 429 || status in 500..599
         is InvalidResponse, is SnapshotExpired -> false

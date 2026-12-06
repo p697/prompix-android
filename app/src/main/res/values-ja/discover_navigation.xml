@@ -2,4 +2,5 @@
 <resources>
     <string name="discover_previous_work">前の作品</string>
     <string name="discover_next_work">次の作品</string>
+    <string name="replay_welcome">はじめのガイドをもう一度見る</string>
 </resources>

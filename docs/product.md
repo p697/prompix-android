@@ -6,11 +6,13 @@ Prompix is a catalogue of prompts behind images, videos and games. A work connec
 
 | What you want to do | On Android |
 | --- | --- |
-| Find a starting point | Swipe through sample works on first launch, copy a prompt and choose three interests. Discover offers image, video and game filters, model filters and sorting. Browse by use or open the daily issue and its archive. |
+| Find a starting point | Swipe through six original silent films on first launch, copy a complete prompt in your language and choose one to three interests. Discover offers image, video and game filters, model filters and sorting. Browse by use or open the daily issue and its archive. |
 | Find something specific | Search for works and matching creators. The search directory also offers uses, styles, subjects and model families. Open a creator to browse more of their work. |
 | Understand and use a prompt | Open the work, zoom images or play its recording. Switch between the original and available translations. Copy the full prompt, follow a related work or share its public website link. A playable game opens its author's link when supplied. |
 | Make it your own | Fill in a work's fields or write a personal version. You can reopen a filled version and change its fields, rename versions and organize saved works into collections. Saved text and private versions remain usable offline. A downloaded cover can accompany a saved work; videos stream on demand. |
 | Control what appears | Adjust interests and local learning in Settings. Dismiss a work or hide a creator. The work's feedback form accepts content reports and takedown requests. |
+
+On a first launch with a slow or unavailable connection, Discover can show four Studio works stored on the device. Their images and complete prompts are ready to open, copy, edit and save. This selection appears on the unfiltered recommended All and Images walls until the live results arrive. Subsequent visits can use the last cached page. [Studio works and credits](onboarding-art.md#studio-selection-on-the-first-discover-wall)
 
 ## How the platforms differ
 
@@ -24,6 +26,6 @@ Prompix is a catalogue of prompts behind images, videos and games. A work connec
 
 Both mobile apps can invite a rating after five successful copies from a work's reader. Android asks Google Play to present its own review card after the copy confirmation, while the reader remains active. The app requests it at most once per marketing version, with at least 90 days between attempts on that installation. Google Play controls whether the card appears. [Google Play in-app reviews](https://developer.android.com/guide/playcore/in-app-review)
 
-The iPhone welcome carousel can play bundled silent video loops. Android shows still artwork and includes original illustrated studies for offline first launch.
+Both mobile apps carry the same six Prompix Studio films and their prompts in nine languages. Android also bundles six Studio covers for interest selection, so both steps work on a first launch in airplane mode. [First-run artwork and credits](onboarding-art.md)
 
 The [verification record](verification.md) describes the tested devices and flows. The [architecture guide](architecture.md) maps each feature to its code.

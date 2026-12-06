@@ -46,13 +46,13 @@ import androidx.media3.ui.PlayerView
 import ai.prompix.android.R
 import ai.prompix.android.data.Work
 import coil3.compose.AsyncImage
-import coil3.compose.AsyncImagePainter
+import coil3.request.ImageRequest
 
 internal val Work.mediaRatio: Float
-    get() = aspectRatio.takeIf { it.isFinite() && it > 0f }?.coerceIn(.72f, 2.5f) ?: 1f
+    get() = aspectRatio.takeIf { it.isFinite() && it > 0f }?.coerceIn(2f / 3f, 2.5f) ?: 1f
 
 @Composable
-internal fun WorkMedia(work: Work, heightLimit: Dp) {
+internal fun WorkMedia(work: Work, heightLimit: Dp, fillPortrait: Boolean = false) {
     val images = remember(work.images, work.imageUrl) {
         (listOfNotNull(work.imageUrl) + work.images).filter(String::isNotBlank).distinct()
     }
@@ -68,7 +68,12 @@ internal fun WorkMedia(work: Work, heightLimit: Dp) {
             HorizontalPager(pager, modifier = Modifier.fillMaxSize()) { index ->
                 Box(Modifier.fillMaxSize().clickable(role = Role.Button, onClickLabel = action) { preview = true },
                     contentAlignment = Alignment.Center) {
-                    if (images.isNotEmpty()) ReaderImage(images[index], work.title, ContentScale.Fit)
+                    if (images.isNotEmpty()) {
+                        val portrait = fillPortrait && !movie && work.mediaRatio <= .8f
+                        ReaderImage(images[index], work.title, if (portrait) ContentScale.Crop else ContentScale.Fit,
+                            alignment = if (portrait) Alignment.TopCenter else Alignment.Center,
+                            thumbnail = work.previewUrl.takeIf { images[index] == work.imageUrl })
+                    }
                     if (movie) Surface(shape = CircleShape, color = Color.Black.copy(alpha = 0.62f)) {
                         Icon(Icons.Default.PlayArrow, action, Modifier.padding(12.dp).size(32.dp), tint = Color.White)
                     }
@@ -101,12 +106,20 @@ internal fun WorkMedia(work: Work, heightLimit: Dp) {
 }
 
 @Composable
-private fun ReaderImage(url: String, title: String, scale: ContentScale, modifier: Modifier = Modifier) {
+private fun ReaderImage(url: String, title: String, scale: ContentScale, modifier: Modifier = Modifier,
+                        alignment: Alignment = Alignment.Center, thumbnail: String? = null) {
     var attempt by rememberSaveable(url) { mutableIntStateOf(0) }
     var failed by remember(url, attempt) { mutableStateOf(false) }
+    val context = LocalContext.current
+    val request = remember(url, thumbnail, context) {
+        ImageRequest.Builder(context).data(url).apply {
+            if (thumbnail != null && thumbnail != url) placeholderMemoryCacheKey(thumbnail)
+        }.build()
+    }
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         key(attempt) {
-            AsyncImage(model = url, contentDescription = title, modifier = Modifier.fillMaxSize(), contentScale = scale,
+            AsyncImage(model = request, contentDescription = title, modifier = Modifier.fillMaxSize(), contentScale = scale,
+                alignment = alignment,
                 onError = { failed = true }, onSuccess = { failed = false })
         }
         if (failed) FilledTonalButton(onClick = { attempt++ }) { Text(stringResource(R.string.reader_retry_image)) }

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tour_dragon_valley_title">霧谷中的龍</string>
+    <string name="tour_dragon_valley_prompt" formatted="false">電影感航拍：黎明時分，鏡頭跟隨一條修長的古龍滑翔穿過霧氣瀰漫的山谷。牠的鱗片是飽經風霜的石板灰，帶著些許苔綠和暗淡的金色，幾乎與石崖融為一體。下方，一條蜿蜒的翠綠河流穿行在長滿松樹的陡峭喀斯特山峰之間；低雲在山谷中飄移，河岸邊坐落著一座瓦頂的小漁村。巨龍緩慢而優雅地飛行，雙翼半收，尾巴拖過薄霧。鏡頭：從後上方緩慢跟拍的無人機鏡頭，運動輕柔自然。柔和的漫射晨光，低飽和的自然色彩，空氣感薄霧，35mm 底片拍攝，顆粒細膩，真實的尺度與質感。不要文字，不要標誌。</string>
+    <string name="tour_salt_flat_title">暮色鹽原</string>
+    <string name="tour_salt_flat_prompt" formatted="false">黃昏，一顆外星球上，一位身穿沙色長外套的獨行旅人走過淡粉色的鹽湖，鏡頭從遠處的背後望去。一顆巨大的帶環行星佔據了半邊天空，它的光環在地面投下柔和的條狀陰影。微風揚起她靴子周圍閃爍的塵埃，吹動她的外套；遠方，一處聚居地的點點燈火坐落在平滑的白色台地腳下。遠景，緩慢平穩地推近。65mm 底片拍攝，柔和的黃昏自然光，玫瑰、沙色與淡藍的低飽和粉彩色調，寧靜而遼闊。不要文字。</string>
+    <string name="tour_seaside_bicycle_title">海邊的單車</string>
+    <string name="tour_seaside_bicycle_prompt" formatted="false">手繪 2D 動畫電影的一幕，初夏的午後。一個留著黑色短髮、穿白色水手服的高中女生騎著一輛舊腳踏車衝下陡峭的海邊坡道；深藍的大海和高聳的白色積雨雲鋪滿背景，電線、一個小小的鐵路平交道和綠色樹籬從身旁滑過。她的頭髮和裙襬在風中飄動，她把雙腳從踏板上抬起片刻，笑了起來。鏡頭：側面跟拍，慢慢轉到她的前方。水彩繪畫風的背景，柔和的賽璐璐上色，乾淨的線稿，溫暖的陽光，輕微的底片顆粒。不要文字。</string>
+    <string name="tour_biplane_title">飛越雲海</string>
+    <string name="tour_biplane_prompt" formatted="false">日落時分，從一架老式木製雙翼機的敞開座艙裡越肩拍攝，飛機飛行在雲海之上。飛行員戴皮手套的手搭在操縱桿上，帆布機翼在風中輕顫，一縷細細的引擎煙向後飄散。另一架漆成褪色奶油色和橄欖綠的雙翼機從右側優雅地側身掠過，俯衝進雲層的縫隙，鑲上一道金色的輪廓光。鏡頭保持穩定，帶著引擎傳來的輕微震動。溫暖的低角度陽光，柔和的薄霧，雲層裡深藍色的陰影，35mm 底片拍攝，自然顆粒和柔和的光暈。寧靜、浪漫、如畫。不要文字，不要徽標。</string>
+    <string name="tour_noodle_stall_title">雨夜麵攤</string>
+    <string name="tour_noodle_stall_prompt" formatted="false">雨夜，一座擁擠的巨型都市的街頭，平視角度的 35mm 手持畫面。一位穿著短版黃色飛行夾克、裝著一條磨舊的鍍鉻機械前臂的女人，在路邊麵攤的塑膠雨棚下等候；鍋裡冒著蒸氣，雨水從雨棚邊緣滴落，酸黃、洋紅和青綠色的霓虹倒映在濕漉漉的柏油路上。她身後擁擠的街道虛化成一片，全像廣告看板在薄霧中發光；一輛方正的飛行汽車低低掠過頭頂，車燈掃過她抬起的臉，掀起的風把蒸氣吹散。所有招牌和廣告看板上只有抽象的霓虹圖形、箭頭和圖示，絕不出現字母或文字。粗獷而有生活氣息，電影感調色，深沉的暗部，變形寬銀幕鏡頭光暈，自然的動態模糊。畫面中任何地方都不要文字，不要標誌。</string>
+    <string name="tour_phoenix_title">鳳凰</string>
+    <string name="tour_phoenix_prompt" formatted="false">夜裡，一隻鳳凰從熔岩湖中衝天而起，由活火構成的雙翼舒展開來，火星盤旋著飛向天空；牠從鏡頭旁升過，燃燒的尾跡把雲層染成橙色，隨後掠過一片幽暗的山脈。慢動作的餘燼，高對比度，史詩奇幻，超寫實的火焰。不要文字。</string>
+    <string name="discover_studio_edition">裝置精選 · Prompix Studio</string>
+</resources>

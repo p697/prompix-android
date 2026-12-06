@@ -32,12 +32,12 @@ class DiscoveryInteractionTest {
         compose.onNodeWithContentDescription(label(R.string.discover_clear)).assertDoesNotExist()
     }
 
-    @Test fun carouselOffersNamedNonGestureActionsAndDescribesTheCurrentPrint() {
-        compose.setContent { MaterialTheme { WelcomeTour(emptyList(), { error("Unexpected request") }) { } } }
-        compose.onNodeWithContentDescription(label(R.string.discover_previous_work)).assertIsNotEnabled()
+    @Test fun carouselOffersNamedNonGestureActionsAndDescribesTheCurrentFilm() {
+        compose.setContent { MaterialTheme { WelcomeTour() { } } }
+        compose.onNodeWithContentDescription(label(R.string.discover_previous_work)).assertIsEnabled()
         compose.onNodeWithContentDescription(label(R.string.discover_next_work)).performScrollTo().performClick()
-        compose.onNodeWithContentDescription(label(R.string.discover_art_two)).assertIsDisplayed()
+        compose.onNodeWithContentDescription(label(OnboardingCatalog.works[1].title)).assertIsDisplayed()
         compose.onNodeWithContentDescription(label(R.string.discover_previous_work)).assertIsEnabled().performClick()
-        compose.onNodeWithContentDescription(label(R.string.discover_art_one)).assertIsDisplayed()
+        compose.onNodeWithContentDescription(label(OnboardingCatalog.works[0].title)).assertIsDisplayed()
     }
 }

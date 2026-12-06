@@ -67,13 +67,17 @@ data class Work(
     val locale: String = "original",
     val topics: List<String> = emptyList(),
     val modelFamily: String? = null,
+    val paletteHex: String? = null,
 ) {
     /** The hosted 480px cover preserves bandwidth and decode memory on a two-column wall. */
     val previewUrl: String?
-        get() = imageUrl?.let { if (hostedImage.matches(it)) it.replace("/media/", "/media/w480/") else it }
+        get() = imageUrl?.let(::coverThumbnail)
 }
 
 private val hostedImage = Regex("""https://api[.]prompix[.](dev|ai)/media/[a-f0-9]{64}[.](jpg|png|webp)""")
+internal fun coverThumbnail(url: String): String =
+    if (hostedImage.matches(url)) url.replace("/media/", "/media/w480/") else url
+
 data class Issue(val date: String, val title: String, val items: List<Work>, val number: Int?)
 data class Facet(val id: String, val name: String, val count: Int, val coverUrl: String?)
 data class Browse(val uses: List<Facet>, val styles: List<Facet>, val subjects: List<Facet>, val models: List<Facet>)
@@ -87,6 +91,7 @@ data class LibraryState(
     val hiddenCreators: List<Creator> = emptyList(),
     val dismissed: Set<String> = emptySet(),
     val removed: Set<String> = emptySet(),
+    val missingRevisions: Map<String, String> = emptyMap(),
 )
 
 internal val workIdPattern = Regex("[a-z0-9-]{1,200}")

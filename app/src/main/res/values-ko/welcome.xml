@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="welcome_progress">소개 진행 상태</string>
+    <string name="welcome_progress_value">%1$d / %2$d 페이지</string>
+    <string name="welcome_pause">애니메이션 일시중지</string>
+    <string name="welcome_play">애니메이션 재생</string>
+    <string name="welcome_save_error">선택 항목을 저장하지 못했습니다. 기기의 저장 공간을 확인하고 다시 시도하세요.</string>
+</resources>

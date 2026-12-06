@@ -1,6 +1,12 @@
 # Android verification
 
-## Recorded run on 6 December 2026
+## First-run rebuild for 1.0.0-rc.2
+
+The first API 35 pass exercised the six local films, full prompts, interest selection and reader with 24 instrumented tests. The startup and journey collections both completed on an Android 15 ARM64 emulator. The imported startup profile has 21,681 rules. The combined release baseline has 29,965 distinct rules. The journey covers completing the introduction, scrolling the gallery, opening a work and returning to the wall. Collection counts describe ART coverage. [Performance checks](../benchmark/README.md)
+
+The on-device flows to repeat after changing the introduction are a fresh offline launch, drag and side-tap navigation, copying a complete prompt, choosing one and three interests, returning with system Back, and replaying from Settings after a preview update. Compare a short and tall phone, both appearances and 200% type. Reserve clearing app data for a dedicated test installation.
+
+## Earlier candidate 1.0.0-rc.1 on 6 December 2026
 
 | Evidence | Result | Coverage |
 | --- | --- | --- |
@@ -12,7 +18,7 @@ The instrumentation suite reopened the database after closing it, migrated older
 
 The candidate application source is commit `1ab2832f8b6398746973608239d1ada5698181ba`. The release bundle tested on Android 8 had SHA-256 `10ec0881a67e3a51b7cb8f42981a5a9a2097d51dd481801b8b3d7d28f2bcf5ca`. The optimized preview had SHA-256 `88972c65f7422da21754c0631703cde91b3297c69562271b37830076040099e2`. For future releases retain the commit, artifact checksums, device model and test report together. Store screenshots containing third-party catalogue images and private device logs outside this repository.
 
-## Cross-version and release checks
+## Earlier candidate cross-version and release checks
 
 - Android 16 (API 36), AOSP ARM64. All 19 instrumented tests available for this run passed. The optimized preview installed, launched and exposed its first-run action at 200% font size.
 - Android 8.0 (API 26), AOSP ARM64. The first run passed 18 of 19 instrumented tests. One test cast SQLiteOpenHelper to an interface the platform added later. After switching that test to an explicit close, its migration assertion passed on its targeted rerun. Both the preview and the production package launched at 200% font size. The production APK was extracted from the release AAB with bundletool and a local test key. The old AOSP image displayed a system Intent Filter Verification Service crash dialog during production installation. The application opened after the system dialog was dismissed. Production App Links need a separate Play-signed test.

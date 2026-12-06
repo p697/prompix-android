@@ -1,0 +1,968 @@
+[
+  {
+    "schemaVersion": 3,
+    "revision": "debcb44c9bec771066c8c83184d25142d9a9fe7062bbc6ba4850c7aa53072754",
+    "item": {
+      "id": "fp-dawn-sea-swimmer",
+      "presentation": "general",
+      "kind": "image",
+      "model": "Nano Banana 2.1",
+      "title": "冬泳上岸的阿姨",
+      "summary": "冬天清晨刚游完海泳的六十多岁阿姨，戴橙色泳帽、裹着藏青浴袍，脸冻得通红，笑得露出牙。普通人的一个瞬间，换成晨跑、早市也成立。",
+      "prompt": "A portrait of an East Asian woman in her mid-sixties just out of a winter sea swim at dawn, standing on a pebble beach, photographed from the shoulders up. She wears a bright orange swim cap and is wrapped up to her neck in a thick navy towelling robe, cheeks flushed red with cold, a cloud of breath in the air, grinning with real teeth and laughing eyes. Wet strands of grey hair escape the cap, water drops on her face, real wrinkles and sun-weathered skin. Behind her, a soft grey sea, a pale pink sky and two other swimmers in robes far away, out of focus. Natural light, shallow depth of field, a little film grain. Palette of navy, orange and pale dawn pink. Joyful and tough. No text anywhere.",
+      "example": "冬天清晨刚游完海泳的六十多岁阿姨，戴橙色泳帽、裹着藏青浴袍，脸冻得通红，笑得露出牙。普通人的一个瞬间，换成晨跑、早市也成立。",
+      "localization": {
+        "translations": {
+          "en": {
+            "title": "Auntie coming ashore after a winter swim",
+            "prompt": "A portrait of an East Asian woman in her mid-sixties just out of a winter sea swim at dawn, standing on a pebble beach, photographed from the shoulders up. She wears a bright orange swim cap and is wrapped up to her neck in a thick navy towelling robe, cheeks flushed red with cold, a cloud of breath in the air, grinning with real teeth and laughing eyes. Wet strands of grey hair escape the cap, water drops on her face, real wrinkles and sun-weathered skin. Behind her, a soft grey sea, a pale pink sky and two other swimmers in robes far away, out of focus. Natural light, shallow depth of field, a little film grain. Palette of navy, orange and pale dawn pink. Joyful and tough. No text anywhere.",
+            "example": "A woman in her sixties has just finished a winter sea swim on a cold morning. She wears an orange swim cap and a navy bathrobe, her face red from the cold, and she smiles with her teeth showing. An ordinary moment that works just as well with a morning run or an early market.",
+            "summary": "A woman in her sixties has just finished a winter sea swim on a cold morning. She wears an orange swim cap and a navy bathrobe, her face red from the cold, and she smiles with her teeth showing. An ordinary moment that works just as well with a morning run or an early market.",
+            "previewLabel": "Original by Prompix"
+          },
+          "zh-Hans": {
+            "title": "冬泳上岸的阿姨",
+            "prompt": "一位六十多岁的东亚裔女子，黎明时分刚从冬日海泳中上岸，站在鹅卵石海滩上，拍摄肩部以上的肖像。她戴着鲜橙色泳帽，身上裹着一件厚实的藏蓝色毛巾浴袍，直裹到脖子；脸颊冻得通红，空气中有一团呼出的白气。她露齿开怀大笑，笑意也映在眼睛里。灰白发丝被打湿后从泳帽边缘散出，脸上有水珠，皱纹真实，皮肤带着日晒风霜的痕迹。她身后是朦胧的灰色海面、淡粉色天空，以及远处两名穿着浴袍、虚焦的游泳者。自然光，浅景深，带有少许胶片颗粒。色调为藏蓝、橙色和浅淡的黎明粉。快乐又坚韧。画面中不要出现任何文字。",
+            "example": "冬天清晨刚游完海泳的六十多岁阿姨，戴橙色泳帽、裹着藏青浴袍，脸冻得通红，笑得露出牙。普通人的一个瞬间，换成晨跑、早市也成立。",
+            "summary": "冬天清晨刚游完海泳的六十多岁阿姨，戴橙色泳帽、裹着藏青浴袍，脸冻得通红，笑得露出牙。普通人的一个瞬间，换成晨跑、早市也成立。",
+            "previewLabel": "Prompix 原创"
+          },
+          "zh-Hant": {
+            "title": "冬泳上岸的阿姨",
+            "prompt": "一位六十多歲的東亞裔女性剛在冬日黎明時分游完海泳的肖像，站在卵石海灘上，拍攝肩部以上。她戴著鮮橘色泳帽，厚厚的藏青色毛巾浴袍裹到脖子，臉頰因寒冷而泛紅，空氣中有一團呼氣白霧，露齒大笑，眼神也帶著笑意。濕漉漉的灰髮有幾縷從泳帽下露出，臉上有水珠，皺紋和日曬風霜的肌膚都很真實。她身後是柔和的灰色海面、淡粉色天空，以及遠處兩位穿著浴袍、失焦的泳者。自然光，淺景深，些許底片顆粒。色調為藏青、橘色和淡淡的黎明粉色。歡快而堅韌。任何地方都不要有文字。",
+            "example": "冬天清晨剛游完海泳的六十多歲阿姨，戴著橘色泳帽，裹著藏青色浴袍，臉被凍得通紅，笑得露出牙齒。普通人的一個瞬間，換成晨跑或逛早市也成立。",
+            "summary": "冬天清晨剛游完海泳的六十多歲阿姨，戴著橘色泳帽，裹著藏青色浴袍，臉被凍得通紅，笑得露出牙齒。普通人的一個瞬間，換成晨跑或逛早市也成立。",
+            "previewLabel": "Prompix 原創"
+          },
+          "ja": {
+            "title": "冬の海から上がったおばさん",
+            "prompt": "夜明けの冬の海で泳いだばかりの、60代半ばの東アジア系女性のポートレート。小石の浜辺に立つ姿を肩から上で撮影。鮮やかなオレンジ色の水泳帽をかぶり、厚手の紺色のタオル地のバスローブで首まで包まれている。寒さで頬は赤く、空気には白い息が浮かび、歯を見せて笑い、目も笑っている。白髪の濡れた髪が帽子から少し出ている。顔には水滴、しわと日焼けした肌は本物らしく。背後には柔らかな灰色の海、淡いピンクの空、遠くにぼけたバスローブ姿の泳ぎ仲間が二人。自然光、浅い被写界深度、少しのフィルム粒子。色調は紺、オレンジ、夜明けの淡いピンク。陽気でたくましい。文字はどこにも入れない。",
+            "example": "冬の早朝に海で泳ぎ終えたばかりの60代女性。オレンジ色の水泳帽をかぶり、紺色のバスローブにくるまり、寒さで顔を真っ赤にして、歯を見せて笑っている。普通の人の何気ない一瞬。朝のランニングや朝市に変えても使えます。",
+            "summary": "冬の早朝に海で泳ぎ終えたばかりの60代女性。オレンジ色の水泳帽をかぶり、紺色のバスローブにくるまり、寒さで顔を真っ赤にして、歯を見せて笑っている。普通の人の何気ない一瞬。朝のランニングや朝市に変えても使えます。",
+            "previewLabel": "Prompixオリジナル"
+          },
+          "ko": {
+            "title": "겨울 수영을 마치고 물에서 나온 아주머니",
+            "prompt": "겨울 새벽 바다 수영을 막 마치고 자갈 해변에 서 있는 60대 중반 동아시아 여성의 어깨 위 인물 사진. 밝은 주황색 수영모를 쓰고 두툼한 남색 타월 목욕가운을 목까지 여몄다. 추위에 뺨이 빨갛게 달아올랐고 입김이 피어오른다. 자연스러운 치아가 드러나도록 활짝 웃으며 눈가에도 웃음이 번져 있다. 젖은 회색 머리카락 몇 가닥이 모자 밖으로 빠져나왔고 얼굴에는 물방울이 맺혔다. 자연스러운 주름과 햇볕에 그을린 피부. 뒤에는 부드러운 회색 바다와 옅은 분홍빛 하늘, 멀리 초점 밖에 가운을 입은 수영객 두 명이 있다. 자연광, 얕은 심도, 약간의 필름 입자. 남색, 주황색, 옅은 새벽 분홍색 팔레트. 즐겁고 강인하다. 어디에도 글자는 없다.",
+            "example": "겨울 새벽 바다 수영을 막 마친 60대 아주머니. 주황색 수영모를 쓰고 남색 목욕가운을 두른 채, 추위에 빨개진 얼굴로 이를 드러내며 환하게 웃는다. 평범한 사람의 한순간입니다. 새벽 달리기나 아침 시장으로 바꿔도 잘 어울려요.",
+            "summary": "겨울 새벽 바다 수영을 막 마친 60대 아주머니. 주황색 수영모를 쓰고 남색 목욕가운을 두른 채, 추위에 빨개진 얼굴로 이를 드러내며 환하게 웃는다. 평범한 사람의 한순간입니다. 새벽 달리기나 아침 시장으로 바꿔도 잘 어울려요.",
+            "previewLabel": "Prompix 오리지널"
+          },
+          "es": {
+            "title": "La señora que vuelve del baño invernal",
+            "prompt": "Retrato de una mujer de Asia Oriental de unos sesenta y cinco años, recién salida de un baño de mar invernal al amanecer, de pie en una playa de guijarros, fotografiada de los hombros hacia arriba. Lleva un gorro de baño naranja brillante y está envuelta hasta el cuello en un grueso albornoz de rizo azul marino; tiene las mejillas rojas por el frío, el aliento forma una nube en el aire y sonríe mostrando los dientes, con los ojos risueños. Algunos mechones grises mojados escapan del gorro; gotas de agua en la cara, arrugas reales y piel curtida por el sol. Detrás, un mar gris suave, un cielo rosa pálido y otros dos bañistas, lejos y desenfocados, envueltos en albornoces. Luz natural, poca profundidad de campo y un poco de grano de película. Paleta de azul marino, naranja y rosa pálido del amanecer. Alegre y resistente. Sin texto en ninguna parte.",
+            "example": "Una señora de más de sesenta años que acaba de nadar en el mar una mañana de invierno lleva un gorro de baño naranja y va envuelta en un albornoz azul marino; tiene la cara roja de frío y sonríe mostrando los dientes. Un instante cotidiano de una persona corriente; también funciona con una carrera matutina o el mercado de primera hora.",
+            "summary": "Una señora de más de sesenta años que acaba de nadar en el mar una mañana de invierno lleva un gorro de baño naranja y va envuelta en un albornoz azul marino; tiene la cara roja de frío y sonríe mostrando los dientes. Un instante cotidiano de una persona corriente; también funciona con una carrera matutina o el mercado de primera hora.",
+            "previewLabel": "Original de Prompix"
+          },
+          "pt-BR": {
+            "title": "Senhora saindo do mar após nadar no inverno",
+            "prompt": "Retrato de uma mulher do Leste Asiático em meados dos sessenta anos, recém-saída de um mergulho no mar no amanhecer de inverno, em pé numa praia de seixos, fotografada dos ombros para cima. Ela usa uma touca de natação laranja-vivo e está envolta até o pescoço num roupão grosso de tecido atoalhado azul-marinho; as bochechas estão vermelhas de frio, há uma nuvem de vapor da respiração no ar, e ela sorri mostrando os dentes, com olhos risonhos. Fios grisalhos e molhados escapam da touca, há gotas de água no rosto, rugas reais e pele marcada pelo sol. Atrás dela, mar cinza suave, céu rosa-pálido e dois outros nadadores de roupão ao longe, fora de foco. Luz natural, pouca profundidade de campo, leve granulação de filme. Paleta de azul-marinho, laranja e rosa-claro do amanhecer. Alegre e resistente. Sem texto em lugar algum.",
+            "example": "Uma senhora na casa dos sessenta acabou de nadar no mar numa manhã fria de inverno; usa touca de natação laranja, está enrolada num roupão azul-marinho e tem o rosto vermelho de frio. Sorri mostrando os dentes. Um instante de uma pessoa comum; também funciona com uma corrida matinal ou uma ida à feira cedo.",
+            "summary": "Uma senhora na casa dos sessenta acabou de nadar no mar numa manhã fria de inverno; usa touca de natação laranja, está enrolada num roupão azul-marinho e tem o rosto vermelho de frio. Sorri mostrando os dentes. Um instante de uma pessoa comum; também funciona com uma corrida matinal ou uma ida à feira cedo.",
+            "previewLabel": "Original Prompix"
+          },
+          "fr": {
+            "title": "Une tante sort de l’eau après la baignade hivernale",
+            "prompt": "Portrait d’une femme est-asiatique au milieu de la soixantaine, qui vient de sortir d’une baignade hivernale en mer à l’aube ; elle se tient sur une plage de galets, photographiée des épaules vers le haut. Elle porte un bonnet de bain orange vif et est emmitouflée jusqu’au cou dans un épais peignoir de bain bleu marine ; ses joues sont rouges de froid, un nuage de buée apparaît dans l’air, et elle sourit largement, dents naturelles et yeux rieurs. Des mèches grises mouillées dépassent du bonnet, des gouttes d’eau sur son visage, rides naturelles et peau marquée par le soleil. Derrière elle, une mer gris doux, un ciel rose pâle et deux autres baigneurs en peignoir, loin derrière et flous. Lumière naturelle, faible profondeur de champ, un peu de grain argentique. Palette de bleu marine, orange et rose pâle de l’aube. Joyeuse et endurante. Aucun texte.",
+            "example": "Une tante de plus de soixante ans vient de nager dans la mer par un matin d’hiver ; elle porte un bonnet de bain orange et un peignoir bleu marine, a le visage rougi par le froid et rit à pleines dents. Un instant de la vie ordinaire ; ça fonctionne aussi avec une course matinale ou une visite au marché du matin.",
+            "summary": "Une tante de plus de soixante ans vient de nager dans la mer par un matin d’hiver ; elle porte un bonnet de bain orange et un peignoir bleu marine, a le visage rougi par le froid et rit à pleines dents. Un instant de la vie ordinaire ; ça fonctionne aussi avec une course matinale ou une visite au marché du matin.",
+            "previewLabel": "Création originale Prompix"
+          },
+          "de": {
+            "title": "Frau nach dem Winterschwimmen",
+            "prompt": "Porträt einer ostasiatischen Frau Mitte sechzig, die bei Morgendämmerung gerade aus einem winterlichen Bad im Meer kommt. Sie steht am Kiesstrand, aufgenommen von den Schultern aufwärts. Sie trägt eine leuchtend orange Badekappe und ist bis zum Hals in einen dicken marineblauen Frotteebademantel gehüllt. Ihre Wangen sind vor Kälte rot, eine Atemwolke schwebt in der Luft; sie grinst mit echten Zähnen und lachenden Augen. Nasse graue Haarsträhnen lösen sich unter der Kappe, Wassertropfen auf ihrem Gesicht, echte Falten und sonnengegerbte Haut. Hinter ihr ein sanft graues Meer, ein blassrosa Himmel und zwei weitere Schwimmer in Bademänteln in weiter Ferne, unscharf. Natürliches Licht, geringe Schärfentiefe, etwas Filmkorn. Farbpalette aus Marineblau, Orange und blassem Morgendämmerungsrosa. Lebensfroh und zäh. Nirgends Schrift.",
+            "example": "Eine Frau über sechzig, die an einem Wintermorgen gerade im Meer geschwommen ist: orangefarbene Badekappe, in einen marineblauen Bademantel gehüllt, das Gesicht vor Kälte gerötet, sie lacht mit sichtbaren Zähnen. Ein Augenblick aus dem Leben eines ganz normalen Menschen; funktioniert ebenso mit Joggen am Morgen oder auf dem Wochenmarkt.",
+            "summary": "Eine Frau über sechzig, die an einem Wintermorgen gerade im Meer geschwommen ist: orangefarbene Badekappe, in einen marineblauen Bademantel gehüllt, das Gesicht vor Kälte gerötet, sie lacht mit sichtbaren Zähnen. Ein Augenblick aus dem Leben eines ganz normalen Menschen; funktioniert ebenso mit Joggen am Morgen oder auf dem Wochenmarkt.",
+            "previewLabel": "Original von Prompix"
+          }
+        },
+        "sourceLanguage": "en"
+      },
+      "media": {
+        "image": null,
+        "video": null,
+        "demoURL": null,
+        "imageURL": "https://api.prompix.dev/media/ff2094816c99a28746233ff3a0970bbf3e37db776cd72bef89a3eae71596d818.jpg",
+        "aspectRatio": 0.7466666666666667
+      },
+      "creator": {
+        "id": "prompix-studio",
+        "platform": "web",
+        "profileURL": "https://prompix.ai",
+        "displayName": "Prompix Studio"
+      },
+      "rights": {
+        "basis": "license",
+        "license": "CC0-1.0",
+        "imageExport": true
+      },
+      "source": {
+        "url": null,
+        "name": "Prompix Studio",
+        "method": "原创",
+        "license": "CC0-1.0",
+        "revision": "53ae0dbab48f06352e85445a7c83ea6c17f9776c18ff35d46f0e27a051ea075a"
+      },
+      "generation": {
+        "mode": "t2i",
+        "modelFamily": "nano-banana",
+        "modelVersion": "2.1",
+        "outputAspect": "3:4"
+      },
+      "tags": [
+        "人像",
+        "冬泳",
+        "老人",
+        "普通人",
+        "清晨"
+      ],
+      "facets": {
+        "style": [
+          "documentary",
+          "film-photo",
+          "golden-hour"
+        ],
+        "subject": [
+          "person",
+          "nature",
+          "woman"
+        ],
+        "useCase": [
+          "portraits"
+        ]
+      },
+      "palette": [
+        {
+          "hex": "#E0D8D6",
+          "weight": 0.481
+        },
+        {
+          "hex": "#0F1D2C",
+          "weight": 0.288
+        },
+        {
+          "hex": "#9E7263",
+          "weight": 0.23
+        }
+      ],
+      "variables": [],
+      "publishedAt": "2026-11-12T12:57:14Z",
+      "previewLabel": "Prompix 原创",
+      "artwork": "text-editorial"
+    },
+    "availableLanguages": [
+      "en",
+      "zh-Hans",
+      "zh-Hant",
+      "ja",
+      "ko",
+      "es",
+      "pt-BR",
+      "fr",
+      "de"
+    ],
+    "path": "/prompts/fp-dawn-sea-swimmer"
+  },
+  {
+    "schemaVersion": 3,
+    "revision": "818330cc0eb476bf1bc77e1fbdacdd8af676b0ebb40732fb6f01b8b28d06d3ae",
+    "item": {
+      "id": "fp-two-ink-riso-city-poster",
+      "presentation": "general",
+      "kind": "image",
+      "model": "GPT Image 2.6",
+      "title": "两色孔版城市海报",
+      "summary": "改开头的城市、两种油墨和取景就能用：一张两色孔版印刷的城市海报，画的是本地人每天看到的日常，而不是地标。四座城市验证过，配色各不相同。",
+      "prompt": "城市：哈尔滨。年份：2026。油墨：冰蓝、砖红。取景：松花江边冻住的江面和长长的防洪堤，冰面上凿开一个方形冰窟窿。一张竖版两色孔版印刷（Risograph）城市海报，印在米白色粗面纸上。画面就是参数区写的取景：这是这座城本地人每天看到的一种日常结构，不是这座城最出名的地标，画面里不出现任何著名地标。构图由取景本身的形状决定，配两到三个只属于这里的细节，再加两三个很小的人，在做这里每天都在做的事。画法：整张图由大块平涂色块构成，最多分四层（前景、中景、视觉中心、远景）；细节只画在视觉中心，远景只用一层剪影；不用细密的排线。油墨：只用参数区写的这两种油墨，不用任何别的颜色；两种油墨叠印的地方自然生成第三种颜色；纸的米白就是画面里的高光和天空；不用渐变。印刷质感：两版之间有约 1 毫米的套色错位，平涂色块里有孔版特有的颗粒和轻微不均，暗部用粗网点，边缘略有毛刺。版式：图像是一个直线裁切的长方形，左、右两边留出等宽的纸白边，约为海报宽度的 6%；图像占海报上部约三分之二，下部三分之一是大片留白和文字。文字只有这四项，全部用两种油墨里较深的那一种：城市中文名，大号宋体，横排；城市英文名，小号全大写，字距拉开；一行不超过十个字的中文短句，小号，写一种只有这里才有的声音、气味或时刻，不用\"生活\"\"从容\"\"城市\"这类泛词，短句末尾不加任何标点；中文名、英文名、短句在图像下方左对齐成一列；年份 2026 单独放在右下角，和短句底边对齐。所有文字逐字准确，全部用简体字。避免：著名地标、明信片机位、细线铜版画、水彩、渐变天空、3D 渲染、贴纸感、卡通人物、招牌和品牌文字、上面四项以外的任何文字、参数区以外的油墨颜色、外框和装饰花边、塞得太满的画面。",
+      "example": "改开头的城市、两种油墨和取景就能用：一张两色孔版印刷的城市海报，画的是本地人每天看到的日常，而不是地标。四座城市验证过，配色各不相同。",
+      "localization": {
+        "translations": {
+          "en": {
+            "title": "Two-Color Risograph City Poster",
+            "prompt": "City: 哈尔滨. Year: 2026. Inks: 冰蓝、砖红. View: 松花江边冻住的江面和长长的防洪堤，冰面上凿开一个方形冰窟窿. A vertical two-color Risograph city poster printed on rough off-white paper. Show the view specified in the parameters: an everyday urban structure locals see each day, not the city’s most famous landmark. No famous landmarks appear. Let the view’s own shape determine the composition, with two or three details unique to this place and two or three very small people doing everyday local activities. Style: build the entire image from large flat color blocks, using at most four layers (foreground, middle ground, focal point, background). Show detail only at the focal point; use only one silhouette layer in the background. Do not use dense hatching. Inks: use only the two inks specified in the parameters and no other colors. Where they overlap, let them naturally create a third color. Use the paper’s off-white as the highlights and sky; no gradients. Print texture: the two plates are misregistered by about 1 mm; flat color blocks have Risograph’s characteristic grain and slight unevenness, shadows use coarse halftone dots, and edges are slightly ragged. Layout: the image is a straight-edged rectangle, with equal-width blank paper margins on the left and right, each about 6% of the poster width. The image occupies roughly the upper two thirds of the poster; the lower third is mostly blank space with text. There are only four text elements, all in the darker of the two inks: the city’s Chinese name in large Song-style type, horizontally set; the city’s English name in small uppercase letters with increased letter spacing; a short Chinese phrase of no more than ten characters describing a sound, smell, or moment unique to this place, with no punctuation at the end. Left-align the Chinese name, English name, and phrase in a column beneath the image. Put the year 2026 by itself in the lower right, aligned with the bottom of the phrase. Copy all text exactly, using Simplified Chinese throughout. Avoid: famous landmarks; postcard viewpoints; fine-line copperplate engraving; watercolor; gradient skies; 3D rendering; sticker-like effects; cartoon people; text on signs or brands; any text beyond the four items above; inks other than those in the parameters; frames or decorative borders; overcrowded compositions.",
+            "example": "Change the city, two inks, and view at the start to use: a two-color Risograph city poster depicting the everyday scene locals see each day, rather than a landmark. Four cities have been verified, each with a different palette.",
+            "summary": "Change the city, two inks, and view at the start to use: a two-color Risograph city poster depicting the everyday scene locals see each day, rather than a landmark. Four cities have been verified, each with a different palette.",
+            "variables": [
+              {
+                "name": "City",
+                "token": "哈尔滨"
+              },
+              {
+                "name": "Two inks",
+                "token": "冰蓝、砖红"
+              },
+              {
+                "name": "View",
+                "token": "松花江边冻住的江面和长长的防洪堤，冰面上凿开一个方形冰窟窿"
+              }
+            ],
+            "previewLabel": "Original by Prompix"
+          },
+          "zh-Hans": {
+            "title": "两色孔版印刷城市海报",
+            "prompt": "城市：哈尔滨。年份：2026。油墨：冰蓝、砖红。取景：松花江边冻住的江面和长长的防洪堤，冰面上凿开一个方形冰窟窿。一张竖版两色孔版印刷（Risograph）城市海报，印在米白色粗面纸上。画面就是参数区写的取景：这是这座城本地人每天看到的一种日常结构，不是这座城最出名的地标，画面里不出现任何著名地标。构图由取景本身的形状决定，配两到三个只属于这里的细节，再加两三个很小的人，在做这里每天都在做的事。画法：整张图由大块平涂色块构成，最多分四层（前景、中景、视觉中心、远景）；细节只画在视觉中心，远景只用一层剪影；不用细密的排线。油墨：只用参数区写的这两种油墨，不用任何别的颜色；两种油墨叠印的地方自然生成第三种颜色；纸的米白就是画面里的高光和天空；不用渐变。印刷质感：两版之间有约 1 毫米的套色错位，平涂色块里有孔版特有的颗粒和轻微不均，暗部用粗网点，边缘略有毛刺。版式：图像是一个直线裁切的长方形，左、右两边留出等宽的纸白边，约为海报宽度的 6%；图像占海报上部约三分之二，下部三分之一是大片留白和文字。文字只有这四项，全部用两种油墨里较深的那一种：城市中文名，大号宋体，横排；城市英文名，小号全大写，字距拉开；一行不超过十个字的中文短句，小号，写一种只有这里才有的声音、气味或时刻，不用\"生活\"\"从容\"\"城市\"这类泛词，短句末尾不加任何标点；中文名、英文名、短句在图像下方左对齐成一列；年份 2026 单独放在右下角，和短句底边对齐。所有文字逐字准确，全部用简体字。避免：著名地标、明信片机位、细线铜版画、水彩、渐变天空、3D 渲染、贴纸感、卡通人物、招牌和品牌文字、上面四项以外的任何文字、参数区以外的油墨颜色、外框和装饰花边、塞得太满的画面。",
+            "example": "改开头的城市、两种油墨和取景就能用：一张两色孔版印刷的城市海报，画的是本地人每天看到的日常，而不是地标。四座城市验证过，配色各不相同。",
+            "summary": "改开头的城市、两种油墨和取景就能用：一张两色孔版印刷的城市海报，画的是本地人每天看到的日常，而不是地标。四座城市验证过，配色各不相同。",
+            "variables": [
+              {
+                "name": "城市",
+                "token": "哈尔滨"
+              },
+              {
+                "name": "两种油墨",
+                "token": "冰蓝、砖红"
+              },
+              {
+                "name": "取景",
+                "token": "松花江边冻住的江面和长长的防洪堤，冰面上凿开一个方形冰窟窿"
+              }
+            ],
+            "previewLabel": "Prompix 原创"
+          },
+          "zh-Hant": {
+            "title": "兩色孔版城市海報",
+            "prompt": "城市：哈尔滨。年份：2026。油墨：冰蓝、砖红。取景：松花江边冻住的江面和长长的防洪堤，冰面上凿开一个方形冰窟窿。一張直式兩色孔版印刷（Risograph）城市海報，印在米白色粗面紙上。畫面是參數區寫的取景：呈現這座城市當地人每天都看得到的一種日常景象，不是該城市最有名的地標，畫面中不得出現任何著名地標。構圖由取景本身的形狀決定，搭配兩到三個只屬於此地的細節，再加兩三個很小的人物，正在做這裡每天都會做的事。畫法：整張圖由大塊平塗色塊構成，最多分四層（前景、中景、視覺中心、遠景）；細節只畫在視覺中心，遠景只用一層剪影；不用密集排線。油墨：只用參數區寫的兩種油墨，不用其他顏色；兩種油墨重疊處自然形成第三種顏色；紙的米白色就是畫面中的高光和天空；不用漸層。印刷質感：兩版之間約有 1 毫米的套色錯位，平塗色塊裡有孔版印刷特有的顆粒和些微不均，暗部使用粗網點，邊緣略有毛刺。版面配置：圖像為直線裁切的長方形，左、右兩側留出等寬紙白邊，寬度約為海報寬度的 6%；圖像佔海報上方約三分之二，下方三分之一是大片留白和文字。文字只有這四項，全部使用兩種油墨中較深的那種：城市中文名，以大號宋體橫排；城市英文名，以小號全大寫字母呈現，字距拉開；一行不超過十個字的中文短句，以小字呈現，描寫一種只有此地才有的聲音、氣味或時刻，不用「生活」「從容」「城市」這類泛詞，短句末尾不加任何標點；中文名、英文名和短句在圖像下方靠左排成一列；年份 2026 單獨放在右下角，與短句底邊對齊。所有文字逐字正確，全部使用簡體字。避免：著名地標、明信片取景、細線銅版畫、水彩、漸層天空、3D 渲染、貼紙感、卡通人物、招牌和品牌文字、上述四項以外的任何文字、參數區以外的油墨顏色、外框和裝飾花邊、塞得太滿的畫面。",
+            "example": "更改開頭的城市、兩種油墨和取景就能使用：一張兩色孔版印刷的城市海報，畫的是當地人每天看到的日常，而不是地標。四座城市都驗證過，配色各不相同。",
+            "summary": "更改開頭的城市、兩種油墨和取景就能使用：一張兩色孔版印刷的城市海報，畫的是當地人每天看到的日常，而不是地標。四座城市都驗證過，配色各不相同。",
+            "variables": [
+              {
+                "name": "城市",
+                "token": "哈尔滨"
+              },
+              {
+                "name": "兩種油墨",
+                "token": "冰蓝、砖红"
+              },
+              {
+                "name": "取景",
+                "token": "松花江边冻住的江面和长长的防洪堤，冰面上凿开一个方形冰窟窿"
+              }
+            ],
+            "previewLabel": "Prompix 原創"
+          },
+          "ja": {
+            "title": "2色リソグラフの都市ポスター",
+            "prompt": "都市：哈尔滨。年：2026。インク：冰蓝、砖红。場面：松花江边冻住的江面和长长的防洪堤，冰面上凿开一个方形冰窟窿。縦長の2色リソグラフ（Risograph）都市ポスター。アイボリー色のざらついた紙に印刷する。描く場面はパラメーター欄に記載されたもの。これはその都市の地元の人が毎日目にする日常の風景であり、最も有名な名所ではない。画面には有名な名所を一切登場させない。構図は場面そのものの形に合わせ、ここならではの細部を2〜3個添え、地元で毎日行われることをしているごく小さな人物を2〜3人加える。描き方：画面全体を大きなベタ塗りの色面で構成し、色の層は最大4層（前景、中景、視覚の中心、遠景）。細部を描くのは視覚の中心だけ。遠景はシルエット1層だけにし、細かなハッチングは使わない。インク：パラメーター欄に記載された2色だけを使い、ほかの色は使わない。2色のインクを重ねた部分には、自然に第3の色が生まれる。紙のアイボリー色を画面のハイライトと空に使う。グラデーションは使わない。印刷の質感：2版の間に約1ミリの版ずれをつける。ベタ塗りの色面にはリソグラフ特有の粒子感とわずかなムラを出し、暗部には粗い網点を使い、縁を少しけば立たせる。レイアウト：画像は直線で切り取った長方形。左右に同じ幅の紙白の余白を取り、ポスターの幅の約6％にする。画像はポスター上部の約3分の2を占め、下部3分の1には広い余白と文字を配置する。文字は次の4項目だけで、すべて2色のうち濃いほうのインクを使う：都市名の中国語表記は大きな宋朝体で横書き。都市名の英語表記は小さな全大文字で字間を広げる。中国語の短い文を1行、10文字以内で添える。この場所にしかない音、匂い、または時間を書く。「生活」「从容」「城市」のような一般的な言葉は使わず、文末に句読点を付けない。中国語名、英語名、短文は画像の下に左揃えで一列に並べる。年2026は右下に単独で置き、短文の下端に揃える。文字はすべて一字一句正確にし、すべて簡体字にする。避けるもの：有名な名所、絵葉書風の撮影位置、細線のエッチング、水彩画、グラデーションの空、3Dレンダリング、ステッカー風、漫画の人物、看板やブランドの文字、上記4項目以外の文字、パラメーター欄にないインク色、枠や装飾の縁取り、詰め込みすぎた画面。",
+            "example": "冒頭の都市、2色のインク、場面を変更して使えます：2色のリソグラフで印刷した都市ポスター。名所ではなく、地元の人が毎日目にする日常の風景を描く。4つの都市で検証済み。それぞれ異なる配色。",
+            "summary": "冒頭の都市、2色のインク、場面を変更して使えます：2色のリソグラフで印刷した都市ポスター。名所ではなく、地元の人が毎日目にする日常の風景を描く。4つの都市で検証済み。それぞれ異なる配色。",
+            "variables": [
+              {
+                "name": "都市",
+                "token": "哈尔滨"
+              },
+              {
+                "name": "2色刷り",
+                "token": "冰蓝、砖红"
+              },
+              {
+                "name": "ビュー",
+                "token": "松花江边冻住的江面和长长的防洪堤，冰面上凿开一个方形冰窟窿"
+              }
+            ],
+            "previewLabel": "Prompixオリジナル"
+          },
+          "ko": {
+            "title": "두 가지 색의 리소그래프 도시 포스터",
+            "prompt": "도시: 哈尔滨. 연도: 2026. 잉크: 冰蓝、砖红. 구도: 松花江边冻住的江面和长长的防洪堤，冰面上凿开一个方形冰窟窿. 미색의 거친 종이에 인쇄한 세로형 2색 리소그래프(Risograph) 도시 포스터. 그림에는 매개변수에 적힌 구도가 담깁니다. 이 도시의 현지인이 매일 보는 일상의 풍경이어야 하며, 도시에서 가장 유명한 랜드마크가 아니어야 합니다. 유명한 랜드마크는 화면에 하나도 넣지 않습니다. 구도 자체의 형태를 따라 배치하고, 이곳에만 있는 세부 요소 두세 가지와 이곳에서 매일 하는 일을 하는 아주 작은 사람 두세 명을 더합니다. 그리는 방식: 그림 전체를 큰 평면 색면으로 구성하고, 최대 네 층(전경, 중경, 시각적 중심, 원경)으로 제한합니다. 세부 묘사는 시각적 중심에만 넣고 원경은 실루엣 한 층만 사용합니다. 촘촘한 해칭은 쓰지 않습니다. 잉크: 매개변수에 적힌 이 두 가지 잉크만 사용하고 다른 색은 쓰지 않습니다. 두 잉크가 겹치는 부분에서는 제3의 색이 자연스럽게 만들어집니다. 종이의 미색은 그림의 하이라이트와 하늘로 사용하고 그라데이션은 쓰지 않습니다. 인쇄 질감: 두 판 사이의 핀 맞춤이 약 1mm 어긋납니다. 평면 색면에는 리소그래프 특유의 알갱이와 약간의 얼룩이 있고, 어두운 부분에는 거친 망점을 넣으며 가장자리에는 약간의 잔털이 생깁니다. 판면: 이미지는 직선으로 재단된 직사각형입니다. 좌우에 같은 너비의 종이 여백을 남기며, 포스터 너비의 약 6%입니다. 이미지는 포스터 위쪽 약 3분의 2를 차지하고, 아래쪽 3분의 1은 넓은 여백과 글자로 남깁니다. 글자는 다음 네 항목만 쓰며 모두 두 잉크 중 더 짙은 색으로 인쇄합니다. 도시의 중국어 이름은 큰 크기의 송체로 가로쓰기, 도시의 영어 이름은 자간을 넓힌 작은 대문자로 쓰고, 열 글자를 넘지 않는 중국어 짧은 문장은 작은 크기로 씁니다. 짧은 문장에는 이곳만의 소리, 냄새 또는 순간을 담고, 「生活」「从容」「城市」 같은 일반적인 단어는 피하며 끝에 문장 부호를 붙이지 않습니다. 중국어 이름, 영어 이름, 짧은 문장은 이미지 아래에 왼쪽 정렬로 한 줄씩 배치합니다. 연도 2026는 오른쪽 아래에 따로 두고 짧은 문장의 아래쪽 가장자리에 맞춥니다. 모든 글자는 정확히 쓰고 전부 간체자로 표기합니다. 피하기: 유명한 랜드마크, 엽서 같은 촬영 구도, 정교한 선화 동판화, 수채화, 그라데이션 하늘, 3D 렌더링, 스티커 같은 느낌, 만화 캐릭터, 간판과 브랜드 문구, 위 네 항목 이외의 글자, 매개변수에 없는 잉크 색, 테두리와 장식 무늬, 지나치게 빽빽한 구성.",
+            "example": "첫머리의 도시, 두 가지 잉크, 구도만 바꾸면 바로 쓸 수 있어요: 두 가지 색으로 찍은 리소그래프 도시 포스터에 랜드마크 대신 현지인이 매일 보는 일상을 담습니다. 네 도시를 각각 다른 색 조합으로 검증했습니다.",
+            "summary": "첫머리의 도시, 두 가지 잉크, 구도만 바꾸면 바로 쓸 수 있어요: 두 가지 색으로 찍은 리소그래프 도시 포스터에 랜드마크 대신 현지인이 매일 보는 일상을 담습니다. 네 도시를 각각 다른 색 조합으로 검증했습니다.",
+            "variables": [
+              {
+                "name": "도시",
+                "token": "哈尔滨"
+              },
+              {
+                "name": "잉크 두 가지",
+                "token": "冰蓝、砖红"
+              },
+              {
+                "name": "시점",
+                "token": "松花江边冻住的江面和长长的防洪堤，冰面上凿开一个方形冰窟窿"
+              }
+            ],
+            "previewLabel": "Prompix 오리지널"
+          },
+          "es": {
+            "title": "Póster urbano en dos tintas risográficas",
+            "prompt": "Ciudad: 哈尔滨. Año: 2026. Tintas: 冰蓝、砖红. Vista: 松花江边冻住的江面和长长的防洪堤，冰面上凿开一个方形冰窟窿. Un póster urbano vertical impreso en dos tintas mediante risografía (Risograph) sobre papel rugoso color marfil. La imagen representa la vista indicada en los parámetros: una escena urbana cotidiana que la gente local ve a diario, no el monumento más famoso de la ciudad; no debe aparecer ningún monumento célebre. La forma de la vista determina la composición. Añade dos o tres detalles propios del lugar y dos o tres personas pequeñas haciendo algo habitual allí. Estilo: toda la imagen se compone de grandes zonas de color plano, con un máximo de cuatro capas (primer plano, plano medio, centro visual y fondo). Los detalles solo aparecen en el centro visual; el fondo usa una sola capa de siluetas. No uses rayado fino. Tintas: usa únicamente las dos indicadas en los parámetros; no uses ningún otro color. Donde se superpongan, las dos tintas producen naturalmente un tercer color. El tono marfil del papel sirve como luz y cielo de la imagen. No uses degradados. Acabado de impresión: las dos planchas están desalineadas aproximadamente 1 mm; las zonas de color plano tienen el grano característico de la risografía y ligeras irregularidades; las sombras usan una trama gruesa y los bordes son algo ásperos. Composición: la imagen es un rectángulo con bordes rectos; deja márgenes blancos de papel del mismo ancho a izquierda y derecha, de aproximadamente el 6% del ancho del póster. La imagen ocupa los dos tercios superiores; el tercio inferior contiene un amplio espacio en blanco y el texto. Solo aparecen estos cuatro elementos, todos en el más oscuro de los dos colores de tinta: el nombre chino de la ciudad, en tipografía Song grande y horizontal; el nombre en inglés de la ciudad, en mayúsculas pequeñas y con mucho espacio entre letras; una frase corta en chino de no más de diez caracteres, en tamaño pequeño, sobre un sonido, olor o momento propio de ese lugar, evitando palabras genéricas como «vida», «serenidad» o «ciudad», y sin signo de puntuación al final; coloca el nombre chino, el nombre en inglés y la frase en una columna alineada a la izquierda debajo de la imagen. El año 2026 va solo en la esquina inferior derecha, alineado con la base de la frase. Copia todo el texto carácter por carácter, en chino simplificado. Evita: monumentos célebres, encuadres de postal, grabados de líneas finas, acuarela, cielos degradados, renderizado 3D, aspecto de pegatina, personajes de dibujos animados, letreros y marcas, cualquier texto aparte de los cuatro elementos indicados, tintas distintas de las indicadas en los parámetros, marcos y bordes decorativos, y composiciones demasiado recargadas.",
+            "example": "Cambia la ciudad, las dos tintas y la vista iniciales para usarlo: un póster urbano impreso en dos tintas mediante risografía, que muestra escenas cotidianas que la gente del lugar ve a diario, no monumentos emblemáticos. Se ha probado con cuatro ciudades, cada una con una combinación de colores distinta.",
+            "summary": "Cambia la ciudad, las dos tintas y la vista iniciales para usarlo: un póster urbano impreso en dos tintas mediante risografía, que muestra escenas cotidianas que la gente del lugar ve a diario, no monumentos emblemáticos. Se ha probado con cuatro ciudades, cada una con una combinación de colores distinta.",
+            "variables": [
+              {
+                "name": "Ciudad",
+                "token": "哈尔滨"
+              },
+              {
+                "name": "Tintas",
+                "token": "冰蓝、砖红"
+              },
+              {
+                "name": "Vista",
+                "token": "松花江边冻住的江面和长长的防洪堤，冰面上凿开一个方形冰窟窿"
+              }
+            ],
+            "previewLabel": "Original de Prompix"
+          },
+          "pt-BR": {
+            "title": "Pôster urbano em impressão Risograph de duas cores",
+            "prompt": "Cidade: 哈尔滨. Ano: 2026. Cores de tinta: 冰蓝、砖红. Cena: 松花江边冻住的江面和长长的防洪堤，冰面上凿开一个方形冰窟窿. Um pôster urbano vertical impresso em Risograph de duas cores, em papel áspero branco-marfim. A imagem retrata a cena especificada nos parâmetros: um aspecto cotidiano da cidade que os moradores veem todos os dias, não seu ponto turístico mais famoso; não mostre nenhum ponto turístico famoso. A composição é determinada pelo formato da própria cena; acrescente dois ou três detalhes característicos do lugar e mais duas ou três figuras pequenas fazendo algo que as pessoas dali fazem todos os dias. Estilo visual: a imagem inteira é feita de grandes áreas de cor chapada, com no máximo quatro camadas (primeiro plano, plano intermediário, centro visual e fundo); detalhes apenas no centro visual; o fundo usa apenas uma camada de silhuetas; sem hachuras densas. Tintas: use somente as duas cores especificadas nos parâmetros, sem nenhuma outra cor; a sobreposição das duas tintas gera naturalmente uma terceira cor; o marfim do papel serve como luzes e céu; sem degradês. Textura de impressão: as duas chapas têm um desalinhamento de registro de cerca de 1 mm; as áreas de cor chapada têm a granulação característica de Risograph e uma leve irregularidade; use retícula grossa nas áreas escuras e deixe as bordas um pouco ásperas. Composição: a imagem é um retângulo com corte reto; deixe margens brancas de papel da mesma largura à esquerda e à direita, com cerca de 6% da largura do pôster. A imagem ocupa cerca de dois terços da parte superior; o terço inferior tem bastante espaço em branco e o texto. Há apenas estes quatro itens de texto, todos na tinta mais escura entre as duas: nome da cidade em chinês, em tamanho grande e fonte Song, na horizontal; nome da cidade em inglês, pequeno, em maiúsculas e com espaçamento entre letras; uma frase curta em chinês, com até dez caracteres, sobre um som, cheiro ou momento que só existe ali, sem palavras genéricas como \"生活\", \"从容\" ou \"城市\" e sem pontuação no final. Alinhe à esquerda em uma coluna, abaixo da imagem, o nome da cidade em chinês, o nome em inglês e a frase curta; coloque o ano 2026 sozinho no canto inferior direito, alinhado com a base da frase. Reproduza todo o texto exatamente, usando apenas caracteres chineses simplificados. Evite: pontos turísticos famosos, enquadramentos de cartão-postal, gravura em metal com linhas finas, aquarela, céu em degradê, renderização 3D, aparência de adesivo, figuras de desenho animado, palavras em placas ou marcas, qualquer texto além dos quatro itens acima, cores de tinta fora das especificadas nos parâmetros, molduras e enfeites, imagem excessivamente carregada.",
+            "example": "Troque a cidade, as duas tintas e a cena na abertura para usar: um pôster urbano impresso em Risograph com duas cores, retratando o cotidiano visto pelos moradores locais em vez de um ponto turístico. Validado em quatro cidades, cada uma com uma paleta diferente.",
+            "summary": "Troque a cidade, as duas tintas e a cena na abertura para usar: um pôster urbano impresso em Risograph com duas cores, retratando o cotidiano visto pelos moradores locais em vez de um ponto turístico. Validado em quatro cidades, cada uma com uma paleta diferente.",
+            "variables": [
+              {
+                "name": "Cidade",
+                "token": "哈尔滨"
+              },
+              {
+                "name": "Duas tintas",
+                "token": "冰蓝、砖红"
+              },
+              {
+                "name": "Vista",
+                "token": "松花江边冻住的江面和长长的防洪堤，冰面上凿开一个方形冰窟窿"
+              }
+            ],
+            "previewLabel": "Original Prompix"
+          },
+          "fr": {
+            "title": "Affiche urbaine en sérigraphie risographique bicolore",
+            "prompt": "Ville : 哈尔滨. Année : 2026. Encres : 冰蓝、砖红. Cadrage : 松花江边冻住的江面和长长的防洪堤，冰面上凿开一个方形冰窟窿. Affiche urbaine verticale en risographie bicolore, imprimée sur papier rugueux blanc cassé. L’image représente précisément le cadrage indiqué dans les paramètres : une scène ordinaire que les habitants de cette ville voient chaque jour, et non son monument le plus célèbre ; aucun monument célèbre n’apparaît. La composition suit la forme du cadrage, avec deux ou trois détails propres à cet endroit et deux ou trois petites silhouettes occupées à des activités quotidiennes locales. Style : l’image entière est composée de grandes masses de couleur en aplats, réparties en quatre couches au maximum (premier plan, plan intermédiaire, centre visuel et arrière-plan). Les détails ne figurent qu’au centre visuel ; l’arrière-plan se limite à une seule couche de silhouettes. Pas de hachures serrées. Encres : utilise uniquement les deux encres indiquées dans les paramètres, sans aucune autre couleur ; leur superposition produit naturellement une troisième couleur. Le blanc cassé du papier sert aux hautes lumières et au ciel ; aucun dégradé. Aspect imprimé : décalage d’environ 1 millimètre entre les deux passages d’encre ; grain et légères irrégularités caractéristiques de la risographie dans les aplats, trame grossière dans les ombres, bords légèrement effilochés. Mise en page : image rectangulaire aux bords droits, bordures blanches de papier de même largeur à gauche et à droite, représentant environ 6 % de la largeur de l’affiche. L’image occupe environ les deux tiers supérieurs ; le tiers inférieur reste largement vide et accueille le texte. Le texte ne contient que ces quatre éléments, imprimés dans la plus foncée des deux encres : nom chinois de la ville en grands caractères d’imprimerie avec empattements, à l’horizontale ; nom anglais de la ville en petites capitales espacées ; courte phrase chinoise de dix caractères au maximum, évoquant un son, une odeur ou un moment propre à cet endroit, sans mots génériques comme « vie », « sérénité » ou « ville », et sans ponctuation finale. Sous l’image, le nom chinois, le nom anglais et la phrase sont alignés à gauche en une colonne ; l’année 2026 est seule en bas à droite, alignée sur la base de la phrase. Tous les textes sont reproduits exactement en caractères chinois simplifiés. À éviter : monuments célèbres, cadrage de carte postale, gravure sur cuivre à traits fins, aquarelle, ciel dégradé, rendu 3D, effet autocollant, personnages de dessin animé, enseignes et marques, tout texte autre que les quatre éléments ci-dessus, couleurs d’encre autres que celles des paramètres, bordure et ornements, composition trop chargée.",
+            "example": "Modifie la ville, les deux encres et le cadrage au début pour l’utiliser : affiche urbaine en risographie bicolore, représentant le quotidien des habitants plutôt qu’un monument. Le modèle a été vérifié dans quatre villes, chacune avec une palette différente.",
+            "summary": "Modifie la ville, les deux encres et le cadrage au début pour l’utiliser : affiche urbaine en risographie bicolore, représentant le quotidien des habitants plutôt qu’un monument. Le modèle a été vérifié dans quatre villes, chacune avec une palette différente.",
+            "variables": [
+              {
+                "name": "Ville",
+                "token": "哈尔滨"
+              },
+              {
+                "name": "Deux encres",
+                "token": "冰蓝、砖红"
+              },
+              {
+                "name": "Cadrage",
+                "token": "松花江边冻住的江面和长长的防洪堤，冰面上凿开一个方形冰窟窿"
+              }
+            ],
+            "previewLabel": "Création originale Prompix"
+          },
+          "de": {
+            "title": "Zweifarbige Stadtplakate im Risodruck",
+            "prompt": "Stadt: 哈尔滨. Jahr: 2026. Druckfarben: 冰蓝、砖红. Bildausschnitt: 松花江边冻住的江面和长长的防洪堤，冰面上凿开一个方形冰窟窿. Ein zweifarbiges Stadtplakat im Risodruck (Risograph), gedruckt auf cremefarbenem, rauem Papier. Das Bild zeigt genau den in den Parametern angegebenen Ausschnitt: eine alltägliche Struktur, die Einheimische dieser Stadt jeden Tag sehen, kein berühmtes Wahrzeichen dieser Stadt. Im Bild erscheint kein bekanntes Wahrzeichen. Die Form des Ausschnitts bestimmt die Komposition. Dazu kommen zwei oder drei Details, die es nur hier gibt, sowie zwei oder drei sehr kleine Menschen, die etwas tun, das sie hier täglich tun. Stil: Das ganze Bild besteht aus großen flächigen Farbfeldern, höchstens vier Ebenen (Vordergrund, Mittelgrund, visueller Mittelpunkt und Hintergrund). Details gibt es nur im visuellen Mittelpunkt; der Hintergrund ist eine einzige Silhouette. Keine eng gesetzten Schraffuren. Druckfarben: ausschließlich die zwei oben in den Parametern genannten Farben. An Stellen, an denen beide Farben übereinandergedruckt werden, entsteht auf natürliche Weise eine dritte Farbe. Das cremefarbene Papier bildet die hellsten Bildbereiche und den Himmel; keine Farbverläufe. Druckanmutung: Die beiden Druckebenen sind um etwa 1 mm gegeneinander verschoben. Flächige Farbpartien haben die typische Risograph-Körnung und leichte Unregelmäßigkeiten, Schatten grobe Rasterpunkte, Kanten leicht ausgefranst. Layout: Das Bild ist ein rechteckiger Ausschnitt mit geraden Kanten. Links und rechts sind gleich breite weiße Papierränder, ungefähr 6% der Plakatbreite. Das Bild füllt etwa die oberen zwei Drittel des Plakats aus, das untere Drittel ist freier Raum mit Text. Es gibt nur vier Texte, alle in der dunkleren der beiden Druckfarben: der chinesische Stadtname in großer Song-Schrift, horizontal gesetzt; der englische Stadtname in kleiner Großbuchstabenschrift mit weitem Zeichenabstand; darunter ein kurzer chinesischer Satz mit höchstens zehn Zeichen über ein nur hier vorkommendes Geräusch, einen Geruch oder einen Moment, ohne allgemeine Wörter wie „Leben“, „Gelassenheit“ oder „Stadt“, ohne Satzzeichen am Ende. Chinesischer Name, englischer Name und Satz sind unter dem Bild linksbündig in einer Spalte angeordnet. Das Jahr 2026 steht allein unten rechts, auf gleicher Höhe wie die Unterkante des kurzen Satzes. Alle Texte exakt wiedergeben, alles in vereinfachten chinesischen Schriftzeichen. Vermeiden: berühmte Sehenswürdigkeiten, Postkartenperspektive, Kupferstich mit feinen Linien, Aquarell, Farbverlaufshimmel, 3D-Rendering, Stickeranmutung, Comicfiguren, Texte auf Schildern oder Marken, jeglicher Text außer den vier oben genannten, Druckfarben außerhalb der Parameter, Rahmen oder Zierborten, überladenes Bild.",
+            "example": "Ändere die Stadt, die beiden Druckfarben und den Bildausschnitt am Anfang und schon kannst du loslegen: ein zweifarbiges Stadtplakat im Risodruck, das den Alltag zeigt, den Einheimische jeden Tag sehen, und nicht die Sehenswürdigkeiten. Vier Städte wurden geprüft, jede mit einer anderen Farbpalette.",
+            "summary": "Ändere die Stadt, die beiden Druckfarben und den Bildausschnitt am Anfang und schon kannst du loslegen: ein zweifarbiges Stadtplakat im Risodruck, das den Alltag zeigt, den Einheimische jeden Tag sehen, und nicht die Sehenswürdigkeiten. Vier Städte wurden geprüft, jede mit einer anderen Farbpalette.",
+            "variables": [
+              {
+                "name": "Stadt",
+                "token": "哈尔滨"
+              },
+              {
+                "name": "Zwei Druckfarben",
+                "token": "冰蓝、砖红"
+              },
+              {
+                "name": "Bildausschnitt",
+                "token": "松花江边冻住的江面和长长的防洪堤，冰面上凿开一个方形冰窟窿"
+              }
+            ],
+            "previewLabel": "Original von Prompix"
+          }
+        },
+        "sourceLanguage": "zh"
+      },
+      "media": {
+        "image": null,
+        "video": null,
+        "demoURL": null,
+        "imageURL": "https://api.prompix.dev/media/d3b5ac2b5263b0d2f5c41b3bd3ddd0d4b4166717c4ed33a8351952183f651a8b.jpg",
+        "aspectRatio": 0.75
+      },
+      "creator": {
+        "id": "prompix-studio",
+        "platform": "web",
+        "profileURL": "https://prompix.ai",
+        "displayName": "Prompix Studio"
+      },
+      "rights": {
+        "basis": "license",
+        "license": "CC0-1.0",
+        "imageExport": true
+      },
+      "source": {
+        "url": null,
+        "name": "Prompix Studio",
+        "method": "原创",
+        "license": "CC0-1.0",
+        "revision": "941afa8e1aa7e4e7e850c1d76c307a886a5b546b0fe2e7137b690ff9762db47f"
+      },
+      "generation": {
+        "mode": "i2i",
+        "modelFamily": "gpt-image",
+        "modelVersion": "2.6",
+        "outputAspect": "3:4"
+      },
+      "tags": [
+        "城市海报",
+        "孔版印刷",
+        "旅行",
+        "双色",
+        "排版",
+        "配方"
+      ],
+      "facets": {
+        "style": [
+          "retro",
+          "collage",
+          "east-asian"
+        ],
+        "subject": [
+          "city",
+          "nature",
+          "text-lettering"
+        ],
+        "useCase": [
+          "posters",
+          "travel"
+        ]
+      },
+      "palette": [
+        {
+          "hex": "#EFE1D3",
+          "weight": 0.636
+        },
+        {
+          "hex": "#B88C8B",
+          "weight": 0.194
+        },
+        {
+          "hex": "#8EBCCD",
+          "weight": 0.168
+        }
+      ],
+      "variables": [
+        {
+          "name": {
+            "en": "City",
+            "zh": "城市"
+          },
+          "token": "哈尔滨",
+          "default": "哈尔滨"
+        },
+        {
+          "name": {
+            "en": "Two inks",
+            "zh": "两种油墨"
+          },
+          "token": "冰蓝、砖红",
+          "default": "冰蓝、砖红"
+        },
+        {
+          "name": {
+            "en": "View",
+            "zh": "取景"
+          },
+          "token": "松花江边冻住的江面和长长的防洪堤，冰面上凿开一个方形冰窟窿",
+          "default": "松花江边冻住的江面和长长的防洪堤，冰面上凿开一个方形冰窟窿"
+        }
+      ],
+      "publishedAt": "2026-11-13T05:45:59Z",
+      "previewLabel": "Prompix 原创",
+      "artwork": "text-editorial"
+    },
+    "availableLanguages": [
+      "en",
+      "zh-Hans",
+      "zh-Hant",
+      "ja",
+      "ko",
+      "es",
+      "pt-BR",
+      "fr",
+      "de"
+    ],
+    "path": "/prompts/fp-two-ink-riso-city-poster"
+  },
+  {
+    "schemaVersion": 3,
+    "revision": "eb8499850eb0abb05e2f3b64debddf13fa21f5caeb3a6001086dc40163446ac5",
+    "item": {
+      "id": "fp-humble-material-couture",
+      "presentation": "general",
+      "kind": "image",
+      "model": "GPT Image 2.6",
+      "title": "土味材料的时装大片",
+      "summary": "改开头的材料、模特和地点就能用：一张正经的时装杂志大片，高级成衣是用红白蓝编织袋布、东北大花被面、塑料凉席、军绿棉大衣料做的，在菜市场、澡堂门口、国道边、东北农家院里拍。四种材料、四位不同年龄和面孔的模特验证过。",
+      "prompt": "Material: Northeast Chinese floral quilt-cover cotton, huge red and pink peonies on a bright green ground. Model: a tall, lean Black man in his forties with a shaved head and a neat grey beard. Location: the steamy entrance of an old public bathhouse in a northern Chinese city on a winter morning, with a padded door curtain and people with washbasins. A high-fashion editorial photograph for a serious fashion magazine. The model wears a couture garment made entirely from the material above, cut and tailored with real skill: sharp structured shoulders, precise seams, dramatic proportions, the material's own pattern placed deliberately across the body. Shot on location in the place above, which is shown with respect, exactly as it is, with its everyday people and objects in the background. Medium format, strong directional light, rich but controlled color, a deliberate pose, the model looking past the camera with calm confidence. The model and the garment fill most of the frame. The model is an adult. Avoid: brand logos, readable text, mocking the place or its people, a cheap costume look, shirtless or unclothed people in the background.",
+      "example": "改开头的材料、模特和地点就能用：一张正经的时装杂志大片，高级成衣是用红白蓝编织袋布、东北大花被面、塑料凉席、军绿棉大衣料做的，在菜市场、澡堂门口、国道边、东北农家院里拍。四种材料、四位不同年龄和面孔的模特验证过。",
+      "localization": {
+        "translations": {
+          "en": {
+            "title": "High-Fashion Editorial in Everyday Materials",
+            "prompt": "Material: Northeast Chinese floral quilt-cover cotton, huge red and pink peonies on a bright green ground. Model: a tall, lean Black man in his forties with a shaved head and a neat grey beard. Location: the steamy entrance of an old public bathhouse in a northern Chinese city on a winter morning, with a padded door curtain and people with washbasins. A high-fashion editorial photograph for a serious fashion magazine. The model wears a couture garment made entirely from the material above, cut and tailored with real skill: sharp structured shoulders, precise seams, dramatic proportions, the material's own pattern placed deliberately across the body. Shot on location in the place above, which is shown with respect, exactly as it is, with its everyday people and objects in the background. Medium format, strong directional light, rich but controlled color, a deliberate pose, the model looking past the camera with calm confidence. The model and the garment fill most of the frame. The model is an adult. Avoid: brand logos, readable text, mocking the place or its people, a cheap costume look, shirtless or unclothed people in the background.",
+            "example": "Replace the materials, model, and location at the beginning to use this: a serious high-fashion magazine editorial featuring haute couture made from red-white-blue woven sack fabric, bold northeastern Chinese floral quilt covers, plastic woven sleeping mats, and army-green padded-coat fabric, photographed at a wet market, outside a bathhouse, by a highway, and in a northeastern Chinese farmhouse courtyard. Four materials and four models with different ages and faces have been verified.",
+            "summary": "Replace the materials, model, and location at the beginning to use this: a serious high-fashion magazine editorial featuring haute couture made from red-white-blue woven sack fabric, bold northeastern Chinese floral quilt covers, plastic woven sleeping mats, and army-green padded-coat fabric, photographed at a wet market, outside a bathhouse, by a highway, and in a northeastern Chinese farmhouse courtyard. Four materials and four models with different ages and faces have been verified.",
+            "variables": [
+              {
+                "name": "Material",
+                "token": "Northeast Chinese floral quilt-cover cotton, huge red and pink peonies on a bright green ground"
+              },
+              {
+                "name": "Model",
+                "token": "a tall, lean Black man in his forties with a shaved head and a neat grey beard"
+              },
+              {
+                "name": "Location",
+                "token": "the steamy entrance of an old public bathhouse in a northern Chinese city on a winter morning, with a padded door curtain and people with washbasins"
+              }
+            ],
+            "previewLabel": "Original by Prompix"
+          },
+          "zh-Hans": {
+            "title": "土味面料时装大片",
+            "prompt": "材质：Northeast Chinese floral quilt-cover cotton, huge red and pink peonies on a bright green ground。模特：a tall, lean Black man in his forties with a shaved head and a neat grey beard。地点：the steamy entrance of an old public bathhouse in a northern Chinese city on a winter morning, with a padded door curtain and people with washbasins。为一本严肃的时尚杂志拍摄的高级时装编辑大片。模特身穿一件完全由上文材质制成的高级定制服装，剪裁和量体都十分精湛：挺括有型的肩部、精准的接缝、戏剧化的比例，以及巧妙铺排在身体各处的材质自身纹样。实地拍摄于上文所述地点，以尊重的态度如实呈现，背景中保留当地日常生活的人与物。中画幅，强烈的定向光线，浓郁但克制的色彩，刻意设计的姿势；模特以沉静自信的目光望向镜头之外。模特和服装占据画面的大部分。模特是成年人。避免：品牌标志、可读文字、嘲弄该地点或当地人、廉价戏服感、背景中赤裸上身或未穿衣服的人。",
+            "example": "改开头的材料、模特和地点就能用：一张正经的时装杂志大片，高级成衣是用红白蓝编织袋布、东北大花被面、塑料凉席、军绿棉大衣料做的，在菜市场、澡堂门口、国道边、东北农家院里拍。四种材料、四位不同年龄和面孔的模特验证过。",
+            "summary": "改开头的材料、模特和地点就能用：一张正经的时装杂志大片，高级成衣是用红白蓝编织袋布、东北大花被面、塑料凉席、军绿棉大衣料做的，在菜市场、澡堂门口、国道边、东北农家院里拍。四种材料、四位不同年龄和面孔的模特验证过。",
+            "variables": [
+              {
+                "name": "材料",
+                "token": "Northeast Chinese floral quilt-cover cotton, huge red and pink peonies on a bright green ground"
+              },
+              {
+                "name": "模特",
+                "token": "a tall, lean Black man in his forties with a shaved head and a neat grey beard"
+              },
+              {
+                "name": "地点",
+                "token": "the steamy entrance of an old public bathhouse in a northern Chinese city on a winter morning, with a padded door curtain and people with washbasins"
+              }
+            ],
+            "previewLabel": "Prompix 原创"
+          },
+          "zh-Hant": {
+            "title": "土味材料的时装大片",
+            "prompt": "材料：Northeast Chinese floral quilt-cover cotton, huge red and pink peonies on a bright green ground。模特：a tall, lean Black man in his forties with a shaved head and a neat grey beard。地点：the steamy entrance of an old public bathhouse in a northern Chinese city on a winter morning, with a padded door curtain and people with washbasins。一张严肃时尚杂志刊登的高级时装大片。模特穿着完全由上面指定的材料制成的高级定制服装，裁剪精良、做工娴熟：利落有型的结构化肩线、精确的接缝、戏剧化的比例，以及经过精心安排、铺展在身体上的材料原有图案。在上面指定的地点实地拍摄，以尊重的方式原样呈现该处，以及背景中的日常人物和物件。中画幅摄影、强烈的定向光、浓郁却克制的色彩、精心设计的姿势；模特神情沉静自信，目光望向镜头一侧。模特和服装占据画面大部分。模特是成年人。避免：品牌标志、可读文字、嘲弄地点或当地人、廉价戏服感、背景中赤裸上身或未着衣的人。",
+            "example": "只要更改開頭的材料、模特和地點就能使用：一張正經的時裝雜誌大片，高級成衣以紅白藍編織袋布、東北大花被面、塑膠涼蓆、軍綠棉大衣布料製作，在菜市場、澡堂門口、國道旁、東北農家院裡拍攝。四種材料、四位不同年齡與長相的模特都已驗證過。",
+            "summary": "只要更改開頭的材料、模特和地點就能使用：一張正經的時裝雜誌大片，高級成衣以紅白藍編織袋布、東北大花被面、塑膠涼蓆、軍綠棉大衣布料製作，在菜市場、澡堂門口、國道旁、東北農家院裡拍攝。四種材料、四位不同年齡與長相的模特都已驗證過。",
+            "variables": [
+              {
+                "name": "材質",
+                "token": "Northeast Chinese floral quilt-cover cotton, huge red and pink peonies on a bright green ground"
+              },
+              {
+                "name": "模特",
+                "token": "a tall, lean Black man in his forties with a shaved head and a neat grey beard"
+              },
+              {
+                "name": "地點",
+                "token": "the steamy entrance of an old public bathhouse in a northern Chinese city on a winter morning, with a padded door curtain and people with washbasins"
+              }
+            ],
+            "previewLabel": "Prompix 原創"
+          },
+          "ja": {
+            "title": "チープな素材のファッション写真",
+            "prompt": "素材：Northeast Chinese floral quilt-cover cotton, huge red and pink peonies on a bright green ground。モデル：a tall, lean Black man in his forties with a shaved head and a neat grey beard。場所：the steamy entrance of an old public bathhouse in a northern Chinese city on a winter morning, with a padded door curtain and people with washbasins。本格的なファッション誌向けのハイファッション・エディトリアル写真。モデルは上記の素材だけで作られたクチュール衣装を着ており、熟練の技で裁断、仕立てられている。シャープで構築的な肩、精密な縫い目、ドラマチックなプロポーション、素材自体の柄が身体に沿うよう意図的に配置されている。上記の場所でロケ撮影し、そこをありのまま、敬意を持って写す。背景には地元の日常の人々や物がある。中判カメラ、力強い指向性の光、豊かだが抑制の効いた色、意図的なポーズ。モデルは落ち着いた自信を漂わせ、カメラの先を見ている。モデルと衣装が画面の大部分を占める。モデルは成人。避けるもの：ブランドロゴ、読める文字、場所やそこに住む人々を嘲笑する表現、安っぽい仮装のような見た目、背景の上半身裸または裸の人物。",
+            "example": "冒頭の素材、モデル、場所を変えるだけで使えます：真剣なファッション誌の本格的なファッション写真。高級仕立ての服は、赤白青の編み袋用生地、東北地方の大柄な掛け布団の表地、プラスチックのすだれ、軍用グリーンの綿コート生地で作られている。市場、銭湯の入口、国道沿い、東北地方の農家の中庭で撮影する。4種類の素材と、年齢も顔立ちも異なる4人のモデルで検証済み。",
+            "summary": "冒頭の素材、モデル、場所を変えるだけで使えます：真剣なファッション誌の本格的なファッション写真。高級仕立ての服は、赤白青の編み袋用生地、東北地方の大柄な掛け布団の表地、プラスチックのすだれ、軍用グリーンの綿コート生地で作られている。市場、銭湯の入口、国道沿い、東北地方の農家の中庭で撮影する。4種類の素材と、年齢も顔立ちも異なる4人のモデルで検証済み。",
+            "variables": [
+              {
+                "name": "素材",
+                "token": "Northeast Chinese floral quilt-cover cotton, huge red and pink peonies on a bright green ground"
+              },
+              {
+                "name": "モデル",
+                "token": "a tall, lean Black man in his forties with a shaved head and a neat grey beard"
+              },
+              {
+                "name": "場所",
+                "token": "the steamy entrance of an old public bathhouse in a northern Chinese city on a winter morning, with a padded door curtain and people with washbasins"
+              }
+            ],
+            "previewLabel": "Prompixオリジナル"
+          },
+          "ko": {
+            "title": "촌스러운 재료로 만든 패션 화보",
+            "prompt": "재료: Northeast Chinese floral quilt-cover cotton, huge red and pink peonies on a bright green ground. 모델: a tall, lean Black man in his forties with a shaved head and a neat grey beard. 장소: the steamy entrance of an old public bathhouse in a northern Chinese city on a winter morning, with a padded door curtain and people with washbasins. 진지한 패션 잡지에 실릴 하이패션 화보 사진. 모델은 위의 재료만으로 만든 꾸뛰르 의상을 입고 있으며, 실제 솜씨로 재단하고 맞춤 제작했습니다. 각이 잡힌 구조적인 어깨, 정교한 솔기, 극적인 비율, 몸 전체에 의도적으로 배치된 재료 고유의 무늬가 보입니다. 위의 장소에서 현장 촬영하며, 일상 속 사람과 물건이 배경에 있는 모습을 그대로 존중해 담습니다. 중형 포맷, 강한 방향성 조명, 풍부하지만 절제된 색감, 의도적인 포즈, 카메라 너머를 차분하고 자신감 있게 바라보는 모델. 모델과 의상이 화면 대부분을 채웁니다. 모델은 성인입니다. 피하기: 브랜드 로고, 읽을 수 있는 글자, 장소나 그곳 사람들을 조롱하는 표현, 값싼 의상 같은 느낌, 배경의 상의를 벗었거나 옷을 입지 않은 사람들.",
+            "example": "첫머리의 재료, 모델, 장소만 바꾸면 바로 쓸 수 있습니다: 진지한 패션 잡지의 정식 패션 화보 한 장. 고급 기성복을 빨강·흰색·파랑 직조 포대천, 중국 동북 지방의 큼직한 꽃무늬 이불 원단, 플라스틱 돗자리, 군용 녹색 솜외투 원단으로 만들고, 재래시장, 목욕탕 입구, 국도변, 중국 동북 지방의 농가 마당에서 촬영합니다. 네 가지 재료와 서로 나이와 생김새가 다른 네 명의 모델로 검증했습니다.",
+            "summary": "첫머리의 재료, 모델, 장소만 바꾸면 바로 쓸 수 있습니다: 진지한 패션 잡지의 정식 패션 화보 한 장. 고급 기성복을 빨강·흰색·파랑 직조 포대천, 중국 동북 지방의 큼직한 꽃무늬 이불 원단, 플라스틱 돗자리, 군용 녹색 솜외투 원단으로 만들고, 재래시장, 목욕탕 입구, 국도변, 중국 동북 지방의 농가 마당에서 촬영합니다. 네 가지 재료와 서로 나이와 생김새가 다른 네 명의 모델로 검증했습니다.",
+            "variables": [
+              {
+                "name": "소재",
+                "token": "Northeast Chinese floral quilt-cover cotton, huge red and pink peonies on a bright green ground"
+              },
+              {
+                "name": "모델",
+                "token": "a tall, lean Black man in his forties with a shaved head and a neat grey beard"
+              },
+              {
+                "name": "장소",
+                "token": "the steamy entrance of an old public bathhouse in a northern Chinese city on a winter morning, with a padded door curtain and people with washbasins"
+              }
+            ],
+            "previewLabel": "Prompix 오리지널"
+          },
+          "es": {
+            "title": "Editorial de moda con materiales cutres",
+            "prompt": "Material: Northeast Chinese floral quilt-cover cotton, huge red and pink peonies on a bright green ground. Modelo: a tall, lean Black man in his forties with a shaved head and a neat grey beard. Lugar: the steamy entrance of an old public bathhouse in a northern Chinese city on a winter morning, with a padded door curtain and people with washbasins. Una fotografía editorial de alta costura para una revista de moda seria. La modelo lleva una prenda de alta costura confeccionada íntegramente con el material anterior, cortada y ajustada con gran destreza: hombros marcados y estructurados, costuras precisas, proporciones dramáticas y el estampado propio del material colocado deliberadamente sobre el cuerpo. Fotografía tomada en el lugar indicado, que se muestra con respeto, tal como es, con su gente y sus objetos cotidianos al fondo. Formato medio, luz direccional intensa, color rico pero controlado, pose deliberada y la modelo mirando más allá de la cámara con serena confianza. La modelo y la prenda ocupan la mayor parte del encuadre. La modelo es adulta. Evitar: logotipos de marcas, texto legible, burlas al lugar o a su gente, aspecto de disfraz barato, personas sin camiseta o desnudas al fondo.",
+            "example": "Para reutilizarlo, cambia los materiales, las modelos y el lugar del comienzo: una editorial de moda seria y de alta gama, con prendas de alta costura confeccionadas con tela de sacos tejidos rojos, blancos y azules, colchas florales grandes del noreste de China, esterillas de plástico y tela de abrigos acolchados verde militar; fotografiada en un mercado de verduras, frente a la entrada de unos baños públicos, al borde de una carretera nacional o en el patio de una casa rural del noreste de China. Se han probado cuatro materiales y cuatro modelos de edades y rostros distintos.",
+            "summary": "Para reutilizarlo, cambia los materiales, las modelos y el lugar del comienzo: una editorial de moda seria y de alta gama, con prendas de alta costura confeccionadas con tela de sacos tejidos rojos, blancos y azules, colchas florales grandes del noreste de China, esterillas de plástico y tela de abrigos acolchados verde militar; fotografiada en un mercado de verduras, frente a la entrada de unos baños públicos, al borde de una carretera nacional o en el patio de una casa rural del noreste de China. Se han probado cuatro materiales y cuatro modelos de edades y rostros distintos.",
+            "variables": [
+              {
+                "name": "Material",
+                "token": "Northeast Chinese floral quilt-cover cotton, huge red and pink peonies on a bright green ground"
+              },
+              {
+                "name": "Modelo",
+                "token": "a tall, lean Black man in his forties with a shaved head and a neat grey beard"
+              },
+              {
+                "name": "Lugar",
+                "token": "the steamy entrance of an old public bathhouse in a northern Chinese city on a winter morning, with a padded door curtain and people with washbasins"
+              }
+            ],
+            "previewLabel": "Original de Prompix"
+          },
+          "pt-BR": {
+            "title": "Editorial de moda com materiais kitsch",
+            "prompt": "Material: Northeast Chinese floral quilt-cover cotton, huge red and pink peonies on a bright green ground. Modelo: a tall, lean Black man in his forties with a shaved head and a neat grey beard. Local: the steamy entrance of an old public bathhouse in a northern Chinese city on a winter morning, with a padded door curtain and people with washbasins. Fotografia editorial de alta-costura para uma revista de moda séria. A modelo usa uma peça de alta-costura feita inteiramente com o material indicado acima, cortada e confeccionada com verdadeira habilidade: ombros estruturados e marcantes, costuras precisas, proporções dramáticas, padronagem do próprio material cuidadosamente posicionada no corpo. Fotografada no local indicado acima, apresentado com respeito, exatamente como é, com pessoas e objetos cotidianos ao fundo. Formato médio, iluminação direcional intensa, cores ricas, mas controladas, pose deliberada, a modelo olhando para além da câmera com confiança tranquila. A modelo e a roupa ocupam a maior parte do enquadramento. A modelo é adulta. Evite: logotipos de marcas, texto legível, zombar do lugar ou de seus habitantes, aparência de fantasia barata, pessoas sem camisa ou nuas ao fundo.",
+            "example": "Basta trocar no início o material, a modelo e o local para reutilizar: foto editorial séria de revista de moda, com alta-costura feita de tecido de sacos trançados vermelho, branco e azul, colcha de grandes flores do Nordeste da China, esteira plástica e tecido de sobretudo acolchoado verde-militar, fotografada em um mercado, na entrada de uma casa de banhos, à beira de uma rodovia nacional ou em um pátio rural do Nordeste da China. Quatro materiais e quatro modelos de diferentes idades e rostos foram testados.",
+            "summary": "Basta trocar no início o material, a modelo e o local para reutilizar: foto editorial séria de revista de moda, com alta-costura feita de tecido de sacos trançados vermelho, branco e azul, colcha de grandes flores do Nordeste da China, esteira plástica e tecido de sobretudo acolchoado verde-militar, fotografada em um mercado, na entrada de uma casa de banhos, à beira de uma rodovia nacional ou em um pátio rural do Nordeste da China. Quatro materiais e quatro modelos de diferentes idades e rostos foram testados.",
+            "variables": [
+              {
+                "name": "Material",
+                "token": "Northeast Chinese floral quilt-cover cotton, huge red and pink peonies on a bright green ground"
+              },
+              {
+                "name": "Modelo",
+                "token": "a tall, lean Black man in his forties with a shaved head and a neat grey beard"
+              },
+              {
+                "name": "Local",
+                "token": "the steamy entrance of an old public bathhouse in a northern Chinese city on a winter morning, with a padded door curtain and people with washbasins"
+              }
+            ],
+            "previewLabel": "Original Prompix"
+          },
+          "fr": {
+            "title": "Éditorial de mode en matériaux kitsch",
+            "prompt": "Matériau : Northeast Chinese floral quilt-cover cotton, huge red and pink peonies on a bright green ground. Modèle : a tall, lean Black man in his forties with a shaved head and a neat grey beard. Lieu : the steamy entrance of an old public bathhouse in a northern Chinese city on a winter morning, with a padded door curtain and people with washbasins. Photo éditoriale de haute couture pour un magazine de mode sérieux. Le modèle porte un vêtement de haute couture entièrement fait du matériau indiqué ci-dessus, coupé et ajusté avec un véritable savoir-faire : épaules structurées et nettes, coutures précises, proportions spectaculaires, motif propre au matériau délibérément placé sur le corps. Photo prise sur place, dans le lieu indiqué ci-dessus, représenté avec respect et tel qu’il est, avec les personnes et objets du quotidien en arrière-plan. Moyen format, éclairage directionnel puissant, couleurs riches mais maîtrisées, pose étudiée, le modèle regarde au-delà de l’appareil avec une assurance calme. Le modèle et le vêtement occupent la majeure partie du cadre. Le modèle est adulte. À éviter : logos de marque, texte lisible, moquerie du lieu ou de ses habitants, aspect de costume bon marché, personnes torse nu ou dévêtues en arrière-plan.",
+            "example": "Remplace le matériau, le modèle et le lieu au début pour utiliser ce modèle : photo éditoriale sérieuse pour un magazine de mode, avec une tenue haute couture fabriquée en toile de sacs tissés rouge, blanc et bleu, en tissu de couverture à grandes fleurs du nord-est de la Chine, en natte de plage en plastique ou en tissu de manteau matelassé vert militaire ; photographiée dans un marché aux légumes, devant un bain public, au bord d’une route nationale ou dans une cour de ferme du nord-est de la Chine. Quatre matériaux et quatre modèles d’âges et d’apparences différents ont été validés.",
+            "summary": "Remplace le matériau, le modèle et le lieu au début pour utiliser ce modèle : photo éditoriale sérieuse pour un magazine de mode, avec une tenue haute couture fabriquée en toile de sacs tissés rouge, blanc et bleu, en tissu de couverture à grandes fleurs du nord-est de la Chine, en natte de plage en plastique ou en tissu de manteau matelassé vert militaire ; photographiée dans un marché aux légumes, devant un bain public, au bord d’une route nationale ou dans une cour de ferme du nord-est de la Chine. Quatre matériaux et quatre modèles d’âges et d’apparences différents ont été validés.",
+            "variables": [
+              {
+                "name": "Matériau",
+                "token": "Northeast Chinese floral quilt-cover cotton, huge red and pink peonies on a bright green ground"
+              },
+              {
+                "name": "Modèle",
+                "token": "a tall, lean Black man in his forties with a shaved head and a neat grey beard"
+              },
+              {
+                "name": "Lieu",
+                "token": "the steamy entrance of an old public bathhouse in a northern Chinese city on a winter morning, with a padded door curtain and people with washbasins"
+              }
+            ],
+            "previewLabel": "Création originale Prompix"
+          },
+          "de": {
+            "title": "Modekampagne mit schäbigen Materialien",
+            "prompt": "Material: Northeast Chinese floral quilt-cover cotton, huge red and pink peonies on a bright green ground. Model: a tall, lean Black man in his forties with a shaved head and a neat grey beard. Ort: the steamy entrance of an old public bathhouse in a northern Chinese city on a winter morning, with a padded door curtain and people with washbasins. Ein Haute-Couture-Editorialfoto für ein seriöses Modemagazin. Das Model trägt ein Couture-Kleidungsstück, das vollständig aus dem oben genannten Material gefertigt und mit echtem handwerklichem Können zugeschnitten und geschneidert wurde: scharf geformte Schultern, präzise Nähte, dramatische Proportionen und das Muster des Materials bewusst über den Körper verteilt. Die Aufnahme entsteht am oben genannten Ort, der respektvoll und genau so gezeigt wird, wie er ist, mit den alltäglichen Menschen und Gegenständen im Hintergrund. Mittelformat, starkes gerichtetes Licht, satte, aber kontrollierte Farben, eine bewusst gewählte Pose; das Model blickt mit ruhiger Selbstsicherheit an der Kamera vorbei. Model und Kleidungsstück füllen den größten Teil des Bildes. Das Model ist erwachsen. Vermeide: Markenlogos, lesbaren Text, eine Verspottung des Ortes oder seiner Menschen, einen billig wirkenden Kostüm-Look und Personen ohne Oberteil oder ohne Kleidung im Hintergrund.",
+            "example": "Lässt sich verwenden, indem du Material, Model und Ort am Anfang änderst: ein ernst gemeintes Modefoto für ein Modemagazin, bei dem Haute Couture aus rot-weiß-blauem Gewebesackstoff, nordostchinesischem Blumenbettbezug, Kunststoff-Bambusmatte oder olivgrünem Militärmantelstoff gefertigt ist. Aufnahmen entstehen auf einem Markt, vor einem Badehaus, an einer Landstraße oder in einem Bauernhof in Nordostchina. Die vier Materialien und vier Models unterschiedlichen Alters und Aussehens wurden getestet.",
+            "summary": "Lässt sich verwenden, indem du Material, Model und Ort am Anfang änderst: ein ernst gemeintes Modefoto für ein Modemagazin, bei dem Haute Couture aus rot-weiß-blauem Gewebesackstoff, nordostchinesischem Blumenbettbezug, Kunststoff-Bambusmatte oder olivgrünem Militärmantelstoff gefertigt ist. Aufnahmen entstehen auf einem Markt, vor einem Badehaus, an einer Landstraße oder in einem Bauernhof in Nordostchina. Die vier Materialien und vier Models unterschiedlichen Alters und Aussehens wurden getestet.",
+            "variables": [
+              {
+                "name": "Material",
+                "token": "Northeast Chinese floral quilt-cover cotton, huge red and pink peonies on a bright green ground"
+              },
+              {
+                "name": "Model",
+                "token": "a tall, lean Black man in his forties with a shaved head and a neat grey beard"
+              },
+              {
+                "name": "Ort",
+                "token": "the steamy entrance of an old public bathhouse in a northern Chinese city on a winter morning, with a padded door curtain and people with washbasins"
+              }
+            ],
+            "previewLabel": "Original von Prompix"
+          }
+        },
+        "sourceLanguage": "en"
+      },
+      "media": {
+        "image": null,
+        "video": null,
+        "demoURL": null,
+        "imageURL": "https://api.prompix.dev/media/f74d7aca14c9dd5b6ad8868fcb0965ae51b1a862163691bc7f42a9a66ba7eba3.jpg",
+        "aspectRatio": 0.75
+      },
+      "creator": {
+        "id": "prompix-studio",
+        "platform": "web",
+        "profileURL": "https://prompix.ai",
+        "displayName": "Prompix Studio"
+      },
+      "rights": {
+        "basis": "license",
+        "license": "CC0-1.0",
+        "imageExport": true
+      },
+      "source": {
+        "url": null,
+        "name": "Prompix Studio",
+        "method": "原创",
+        "license": "CC0-1.0",
+        "revision": "8bf83b67fafaa86584c2494223d15cfb38c8d3930d80da97c42536c00c94f748"
+      },
+      "generation": {
+        "mode": "t2i",
+        "modelFamily": "gpt-image",
+        "modelVersion": "2.6",
+        "outputAspect": "3:4"
+      },
+      "tags": [
+        "时装",
+        "大片",
+        "土味",
+        "把丑做出美",
+        "人像",
+        "配方"
+      ],
+      "facets": {
+        "style": [
+          "editorial",
+          "photorealistic"
+        ],
+        "subject": [
+          "person",
+          "apparel",
+          "group",
+          "man"
+        ],
+        "useCase": [
+          "fashion",
+          "portraits"
+        ]
+      },
+      "palette": [
+        {
+          "hex": "#81514C",
+          "weight": 0.409
+        },
+        {
+          "hex": "#40342B",
+          "weight": 0.405
+        },
+        {
+          "hex": "#B58686",
+          "weight": 0.184
+        }
+      ],
+      "variables": [
+        {
+          "name": {
+            "en": "Material",
+            "zh": "材料"
+          },
+          "token": "Northeast Chinese floral quilt-cover cotton, huge red and pink peonies on a bright green ground",
+          "default": "Northeast Chinese floral quilt-cover cotton, huge red and pink peonies on a bright green ground"
+        },
+        {
+          "name": {
+            "en": "Model",
+            "zh": "模特"
+          },
+          "token": "a tall, lean Black man in his forties with a shaved head and a neat grey beard",
+          "default": "a tall, lean Black man in his forties with a shaved head and a neat grey beard"
+        },
+        {
+          "name": {
+            "en": "Location",
+            "zh": "地点"
+          },
+          "token": "the steamy entrance of an old public bathhouse in a northern Chinese city on a winter morning, with a padded door curtain and people with washbasins",
+          "default": "the steamy entrance of an old public bathhouse in a northern Chinese city on a winter morning, with a padded door curtain and people with washbasins"
+        }
+      ],
+      "publishedAt": "2026-11-13T15:20:55Z",
+      "previewLabel": "Prompix 原创",
+      "artwork": "text-editorial"
+    },
+    "availableLanguages": [
+      "en",
+      "zh-Hans",
+      "zh-Hant",
+      "ja",
+      "ko",
+      "es",
+      "pt-BR",
+      "fr",
+      "de"
+    ],
+    "path": "/prompts/fp-humble-material-couture"
+  },
+  {
+    "schemaVersion": 3,
+    "revision": "e6803a9acf11377ce427e419ccdc37c2b7901eb4e31e776fbe287024645ae3c0",
+    "item": {
+      "id": "fp-drummer-between-sets",
+      "presentation": "general",
+      "kind": "image",
+      "model": "Seedream 5.0 Pro",
+      "title": "演出间隙的女鼓手",
+      "summary": "日系插画：小酒吧舞台上，女鼓手趁演出间隙低头调鼓，嘴里咬着一根鼓棒、耳后夹着另一根，手腕缠着胶布。换成贝斯手、调酒师也是同一种安静的酷。",
+      "prompt": "一张竖版的日系插画人像，干净的线条加平涂上色，带一点网点质感。一位二十多岁的东亚女鼓手坐在小酒吧舞台的鼓组后面，演出间隙低头拧松一只鼓的螺丝，嘴里咬着一根鼓棒，另一根夹在耳后。齐肩的黑发扎成低马尾，额前几缕碎发，宽松的黑色背心外面套一件褪色的牛仔外套，袖子卷起，手腕上缠着白色胶布，手指数量正确。背景是暖橙色的舞台灯和模糊的观众剪影，鼓面反着光。配色只有暖橙、深蓝、牛仔蓝和米白。安静、专注、有点酷。画面里不要任何文字。",
+      "example": "日系插画：小酒吧舞台上，女鼓手趁演出间隙低头调鼓，嘴里咬着一根鼓棒、耳后夹着另一根，手腕缠着胶布。换成贝斯手、调酒师也是同一种安静的酷。",
+      "localization": {
+        "translations": {
+          "en": {
+            "title": "Female drummer between sets",
+            "prompt": "A vertical Japanese-style illustrated portrait, with clean lines, flat colour, and a touch of halftone texture. An East Asian woman drummer in her twenties sits behind a drum kit on a small bar stage, looking down to loosen a screw on one drum between sets. She has one drumstick clenched in her teeth and another tucked behind her ear. Her shoulder-length black hair is tied in a low ponytail, with a few loose strands over her forehead. She wears a loose black tank top under a faded denim jacket with the sleeves rolled up, and white tape wrapped around her wrist. Correct number of fingers. In the background, warm orange stage lights and blurred audience silhouettes; light reflects off the drumheads. Use only warm orange, deep blue, denim blue, and ivory. Quiet, focused, a little cool. No text in the image.",
+            "example": "Japanese-style illustration: on a small bar stage, a female drummer looks down to adjust her drums between sets, one drumstick clenched in her teeth and another tucked behind her ear, tape wrapped around her wrist. A bassist or bartender would have the same quiet cool.",
+            "summary": "Japanese-style illustration: on a small bar stage, a female drummer looks down to adjust her drums between sets, one drumstick clenched in her teeth and another tucked behind her ear, tape wrapped around her wrist. A bassist or bartender would have the same quiet cool.",
+            "previewLabel": "Original by Prompix"
+          },
+          "zh-Hans": {
+            "title": "演出间隙的女鼓手",
+            "prompt": "一张竖版的日系插画人像，干净的线条加平涂上色，带一点网点质感。一位二十多岁的东亚女鼓手坐在小酒吧舞台的鼓组后面，演出间隙低头拧松一只鼓的螺丝，嘴里咬着一根鼓棒，另一根夹在耳后。齐肩的黑发扎成低马尾，额前几缕碎发，宽松的黑色背心外面套一件褪色的牛仔外套，袖子卷起，手腕上缠着白色胶布，手指数量正确。背景是暖橙色的舞台灯和模糊的观众剪影，鼓面反着光。配色只有暖橙、深蓝、牛仔蓝和米白。安静、专注、有点酷。画面里不要任何文字。",
+            "example": "日系插画：小酒吧舞台上，女鼓手趁演出间隙低头调鼓，嘴里咬着一根鼓棒，耳后夹着另一根，手腕缠着胶布。换成贝斯手或调酒师，也能呈现同样安静的酷劲。",
+            "summary": "日系插画：小酒吧舞台上，女鼓手趁演出间隙低头调鼓，嘴里咬着一根鼓棒，耳后夹着另一根，手腕缠着胶布。换成贝斯手或调酒师，也能呈现同样安静的酷劲。",
+            "previewLabel": "Prompix 原创"
+          },
+          "zh-Hant": {
+            "title": "演出間隙的女鼓手",
+            "prompt": "一張直式日系插畫人像，線條乾淨，搭配平塗上色，帶一點網點質感。一位二十多歲的東亞女鼓手坐在小酒吧舞台的鼓組後方，演出間隙低頭轉鬆一面鼓的螺絲，嘴裡咬著一根鼓棒，另一根夾在耳後。齊肩黑髮綁成低馬尾，額前有幾縷碎髮；她穿著寬鬆黑色背心，外搭一件褪色牛仔外套，袖子捲起，手腕纏著白色膠布，手指數量正確。背景是暖橙色舞台燈和模糊的觀眾剪影，鼓面反射著光。配色只有暖橙、深藍、牛仔藍和米白。安靜、專注，帶點酷勁。畫面裡不要有任何文字。",
+            "example": "日系插畫：小酒吧舞台上，女鼓手趁演出間隙低頭調整鼓，嘴裡咬著一根鼓棒，耳後夾著另一根，手腕纏著膠布。換成貝斯手或調酒師，也有同樣安靜的酷勁。",
+            "summary": "日系插畫：小酒吧舞台上，女鼓手趁演出間隙低頭調整鼓，嘴裡咬著一根鼓棒，耳後夾著另一根，手腕纏著膠布。換成貝斯手或調酒師，也有同樣安靜的酷勁。",
+            "previewLabel": "Prompix 原創"
+          },
+          "ja": {
+            "title": "演奏の合間の女性ドラマー",
+            "prompt": "縦長の日本風イラストポートレート。すっきりした線とベタ塗りに、少し網点の質感を加える。20代の東アジア系女性ドラマーが、小さなバーのステージでドラムセットの後ろに座り、演奏の合間にうつむいてドラム一つのネジを緩めている。口にはドラムスティックを一本くわえ、もう一本を耳の後ろに挟んでいる。肩までの黒髪を低い位置で結び、前髪には短い後れ毛。ゆったりした黒いタンクトップの上に色あせたデニムジャケットを羽織り、袖をまくって、手首には白いテープを巻いている。指の数は正確に。背景には暖かなオレンジ色のステージライトと、ぼやけた観客のシルエット。ドラムヘッドには光が反射している。色は暖色のオレンジ、濃紺、デニムブルー、オフホワイトだけ。静かで、集中していて、少しかっこいい。画面に文字は一切入れない。",
+            "example": "日本風イラスト。小さなバーのステージで、女性ドラマーが演奏の合間にうつむいてドラムを調整している。口にドラムスティックを一本くわえ、もう一本は耳の後ろに挟み、手首にはテープを巻いている。ベーシストやバーテンダーに変えても、同じ静かなかっこよさが出ます。",
+            "summary": "日本風イラスト。小さなバーのステージで、女性ドラマーが演奏の合間にうつむいてドラムを調整している。口にドラムスティックを一本くわえ、もう一本は耳の後ろに挟み、手首にはテープを巻いている。ベーシストやバーテンダーに変えても、同じ静かなかっこよさが出ます。",
+            "previewLabel": "Prompixオリジナル"
+          },
+          "ko": {
+            "title": "공연 사이 쉬는 시간의 여성 드러머",
+            "prompt": "세로형 일본풍 인물 일러스트. 깔끔한 선과 평면 채색, 약간의 망점 질감. 20대 동아시아 여성 드러머가 작은 술집 무대의 드럼 세트 뒤에 앉아 공연 사이 쉬는 시간에 고개를 숙이고 드럼 하나의 나사를 풀고 있다. 입에는 드럼스틱 하나를 물고 다른 하나는 귀 뒤에 꽂았다. 어깨 길이의 검은 머리를 낮게 묶었고 이마에는 잔머리 몇 가닥이 내려와 있다. 넉넉한 검은색 민소매 위에 빛바랜 데님 재킷을 걸치고 소매를 걷었으며 손목에는 흰 테이프를 감았다. 손가락 수는 정확하다. 배경에는 따뜻한 주황색 무대 조명과 흐릿한 관객 실루엣이 있고 드럼 표면은 빛을 반사한다. 색은 따뜻한 주황색, 짙은 파란색, 데님색, 미색만 사용한다. 차분하고 집중하며 약간 멋스럽다. 화면에 글자는 넣지 않는다.",
+            "example": "일본풍 일러스트: 작은 술집 무대에서 여성 드러머가 공연 사이 쉬는 시간에 고개를 숙이고 드럼을 조율한다. 입에는 드럼스틱 하나를 물고 다른 하나는 귀 뒤에 꽂았으며 손목에는 테이프를 감았다. 베이시스트나 바텐더로 바꿔도 같은 차분한 멋이 있어요.",
+            "summary": "일본풍 일러스트: 작은 술집 무대에서 여성 드러머가 공연 사이 쉬는 시간에 고개를 숙이고 드럼을 조율한다. 입에는 드럼스틱 하나를 물고 다른 하나는 귀 뒤에 꽂았으며 손목에는 테이프를 감았다. 베이시스트나 바텐더로 바꿔도 같은 차분한 멋이 있어요.",
+            "previewLabel": "Prompix 오리지널"
+          },
+          "es": {
+            "title": "La baterista durante una pausa del concierto",
+            "prompt": "Retrato ilustrado vertical de estilo japonés, con líneas limpias, colores planos y un ligero efecto de trama. Una baterista de Asia Oriental de unos veinte años está sentada detrás de la batería en el escenario de un pequeño bar. Durante una pausa del concierto, baja la cabeza para aflojar el tornillo de un tambor; lleva una baqueta entre los dientes y otra detrás de la oreja. Tiene el pelo negro hasta los hombros recogido en una coleta baja, con algunos mechones sueltos sobre la frente. Lleva una camiseta negra holgada bajo una chaqueta vaquera desgastada, con las mangas remangadas; tiene cinta blanca alrededor de la muñeca y el número correcto de dedos. Al fondo, luces escénicas de color naranja cálido y siluetas borrosas del público; la superficie del tambor refleja la luz. La paleta se limita al naranja cálido, azul oscuro, azul vaquero y blanco marfil. Serena, concentrada y con un punto de estilo. Sin texto en la imagen.",
+            "example": "Ilustración de estilo japonés: en el escenario de un pequeño bar, una baterista baja la cabeza para ajustar la batería durante una pausa del concierto; lleva una baqueta entre los dientes y otra detrás de la oreja, con cinta adhesiva alrededor de la muñeca. Una bajista o una camarera también tendrían la misma calma y estilo.",
+            "summary": "Ilustración de estilo japonés: en el escenario de un pequeño bar, una baterista baja la cabeza para ajustar la batería durante una pausa del concierto; lleva una baqueta entre los dientes y otra detrás de la oreja, con cinta adhesiva alrededor de la muñeca. Una bajista o una camarera también tendrían la misma calma y estilo.",
+            "previewLabel": "Original de Prompix"
+          },
+          "pt-BR": {
+            "title": "Baterista no intervalo do show",
+            "prompt": "Retrato vertical em estilo de ilustração japonesa, com linhas limpas, cores chapadas e um leve efeito de retícula. Uma baterista do Leste Asiático na casa dos vinte anos está sentada atrás da bateria no palco de um bar pequeno; no intervalo do show, ela abaixa a cabeça para afrouxar o parafuso de um tambor. Tem uma baqueta entre os dentes e outra atrás da orelha. Cabelo preto na altura dos ombros preso num rabo de cavalo baixo, com alguns fios soltos na testa; usa uma regata preta folgada sob uma jaqueta jeans desbotada, com as mangas arregaçadas; fita adesiva branca enrolada nos pulsos; número correto de dedos. Ao fundo, luzes de palco em laranja quente e silhuetas desfocadas do público; as peles dos tambores refletem a luz. Paleta limitada a laranja quente, azul-escuro, azul-jeans e branco-bege. Calma, concentrada e um pouco descolada. Sem texto na imagem.",
+            "example": "Ilustração de estilo japonês: no palco de um barzinho, uma baterista abaixa a cabeça para ajustar a bateria durante o intervalo do show, com uma baqueta entre os dentes e outra atrás da orelha; os pulsos estão envolvidos em fita adesiva. Também funciona com um baixista ou bartender, com a mesma calma descolada.",
+            "summary": "Ilustração de estilo japonês: no palco de um barzinho, uma baterista abaixa a cabeça para ajustar a bateria durante o intervalo do show, com uma baqueta entre os dentes e outra atrás da orelha; os pulsos estão envolvidos em fita adesiva. Também funciona com um baixista ou bartender, com a mesma calma descolada.",
+            "previewLabel": "Original Prompix"
+          },
+          "fr": {
+            "title": "Batteuse entre deux morceaux",
+            "prompt": "Portrait illustré vertical dans un style japonais, aux lignes nettes et aux aplats de couleur, avec une légère texture de trame. Une batteuse d’Asie de l’Est d’une vingtaine d’années est assise derrière sa batterie sur la scène d’un petit bar ; pendant une pause du concert, elle baisse la tête pour desserrer la vis d’un tambour. Elle tient une baguette entre les dents et en a une autre derrière l’oreille. Ses cheveux noirs aux épaules sont attachés en queue-de-cheval basse, avec quelques mèches rebelles sur le front ; elle porte un débardeur noir ample sous une veste en jean délavée aux manches retroussées, et du ruban adhésif blanc autour des poignets. Le nombre de doigts est correct. À l’arrière-plan, lumières de scène orange chaud et silhouettes floues du public ; la peau des tambours reflète la lumière. Palette limitée à l’orange chaud, au bleu foncé, au bleu denim et au blanc cassé. Calme, concentrée, un peu cool. Aucun texte dans l’image.",
+            "example": "Illustration japonaise : sur la scène d’un petit bar, une batteuse baisse la tête pour régler sa batterie entre deux morceaux ; elle tient une baguette entre les dents et en a une autre derrière l’oreille, avec du ruban adhésif autour des poignets. Remplacez-la par un bassiste ou un barman : même calme, même allure cool.",
+            "summary": "Illustration japonaise : sur la scène d’un petit bar, une batteuse baisse la tête pour régler sa batterie entre deux morceaux ; elle tient une baguette entre les dents et en a une autre derrière l’oreille, avec du ruban adhésif autour des poignets. Remplacez-la par un bassiste ou un barman : même calme, même allure cool.",
+            "previewLabel": "Création originale Prompix"
+          },
+          "de": {
+            "title": "Schlagzeugerin in der Konzertpause",
+            "prompt": "Ein vertikales Porträt im japanischen Illustrationsstil, mit klaren Linien, flächigen Farben und einem Hauch Rasterpunkt-Textur. Eine ostasiatische Schlagzeugerin Mitte zwanzig sitzt hinter ihrem Schlagzeug auf der Bühne einer kleinen Bar und lockert in der Konzertpause den Schraubmechanismus einer Trommel. Einen Drumstick hält sie zwischen den Zähnen, den anderen hinter dem Ohr. Schulterlanges schwarzes Haar, zu einem tiefen Pferdeschwanz gebunden, ein paar lose Strähnen auf der Stirn. Über einem weiten schwarzen Tanktop trägt sie eine verwaschene Jeansjacke mit hochgekrempelten Ärmeln. Weißes Klebeband um ihr Handgelenk, korrekte Anzahl an Fingern. Im Hintergrund warm orangefarbene Bühnenlichter und verschwommene Silhouetten des Publikums; die Trommelfelle reflektieren das Licht. Die Farbpalette besteht nur aus warmem Orange, Dunkelblau, Jeansblau und Cremeweiß. Ruhig, konzentriert, ein bisschen cool. Keine Schrift im Bild.",
+            "example": "Illustration im japanischen Stil: Auf der Bühne einer kleinen Bar beugt sich eine Schlagzeugerin in der Konzertpause über ihr Schlagzeug und stimmt es. Einen Drumstick hält sie zwischen den Zähnen, den anderen hinter dem Ohr, um ihr Handgelenk ist Klebeband gewickelt. Bassistin oder Barkeeperin funktionieren genauso gut für diese stille Coolness.",
+            "summary": "Illustration im japanischen Stil: Auf der Bühne einer kleinen Bar beugt sich eine Schlagzeugerin in der Konzertpause über ihr Schlagzeug und stimmt es. Einen Drumstick hält sie zwischen den Zähnen, den anderen hinter dem Ohr, um ihr Handgelenk ist Klebeband gewickelt. Bassistin oder Barkeeperin funktionieren genauso gut für diese stille Coolness.",
+            "previewLabel": "Original von Prompix"
+          }
+        },
+        "sourceLanguage": "zh"
+      },
+      "media": {
+        "image": null,
+        "video": null,
+        "demoURL": null,
+        "imageURL": "https://api.prompix.dev/media/f5cdea34fca0eef8c5977f8f34f8ea4e2d07ddca0bc8197b75616509c6644ffe.jpg",
+        "aspectRatio": 0.7566666666666667
+      },
+      "creator": {
+        "id": "prompix-studio",
+        "platform": "web",
+        "profileURL": "https://prompix.ai",
+        "displayName": "Prompix Studio"
+      },
+      "rights": {
+        "basis": "license",
+        "license": "CC0-1.0",
+        "imageExport": true
+      },
+      "source": {
+        "url": null,
+        "name": "Prompix Studio",
+        "method": "原创",
+        "license": "CC0-1.0",
+        "revision": "9e6acf87582d304dffe278aace3b9791fbf2f4f693c8fca53e7b7ee014f7f9bc"
+      },
+      "generation": {
+        "mode": "t2i",
+        "modelFamily": "seedream",
+        "modelVersion": "5.0 Pro",
+        "outputAspect": "3:4"
+      },
+      "tags": [
+        "日系插画",
+        "人像",
+        "乐队",
+        "鼓手",
+        "舞台"
+      ],
+      "facets": {
+        "style": [
+          "anime",
+          "hand-drawn",
+          "dramatic-light"
+        ],
+        "subject": [
+          "person",
+          "music",
+          "apparel"
+        ],
+        "useCase": [
+          "illustration"
+        ]
+      },
+      "palette": [
+        {
+          "hex": "#1A212C",
+          "weight": 0.537
+        },
+        {
+          "hex": "#775B57",
+          "weight": 0.312
+        },
+        {
+          "hex": "#E39878",
+          "weight": 0.149
+        }
+      ],
+      "variables": [],
+      "publishedAt": "2026-11-12T13:00:40Z",
+      "previewLabel": "Prompix 原创",
+      "artwork": "text-editorial"
+    },
+    "availableLanguages": [
+      "en",
+      "zh-Hans",
+      "zh-Hant",
+      "ja",
+      "ko",
+      "es",
+      "pt-BR",
+      "fr",
+      "de"
+    ],
+    "path": "/prompts/fp-drummer-between-sets"
+  }
+]

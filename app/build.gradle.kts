@@ -11,7 +11,7 @@ android {
         minSdk = 26
         targetSdk = 36
         manifestPlaceholders["verifyWebsiteLinks"] = "false"
-        versionCode = 1
+        versionCode = 2
         versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -56,7 +56,7 @@ android {
             initWith(getByName("release"))
             manifestPlaceholders["verifyWebsiteLinks"] = "false"
             applicationIdSuffix = ".preview"
-            versionNameSuffix = "-preview"
+            versionNameSuffix = "-preview.${defaultConfig.versionCode}"
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += "release"
         }

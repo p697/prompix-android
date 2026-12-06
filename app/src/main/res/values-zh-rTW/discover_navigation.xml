@@ -2,4 +2,5 @@
 <resources>
     <string name="discover_previous_work">上一件作品</string>
     <string name="discover_next_work">下一件作品</string>
+    <string name="replay_welcome">重看入門導覽</string>
 </resources>
