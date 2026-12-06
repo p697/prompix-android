@@ -5,7 +5,10 @@ import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -64,6 +67,44 @@ class GalleryLayoutTest {
         near(6 * density, second.left - first.right)
         near(6 * density, bounds("art-2").top - first.bottom)
         compose.onNodeWithTag("gallery-tab-video").performClick().assertIsSelected()
+    }
+
+    @Test fun lateUsesStartAtTheLeadingEdgeAndKeepTheirPositionAfterReturn() {
+        var uses by mutableStateOf(emptyList<Facet>())
+        var destination by mutableStateOf<String?>(null)
+        val tool = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.discover_tool)
+        compose.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, 1f)) {
+                val holder = rememberSaveableStateHolder()
+                if (destination == null) holder.SaveableStateProvider("home") {
+                    Box(Modifier.width(320.dp)) {
+                        HomeUses(uses, { facet, _ -> destination = facet.id }, { destination = "tool" })
+                    }
+                } else TextButton(onClick = { destination = null }, modifier = Modifier.testTag("return")) {
+                    Text(destination.orEmpty())
+                }
+            }
+        }
+        // Let the solitary tool become the layout anchor before supplying the real directory.
+        compose.onNodeWithText(tool).assertIsDisplayed()
+        compose.runOnIdle { uses = (1..9).map { Facet("fixture-$it", "Study $it", 1, null) } }
+        val rail = compose.onNodeWithTag("home-uses").fetchSemanticsNode().boundsInRoot
+        fun card(index: Int) = compose.onNodeWithTag("use-fixture-$index")
+        assertEquals(rail.left, card(1).fetchSemanticsNode().boundsInRoot.left, 2f)
+        assertEquals(rail.right, card(3).fetchSemanticsNode().boundsInRoot.right, 2f)
+
+        compose.onNode(hasScrollAction()).performScrollToIndex(7)
+        compose.onNodeWithText(tool).assertIsDisplayed()
+        val eighth = card(8).fetchSemanticsNode().boundsInRoot.left
+        card(8).performClick()
+        compose.onNodeWithTag("return").assertHasClickAction().performClick()
+        assertEquals(eighth, card(8).fetchSemanticsNode().boundsInRoot.left, 2f)
+        // Enriching existing cards when covers arrive must preserve the user's current scroll.
+        compose.runOnIdle { uses = uses.map { it.copy(name = "Updated ${it.name}") } }
+        assertEquals(eighth, card(8).fetchSemanticsNode().boundsInRoot.left, 2f)
+        compose.onNode(hasScrollAction()).performScrollToIndex(0)
+        assertEquals(rail.left, card(1).fetchSemanticsNode().boundsInRoot.left, 2f)
     }
 
     @Test fun largeTranslatedCategoriesScrollAndDirectoryExpansionRetainsEveryDestination() {
