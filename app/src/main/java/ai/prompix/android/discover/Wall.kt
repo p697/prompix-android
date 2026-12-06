@@ -46,8 +46,12 @@ internal fun LibraryState.visible(work: Work): Boolean = work.id !in removed && 
 @Composable
 internal fun RemoteWall(model: ExploreModel, repository: PrompixRepository, query: FeedQuery,
                         library: LibraryState, onOpen: (Work) -> Unit, action: Action,
-                        onRefresh: (() -> Unit)? = null, lead: (@Composable () -> Unit)? = null, header: (@Composable () -> Unit)? = null) {
-    val wall = model.walls[query] ?: Wall()
+                        onRefresh: (() -> Unit)? = null, lead: (@Composable () -> Unit)? = null,
+                        extras: WallExtras? = null, headerReady: Boolean = true, header: (@Composable () -> Unit)? = null) = WallViewport(query) { grid, retain ->
+    val memory = LocalGalleryWallMemory.current
+    val checkpoint = remember(query, memory?.restored) { memory?.restored?.takeIf { it.matches(query) } }
+    var anchorReady by remember(query, checkpoint) { mutableStateOf(checkpoint == null) }
+    val wall = model.displayedWall(query)
     var imageAttempt by remember(query) { mutableIntStateOf(0) }
     var operations by remember { mutableStateOf<Work?>(null) }
     val context = LocalContext.current
@@ -58,12 +62,34 @@ internal fun RemoteWall(model: ExploreModel, repository: PrompixRepository, quer
                 (query.sort != "recommended" || work.id !in library.dismissed)
         }
     }
-    val grid = rememberLazyStaggeredGridState()
     val visibleCount by rememberUpdatedState(visible.size)
-    LaunchedEffect(query) { model.fetch(query) }
+    val notice = wall.offline || wall.bundled
+    val noticeAtHead = notice && checkpoint?.leadingNotice != false
+    LaunchedEffect(query) { model.fetch(query, checkpoint = checkpoint) }
+    LaunchedEffect(checkpoint, wall.ready, wall.failed, headerReady, visible) {
+        if (checkpoint != null && !anchorReady && headerReady && (wall.ready || wall.failed)) {
+            val anchor = checkpoint.neighbours.firstNotNullOfOrNull { id ->
+                visible.indexOfFirst { it.id == id }.takeIf { it >= 0 }
+            }
+            if (anchor == null) grid.requestScrollToItem(0)
+            else {
+                val slot = anchor + listOf(header != null, noticeAtHead, lead != null).count { it }
+                if (slot != checkpoint.gridIndex || grid.firstVisibleItemIndex == 0 && slot > 3)
+                    grid.requestScrollToItem(slot, checkpoint.offset)
+            }
+            if (wall.ready) model.rememberReturn(query, wall, extras)
+            anchorReady = true
+        }
+    }
     LaunchedEffect(query, grid) {
+        var wasMoving = false
         snapshotFlow { (grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) to grid.isScrollInProgress }
             .distinctUntilChanged().collect { (index, moving) ->
+                if (wasMoving && !moving && grid.firstVisibleItemIndex == 0 && grid.firstVisibleItemScrollOffset == 0) {
+                    model.releaseReturn(query)
+                    memory?.leaveCheckpoint(query)
+                }
+                wasMoving = moving
                 val current = latestWall
                 if (moving && index >= visibleCount - 5 && current.cursor != null &&
                     !current.failed && !current.offline) model.fetch(query, append = true)
@@ -84,23 +110,27 @@ internal fun RemoteWall(model: ExploreModel, repository: PrompixRepository, quer
     }
     PullToRefreshBox(
         isRefreshing = wall.refreshing,
-        onRefresh = { imageAttempt++; if (onRefresh != null) onRefresh() else model.fetch(query, refresh = true) },
+        onRefresh = { model.releaseReturn(query); memory?.leaveCheckpoint(query); imageAttempt++; if (onRefresh != null) onRefresh() else model.fetch(query, refresh = true) },
         modifier = Modifier.fillMaxSize()
     ) {
-        ArtworkGrid(state = grid) {
+        // A four-item Studio selection or ten skeletons must never measure and clamp a restored lane anchor.
+        if (!wall.ready && !wall.failed || !anchorReady) ArtworkGrid {
+            if (header != null) item(span = StaggeredGridItemSpan.FullLine) { header() }
+            wallPlaceholders()
+        } else ArtworkGrid(state = grid) {
             if (header != null) item(key = "header", span = StaggeredGridItemSpan.FullLine) { header() }
-            if (wall.offline || wall.bundled) item(key = "offline", span = StaggeredGridItemSpan.FullLine) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(if (wall.bundled) R.string.discover_studio_edition else R.string.discover_offline), Modifier.weight(1f),
-                        style = MaterialTheme.typography.bodySmall)
-                    if (!wall.loading) TextButton(onClick = { model.fetch(query, refresh = true) }) { Text(stringResource(R.string.discover_retry)) }
-                }
+            if (noticeAtHead) item(key = "offline", span = StaggeredGridItemSpan.FullLine) {
+                WallNotice(wall) { model.releaseReturn(query); memory?.leaveCheckpoint(query); model.fetch(query, refresh = true) }
             }
             if (lead != null) item(key = "daily-issue") { lead() }
-            if (!wall.ready && !wall.failed) wallPlaceholders()
             items(visible.size, key = { "work-" + visible[it].id }, contentType = { "work" }) { index ->
                 val work = visible[index]
-                ArtworkCard(work, onOpen = { onOpen(work) }, onLongClick = { operations = work },
+                ArtworkCard(work, onOpen = {
+                    retain()
+                    memory?.mark(WallCheckpoint.capture(query, wall, visible, grid, extras))
+                    model.rememberReturn(query, wall, extras)
+                    onOpen(work)
+                }, onLongClick = { operations = work },
                     imageAttempt = imageAttempt, leaf = query.q.isEmpty() && work.excerpt.isNotBlank() && Math.floorMod(work.id.hashCode(), 4) == 1,
                     onCopy = {
                         val full = if (work.prompt.isNotBlank()) work else repository.detail(work.id, work.revision)
@@ -111,12 +141,15 @@ internal fun RemoteWall(model: ExploreModel, repository: PrompixRepository, quer
             }
             item(key = "status", span = StaggeredGridItemSpan.FullLine) {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (notice && !noticeAtHead) WallNotice(wall) {
+                        model.releaseReturn(query); memory?.leaveCheckpoint(query); model.fetch(query, refresh = true)
+                    }
                     when {
                         wall.loading -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 12.dp))
                         wall.failed && !wall.bundled -> EmptyState(stringResource(R.string.discover_load_error)) {
                             model.fetch(query, append = wall.cursor != null, refresh = true)
                         }
-                        wall.cursor != null -> TextButton(onClick = { model.fetch(query, append = true) }) {
+                        wall.cursor != null -> TextButton(onClick = { model.releaseReturn(query); memory?.leaveCheckpoint(query); model.fetch(query, append = true) }) {
                             Text(stringResource(R.string.discover_more))
                         }
                         wall.ready && visible.isEmpty() -> EmptyState(stringResource(R.string.discover_empty))
@@ -148,6 +181,15 @@ internal fun RemoteWall(model: ExploreModel, repository: PrompixRepository, quer
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun WallNotice(wall: Wall, retry: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(if (wall.bundled) R.string.discover_studio_edition else R.string.discover_offline),
+            Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        if (!wall.loading) TextButton(onClick = retry) { Text(stringResource(R.string.discover_retry)) }
     }
 }
 
@@ -253,11 +295,10 @@ internal fun ArtworkCard(work: Work, onOpen: () -> Unit, onLongClick: (() -> Uni
 }
 
 @Composable
-internal fun PlainGrid(works: List<Work>, onOpen: (Work) -> Unit, message: String, header: (@Composable () -> Unit)? = null) {
-    ArtworkGrid {
-        if (header != null) item(key = "header", span = StaggeredGridItemSpan.FullLine) { header() }
+internal fun PlainGrid(id: String, works: List<Work>, onOpen: (Work) -> Unit, message: String) = WallViewport("deck/$id") { grid, retain ->
+    ArtworkGrid(grid) {
         if (works.isEmpty()) item(key = "empty", span = StaggeredGridItemSpan.FullLine) { EmptyState(message) }
-        items(works.size, key = { works[it].id }) { index -> ArtworkCard(works[index], { onOpen(works[index]) }) }
+        items(works.size, key = { works[it].id }) { index -> ArtworkCard(works[index], { retain(); onOpen(works[index]) }) }
     }
 }
 

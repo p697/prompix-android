@@ -1,5 +1,19 @@
 # Android verification
 
+## Gallery and reader stability for 1.0.0-rc.4
+
+Record from before the tap until after the wall settles. On the Android 16 Xiaomi, two settled screenshots of the previous version could be identical while intervening return frames showed neighboring artworks in the opposite columns. Check the selected card and its visible neighbors on the first frame in which the wall can be recognized, through the shared transition, and after the catalogue and images finish loading.
+
+1. Open a right-column item from the first screen, then repeat several screens down. Exercise an ordinary return and a predictive gesture, including cancellation. Compare the two edges and vertical offset of every identifiable neighboring work against the source wall.
+2. Open the same portrait work cold and warm. After the entrance animation finishes, watch the lower edge of the cover and the heading as the full detail arrives. On the previous build a cold response moved the heading by about 124 physical pixels on a 1220 × 2656 Android 15 emulator. The exact path can be exercised offline with a held response in the instrumentation suite.
+3. On a dedicated device, scroll a filtered wall, open a work, send the activity to the background and let the OS reclaim the process. Resume the existing task from Recents, confirm the process ID changed, and return. Compare work identities as well as coordinates. Reopening the launcher as a new task measures a different path.
+
+The reader detail regression renders the regular reader with SQLite and a deliberately held catalogue response. It compares poster, title, prompt heading and action bounds before and after new proportions and generation metadata arrive. It also checks a longer localized title, a return to an already resolved work and saved-state restoration after the original in-memory card is lost. [Reader detail tests](../app/src/androidTest/java/ai/prompix/android/reader/ReaderDetailGeometryTest.kt)
+
+On the Android 15 live catalogue, the previous build restored a reader correctly after process death but returned from works 22–27 to works 5–11 of the same filtered wall. On the repaired wall, the original six works returned with zero difference on all four edges. A separate run covering 67 distinct works restored seven visible works with the same edge coordinates. A deep restore can show placeholders while the catalogue pages arrive. On the same portrait work the first recognizable heading in the cold and warm opening recordings stayed at the same vertical position. Video measurements apply to the recorded samples.
+
+The staggered-grid tests compare every measured neighbor immediately after return and after the delayed header has settled. The issue test holds an HTTP revalidation across return and then sends a 403. The pagination tests exercise snapshot expiry, changed releases, withdrawal and cancellation. [Staggered grid](../app/src/androidTest/java/ai/prompix/android/discover/StaggeredWallReturnTest.kt) · [Daily issue](../app/src/androidTest/java/ai/prompix/android/discover/DailyIssueReturnTest.kt) · [Pagination](../app/src/test/java/ai/prompix/android/discover/WallCheckpointTest.kt)
+
 ## Gallery and reader polish for 1.0.0-rc.3
 
 On the Android 16 Xiaomi at 1220 × 2656 and 520 dpi, the previous Discover wall ran from x=26 to x=1194. The category touch targets ran from x=52 to x=896 and the first three use tiles ran from x=52 to x=1145. Compare the bounds of the actual controls and the first and last cards, allowing for fractional density rounding. Checking only the parent row can hide a registration error.
@@ -15,6 +29,7 @@ An early shared transition exposed a flat-colored source card for a decoded fram
 The JVM suite passed 27 tests. The API 35 first pass reported 38 tests, with 37 executed successfully and one Android 8-specific case skipped. All seven final API 35 reader-specific cases passed. The Android 8 full suite passed all 39 cases. After the final cover handoff, all eight targeted Android 8 transition, bitmap and reader cases passed. The ART startup and gallery-to-reader profile collections both completed. The imported startup profile contains 22,003 rules and the combined baseline contains 30,386. The profile was collected during this revision before the final decoded-cover handoff. [Profile collection](../benchmark/README.md)
 
 Targeted regression sources cover the gallery edges, label overflow, gesture cancellation, short portrait reading, image recovery, settings controls and atomic collection membership. The UI tests use synthetic data. [Layout assertions](../app/src/androidTest/java/ai/prompix/android/discover/GalleryLayoutTest.kt) · [Back gesture regression](../app/src/androidTest/java/ai/prompix/android/ArtworkReturnTest.kt) · [Reader geometry](../app/src/androidTest/java/ai/prompix/android/reader/ReaderAnchorTest.kt)
+
 
 ## First-run rebuild for 1.0.0-rc.2
 

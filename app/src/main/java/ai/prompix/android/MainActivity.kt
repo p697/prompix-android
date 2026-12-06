@@ -25,6 +25,9 @@ import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
 import kotlinx.coroutines.flow.map
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -32,9 +35,14 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
 import ai.prompix.android.data.PrompixRepository
 import ai.prompix.android.data.Work
+import ai.prompix.android.discover.GalleryWallMemory
+import ai.prompix.android.discover.LocalGalleryWallMemory
 import ai.prompix.android.discover.Explore
 import ai.prompix.android.discover.DailyIssueScreen
 import ai.prompix.android.reader.Reader
+import ai.prompix.android.reader.ReaderSnapshot
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -95,17 +103,29 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/** One current library snapshot for both sides of navigation. Prompt bodies stay out of the saved-state Bundle. */
+private class GallerySession(repository: PrompixRepository) : ViewModel() {
+    val library = repository.library.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val cards = mutableStateMapOf<String, Work>()
+    val details = mutableStateMapOf<String, ReaderSnapshot>()
+    val origins = mutableStateMapOf<String, String>()
+}
+
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun Gallery(repository: PrompixRepository, incoming: String?, hinge: android.graphics.Rect?, consume: () -> Unit, onTheme: (String) -> Unit) {
     var stack by rememberSaveable { mutableStateOf<List<String>>(arrayListOf("gallery")) }
-    val cards = remember { mutableStateMapOf<String, Work>() }
-    val origins = remember { mutableStateMapOf<String, String>() }
+    val session = viewModel<GallerySession> { GallerySession(repository) }
+    val library = session.library.collectAsStateWithLifecycle().value ?: return
+    val cards = session.cards
+    val origins = session.origins
+    val wallMemory = rememberSaveable(saver = GalleryWallMemory.Saver) { GalleryWallMemory() }
     val anchor = remember { ArtworkAnchor() }
     val posters = remember { ArtworkPosters() }
     fun open(work: Work, from: String, version: String? = null) {
         val route = if (version == null) "work/" + work.id else "work/" + work.id + "/" + version
         if (route == stack.last()) return
+        if (cards[route]?.revision != work.revision) session.details.remove(route)
         cards[route] = work
         if (anchor.matches(from, work.id)) origins[route] = from else origins.remove(route)
         stack = ArrayList(stack.filter { it != route } + route)
@@ -153,6 +173,7 @@ private fun Gallery(repository: PrompixRepository, incoming: String?, hinge: and
                             onDispose {
                                 if (route !in stack) {
                                     cards.remove(route)
+                                    session.details.remove(route)
                                     origins.remove(route)?.let { from ->
                                         posters.release(from, route.substringAfter('/').substringBefore('/'))
                                     }
@@ -160,6 +181,7 @@ private fun Gallery(repository: PrompixRepository, incoming: String?, hinge: and
                             }
                         }
                         CompositionLocalProvider(
+                            LocalGalleryWallMemory provides wallMemory,
                             LocalGalleryBackEnabled provides (route == stack.last()),
                             LocalGalleryMotionEnabled provides motion,
                             LocalGalleryTwoPane provides wide,
@@ -167,15 +189,20 @@ private fun Gallery(repository: PrompixRepository, incoming: String?, hinge: and
                                 ArtworkNavigation(shared, route, origins[route], posters) { id, action -> anchor.open(route, id, action) } else null
                         ) {
                             when {
-                                route == "gallery" -> Explore(repository, { open(it, route) }, onTheme) { work, version ->
+                                route == "gallery" -> Explore(repository, library, { open(it, route) }, onTheme) { work, version ->
                                     open(work, route, version)
                                 }
-                                route.startsWith("daily/") -> DailyIssueScreen(repository, route.substringAfter('/'),
+                                route.startsWith("daily/") -> DailyIssueScreen(repository, library, route.substringAfter('/'),
                                     ::back, { open(it, route) })
                                 else -> {
                                     val id = route.substringAfter('/').substringBefore('/')
-                                    Reader(cards[route] ?: Work(id = id), repository, ::back,
-                                        { open(it, route) }, initialVersionId = route.split('/').getOrNull(2))
+                                    Reader(cards[route] ?: Work(id = id), repository, library, ::back,
+                                        { open(it, route) }, initialVersionId = route.split('/').getOrNull(2),
+                                        initialDetail = session.details[route],
+                                        onResolved = { snapshot ->
+                                            if (snapshot == null) session.details.remove(route)
+                                            else if (route in stack) session.details[route] = snapshot
+                                        })
                                 }
                             }
                         }
