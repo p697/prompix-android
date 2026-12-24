@@ -1,5 +1,6 @@
 package ai.prompix.android.discover
 
+import androidx.compose.foundation.layout.FlowRow
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
@@ -226,11 +227,11 @@ fun DailyIssueScreen(repository: PrompixRepository, library: LibraryState, date:
                                     val localMidnight = tomorrow.atStartOfDay(ZoneId.systemDefault()).toInstant()
                                     ZonedDateTime.ofInstant(maxOf(japan, localMidnight), ZoneId.systemDefault())
                                 }.getOrNull()
-                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
                                     if (next != null && next.isAfter(ZonedDateTime.now())) Text(
                                         stringResource(R.string.discover_next_issue, next.format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT))),
-                                        Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                                    else Spacer(Modifier.weight(1f))
+                                        style = MaterialTheme.typography.bodySmall)
+                                    else Spacer(Modifier)
                                     TextButton(onClick = { screen = "archive" }) { Text(stringResource(R.string.discover_past_issues)) }
                                 }
                             }

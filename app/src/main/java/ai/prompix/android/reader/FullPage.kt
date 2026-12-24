@@ -109,6 +109,25 @@ internal class PictureOrigin(private val frame: LayoutCoordinates?, private val 
     }
 }
 
+/** A picture that fills the window, on its way between its frame on the page and where it lies here. */
+internal fun Modifier.comingFrom(origin: PictureOrigin?, picture: () -> Size, scale: () -> Float = { 1f }, place: () -> Offset = { Offset.Zero }) =
+    drawWithContent {
+        val out = origin?.out() ?: 1f
+        val from = origin?.bounds
+        if (out >= 1f || from == null) drawContent()
+        else clipRect(from.left * (1 - out), from.top * (1 - out), lerp(from.right, size.width, out), lerp(from.bottom, size.height, out)) {
+            this@drawWithContent.drawContent()
+        }
+    }.graphicsLayer {
+        val out = origin?.out() ?: 1f
+        val whole = picture()
+        val rest = if (out < 1f) origin?.rest(whole) else null
+        val fit = if (whole.minDimension > 0) minOf(size.width / whole.width, size.height / whole.height) else 1f
+        val at = if (rest == null) scale() else lerp(rest.first / fit, scale(), out)
+        val to = if (rest == null) place() else lerp(rest.second - size.center, place(), out)
+        scaleX = at; scaleY = at; translationX = to.x; translationY = to.y
+    }
+
 /**
  * One picture to look at closely. It grows around the fingers, stops at its own edges, glides on when it is let go,
  * and at its full size a pull up or down puts it away.
@@ -214,20 +233,6 @@ internal fun CloseLook(url: String, title: String, current: Boolean, handoff: Pa
             }
         }
     }) {
-        ReaderImage(url, title, ContentScale.Fit, Modifier.drawWithContent {
-            val out = if (current) origin.out() else 1f
-            val from = origin.bounds
-            if (out >= 1f || from == null) drawContent()
-            else clipRect(from.left * (1 - out), from.top * (1 - out), lerp(from.right, size.width, out), lerp(from.bottom, size.height, out)) {
-                this@drawWithContent.drawContent()
-            }
-        }.graphicsLayer {
-            val out = if (current) origin.out() else 1f
-            val rest = if (out < 1f) origin.rest(picture) else null
-            val fit = if (picture.minDimension > 0) minOf(size.width / picture.width, size.height / picture.height) else 1f
-            val at = if (rest == null) scale else lerp(rest.first / fit, scale, out)
-            val to = if (rest == null) place else lerp(rest.second - size.center, place, out)
-            scaleX = at; scaleY = at; translationX = to.x; translationY = to.y
-        }, handoff = handoff, onImage = { picture = Size(it.width.toFloat(), it.height.toFloat()) })
+        ReaderImage(url, title, ContentScale.Fit, Modifier.comingFrom(if (current) origin else null, { picture }, { scale }, { place }), handoff = handoff, onImage = { picture = Size(it.width.toFloat(), it.height.toFloat()) })
     }
 }

@@ -1,5 +1,16 @@
 package ai.prompix.android.reader
 
+import kotlinx.coroutines.delay
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.animateFloatAsState
+import android.view.View
 import ai.prompix.android.LocalGalleryMotionEnabled
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -126,7 +137,7 @@ internal fun WorkMedia(work: Work, pager: PagerState, filled: Boolean, modifier:
     val scope = rememberCoroutineScope()
     HorizontalPager(pager, modifier = modifier.onGloballyPositioned { frame = it }
         // The one that has come out is not here as well. In the first moments both lie on each other, whichever window is drawn first.
-        .drawWithContent { if (movie || out.value < .06f) drawContent() }) { index ->
+        .drawWithContent { if (out.value < .06f) drawContent() }) { index ->
         Box(Modifier.fillMaxSize().clickable(role = Role.Button, onClickLabel = action) { preview = true },
             contentAlignment = Alignment.Center) {
             if (images.isNotEmpty()) {
@@ -157,22 +168,24 @@ internal fun WorkMedia(work: Work, pager: PagerState, filled: Boolean, modifier:
             if (going) return
             going = true
             scope.launch {
-                if (motion && !movie) out.animateTo(0f, spring(dampingRatio = 1f, stiffness = 700f, visibilityThreshold = .002f))
+                if (motion) out.animateTo(0f, spring(dampingRatio = 1f, stiffness = 700f, visibilityThreshold = .002f))
                 out.snapTo(0f)
                 preview = false
             }
         }
-        LaunchedEffect(Unit) { if (!motion || movie) out.snapTo(1f) else out.animateTo(1f, spring(dampingRatio = 1f, stiffness = 420f, visibilityThreshold = .001f)) }
-        FullPage(::close, lightSigns = true, still = !movie) {
+        LaunchedEffect(Unit) { if (!motion) out.snapTo(1f) else out.animateTo(1f, spring(dampingRatio = 1f, stiffness = 420f, visibilityThreshold = .001f)) }
+        FullPage(::close, lightSigns = true, still = true) {
             Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black, alpha = out.value * (1 - pull * .8f)) }) {
+                val framing = if (filled) remember { FramedPicture(cover = true) } else null
                 if (movie) {
-                    Box(Modifier.fillMaxSize().safeDrawingPadding()) { MoviePlayer(work.videoUrl!!) }
+                    Movie(work, images.firstOrNull(), remember(shown[0], poster) { shown[0]?.asPainter(context) ?: poster },
+                        PictureOrigin(frame, framing) { out.value }, going)
                 } else {
                     val fullPager = rememberPagerState(initialPage = pager.currentPage) { images.size }
                     var zoomed by remember { mutableStateOf(false) }
                     LaunchedEffect(fullPager.currentPage) { zoomed = false; pager.scrollToPage(fullPager.currentPage) }
                     HorizontalPager(fullPager, modifier = Modifier.fillMaxSize(), userScrollEnabled = !zoomed) { index ->
-                        val origin = PictureOrigin(frame, if (filled) remember(index) { FramedPicture(cover = index == 0) } else null) { out.value }
+                        val origin = PictureOrigin(frame, if (index == 0) framing else if (filled) remember(index) { FramedPicture(cover = false) } else null) { out.value }
                         val handoff = remember(shown[index], poster) { shown[index]?.asPainter(context) ?: poster?.takeIf { index == 0 } }
                         CloseLook(images[index], work.title, index == fullPager.currentPage, handoff, origin, { zoomed = it }, { pull = it }, ::close)
                     }
@@ -230,17 +243,40 @@ internal fun PictureNumber(index: Int, count: Int, modifier: Modifier) {
     }
 }
 
+/** The film behind its own cover, which comes out of the page and stands until the first of the film is there. */
+@Composable
+private fun Movie(work: Work, cover: String?, handoff: Painter?, origin: PictureOrigin, going: Boolean) {
+    var playing by remember { mutableStateOf(false) }
+    var late by remember { mutableStateOf(false) }
+    var retry by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var picture by remember { mutableStateOf(handoff?.intrinsicSize?.takeIf { it.isSpecified } ?: Size.Zero) }
+    val covers by animateFloatAsState(if (playing && !going) 0f else 1f, if (going) snap() else tween(200), label = "cover")
+    LaunchedEffect(Unit) { delay(800); late = true }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        if (!going) MoviePlayer(work.videoUrl!!, onFirstFrame = { playing = true }, onFailure = { retry = it })
+        if (cover != null && covers > 0f) ReaderImage(cover, work.title, ContentScale.Fit,
+            Modifier.graphicsLayer { alpha = covers }.comingFrom(origin, { picture }), handoff = handoff,
+            onImage = { picture = Size(it.width.toFloat(), it.height.toFloat()) })
+        val again = retry
+        if (again != null) FilledTonalButton(onClick = { retry = null; again() }) { Text(stringResource(R.string.reader_retry_video)) }
+        else if (late && !playing && !going) CircularProgressIndicator(Modifier.size(32.dp), color = Color.White, strokeWidth = 2.dp)
+    }
+}
+
 @Composable
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-private fun MoviePlayer(url: String) {
+private fun MoviePlayer(url: String, onFirstFrame: () -> Unit, onFailure: (retry: () -> Unit) -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
+    val clear = WindowInsets.safeDrawing
+    val density = LocalDensity.current
+    val direction = LocalLayoutDirection.current
     var position by rememberSaveable(url) { mutableLongStateOf(0L) }
-    var failure by remember(url) { mutableStateOf(false) }
     val player = remember(url, owner) { ExoPlayer.Builder(context.applicationContext).build() }
     DisposableEffect(player, owner) {
         val events = object : Player.Listener {
-            override fun onPlayerError(error: PlaybackException) { failure = true }
+            override fun onPlayerError(error: PlaybackException) = onFailure { player.prepare(); player.play() }
+            override fun onRenderedFirstFrame() = onFirstFrame()
         }
         val lifecycle = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_PAUSE) { position = player.currentPosition; player.pause() }
@@ -258,9 +294,15 @@ private fun MoviePlayer(url: String) {
         }
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        AndroidView(factory = { PlayerView(it).apply { this.player = player; useController = true } }, modifier = Modifier.fillMaxSize())
-        if (failure) FilledTonalButton(onClick = { failure = false; player.prepare(); player.play() }) {
-            Text(stringResource(R.string.reader_retry_video))
-        }
+        AndroidView(factory = {
+            PlayerView(it).apply {
+                controllerAutoShow = false
+                this.player = player
+            }
+        }, modifier = Modifier.fillMaxSize(), update = { view ->
+            // The film has the whole window, the controls keep clear of the system's signs.
+            view.findViewById<View>(androidx.media3.ui.R.id.exo_controller)?.setPadding(
+                clear.getLeft(density, direction), clear.getTop(density), clear.getRight(density, direction), clear.getBottom(density))
+        })
     }
 }

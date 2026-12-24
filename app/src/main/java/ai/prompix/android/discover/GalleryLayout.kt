@@ -1,5 +1,7 @@
 package ai.prompix.android.discover
 
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -57,6 +59,10 @@ internal object GallerySpacing {
     val corner = 6.dp
 }
 
+/** A single long word at a large font is set smaller where it does not fit, never broken in the middle. */
+internal fun fitting(text: String, style: TextStyle): TextAutoSize? =
+    if (' ' in text) null else TextAutoSize.StepBased(minFontSize = style.fontSize * .6f, maxFontSize = style.fontSize, stepSize = .5.sp)
+
 @Composable
 internal fun Heading(text: String, back: (() -> Unit)? = null, brand: Boolean = false, inset: Dp = GallerySpacing.page,
                      actions: @Composable RowScope.() -> Unit = {}) {
@@ -67,8 +73,8 @@ internal fun Heading(text: String, back: (() -> Unit)? = null, brand: Boolean = 
             Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.discover_back))
         }
         val type = if (brand) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge
-        Text(text, Modifier.weight(1f).semantics { heading() }, maxLines = if (brand) 1 else 2,
-            overflow = TextOverflow.Ellipsis, style = type.copy(
+        Text(text, Modifier.weight(1f).semantics { heading() }, maxLines = if (brand || ' ' !in text) 1 else 2,
+            autoSize = fitting(text, type), overflow = TextOverflow.Ellipsis, style = type.copy(
                 shadow = if (brand) Shadow(Color(0xFFF44E2C), Offset(1.5f, 2f), 0f) else null,
                 letterSpacing = if (brand) (-1.1).sp else (-.4).sp,
                 fontWeight = if (brand) FontWeight.Bold else FontWeight.SemiBold))
@@ -100,7 +106,8 @@ internal fun WordChip(text: String, selected: Boolean? = null, modifier: Modifie
 internal fun SectionTitle(text: String, inset: Dp = GallerySpacing.page, action: String? = null, onAction: () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().padding(start = inset, end = inset, top = if (action == null) 16.dp else 6.dp,
         bottom = if (action == null) 8.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Text(text, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+            maxLines = if (' ' in text) 3 else 1, autoSize = fitting(text, MaterialTheme.typography.titleMedium))
         if (action != null) Box(Modifier.heightIn(min = 48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onAction)
             .padding(start = 16.dp), contentAlignment = Alignment.CenterEnd) {
             Text(action, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)

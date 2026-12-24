@@ -42,6 +42,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 internal typealias Action = (suspend () -> Unit) -> Unit
 internal typealias Navigate = (String, String, String) -> Unit
 
+/** The next page is asked for this many works before the end: more than a hard fling passes until it has come. */
+private const val AHEAD = 18
+
 internal fun LibraryState.visible(work: Work): Boolean = work.id !in removed && missingRevisions[work.id] != work.revision &&
     hiddenCreators.none { it.id == work.creator?.id }
 
@@ -94,7 +97,7 @@ internal fun RemoteWall(model: ExploreModel, repository: PrompixRepository, quer
                 }
                 wasMoving = moving
                 val current = latestWall
-                if (moving && index >= visibleCount - 5 && current.cursor != null &&
+                if (moving && index >= visibleCount - AHEAD && current.cursor != null &&
                     !current.failed && !current.offline) model.fetch(query, append = true)
             }
     }
