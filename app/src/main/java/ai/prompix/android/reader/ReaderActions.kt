@@ -4,10 +4,13 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ContentCopy
@@ -18,7 +21,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -35,6 +41,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import ai.prompix.android.LocalGalleryMotionEnabled
 import ai.prompix.android.R
+import ai.prompix.android.letter.LetterPage
+import ai.prompix.android.letter.LocalLetterPage
+import ai.prompix.android.letter.mix
+import ai.prompix.android.letter.opaque
 import kotlin.math.sign
 
 /** Only deliberate vertical drags change the actions. A horizontal rail, fling or remeasure cannot fold them. */
@@ -80,19 +90,27 @@ internal fun rememberReaderActionScroll(state: LazyListState): ReaderActionScrol
 @Composable
 internal fun ReaderActions(editingVersion: Boolean, copied: Boolean, editEnabled: Boolean, copyEnabled: Boolean,
                            compact: Boolean, onEdit: () -> Unit, onCopy: () -> Unit) {
-    val paper = MaterialTheme.colorScheme.surface
+    val page = LocalLetterPage.current
     val copyLabel = stringResource(R.string.reader_copy)
     val copiedLabel = stringResource(R.string.reader_copied)
     val editLabel = stringResource(if (editingVersion) R.string.reader_edit else R.string.reader_write)
     val label = if (copied) copiedLabel else copyLabel
     val density = LocalDensity.current
     val motion = LocalGalleryMotionEnabled.current
-    val style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+    val style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium)
     val measure = rememberTextMeasurer()
-    Box(Modifier.fillMaxWidth().background(paper).navigationBarsPadding(), contentAlignment = Alignment.Center) {
-        BoxWithConstraints(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+    val shelf = when {
+        page == null -> Modifier.background(MaterialTheme.colorScheme.surface)
+        page.upright -> Modifier.shelfOf(page)
+        else -> Modifier
+    }
+    Box(Modifier.fillMaxWidth().then(shelf)
+        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)),
+        contentAlignment = Alignment.Center) {
+        BoxWithConstraints(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(start = 16.dp, end = 16.dp,
+            top = if (page?.upright == true) SHELF_FADE else 8.dp, bottom = if (page == null) 8.dp else 14.dp),
             contentAlignment = Alignment.Center) {
-            val diameter = 50.dp
+            val diameter = 56.dp
             val gap = 10.dp
             val expandedWidth = (maxWidth - diameter - gap).coerceAtLeast(diameter)
             val textLimit = (expandedWidth - 20.dp - 8.dp - 24.dp).coerceAtLeast(1.dp)
@@ -110,19 +128,30 @@ internal fun ReaderActions(editingVersion: Boolean, copied: Boolean, editEnabled
             Row(horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
                 TooltipBox(positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
                     tooltip = { PlainTooltip { Text(editLabel) } }, state = rememberTooltipState()) {
-                    OutlinedIconButton(onClick = onEdit, enabled = editEnabled, modifier = Modifier.size(diameter),
-                        shape = CircleShape, colors = IconButtonDefaults.outlinedIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                            contentColor = MaterialTheme.colorScheme.onSurface),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+                    val fill = MaterialTheme.colorScheme.surfaceContainerLow
+                    val ink = MaterialTheme.colorScheme.onSurface
+                    IconButton(onClick = onEdit, enabled = editEnabled, modifier = Modifier.size(diameter).drawBehind {
+                        // Drawn as a mix with the ground, so that words passing below cannot shine through.
+                        drawRoundRect(if (page == null) fill else opaque(mix(page.ground, 0xFFFFFF, .17f)), cornerRadius = CornerRadius(16.dp.toPx()))
+                    }, shape = RoundedCornerShape(16.dp), colors = IconButtonDefaults.iconButtonColors(
+                        contentColor = ink, disabledContentColor = ink.copy(alpha = .5f))) {
                         Icon(Icons.Outlined.Edit, editLabel, Modifier.size(21.dp))
                     }
                 }
-                Button(onClick = onCopy, enabled = copyEnabled,
+                val touch = remember { MutableInteractionSource() }
+                val pressed by touch.collectIsPressedAsState()
+                val corner by animateDpAsState(if (pressed) 14.dp else height / 2, if (motion) spring(dampingRatio = .7f, stiffness = 800f) else snap(),
+                    label = "Copy button corner")
+                val fill = MaterialTheme.colorScheme.primary
+                val ink = MaterialTheme.colorScheme.onPrimary
+                Button(onClick = onCopy, enabled = copyEnabled, interactionSource = touch,
+                    // The button is there before its prompt: only its ink says that it has to wait.
+                    colors = ButtonDefaults.buttonColors(containerColor = fill, contentColor = ink,
+                        disabledContainerColor = fill, disabledContentColor = ink.copy(alpha = .45f)),
                     modifier = Modifier.width(lerp(diameter, expandedWidth, expanded)).height(height).semantics {
                         if (folded) contentDescription = label
                         if (copied) liveRegion = LiveRegionMode.Polite
-                    }, shape = CircleShape, contentPadding = PaddingValues(0.dp)) {
+                    }, shape = RoundedCornerShape(corner), contentPadding = PaddingValues(0.dp)) {
                     Icon(if (copied) Icons.Outlined.Check else Icons.Outlined.ContentCopy, null, Modifier.size(20.dp))
                     if (expanded > 0f) {
                         Spacer(Modifier.width(8.dp * expanded))
@@ -135,4 +164,12 @@ internal fun ReaderActions(editingVersion: Boolean, copied: Boolean, editEnabled
             }
         }
     }
+}
+
+/** The buttons lie over the words, which sink into the ground on their way below them. */
+internal val SHELF_FADE = 34.dp
+
+private fun Modifier.shelfOf(page: LetterPage) = graphicsLayer { translationY = page.flight.away * size.height * 1.3f }.drawBehind {
+    val ground = opaque(page.ground)
+    drawRect(Brush.verticalGradient(0f to ground.copy(alpha = 0f), .46f to ground, 1f to ground))
 }

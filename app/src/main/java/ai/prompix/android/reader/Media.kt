@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -22,10 +23,12 @@ import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.ScaleFactor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -46,12 +49,15 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import ai.prompix.android.R
 import ai.prompix.android.artworkPlaceholder
-import ai.prompix.android.workArtworkDestination
 import androidx.compose.ui.graphics.painter.Painter
 import ai.prompix.android.data.Work
+import ai.prompix.android.letter.LocalLetterPage
+import ai.prompix.android.letter.PictureFit
+import coil3.Image
 import coil3.compose.AsyncImage
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
+import kotlinx.coroutines.launch
 
 internal val Work.hasArtwork: Boolean
     get() = imageUrl != null || images.isNotEmpty() || videoUrl != null
@@ -59,41 +65,81 @@ internal val Work.hasArtwork: Boolean
 internal val Work.mediaRatio: Float
     get() = aspectRatio.takeIf { it.isFinite() && it > 0f }?.coerceIn(2f / 3f, 2.5f) ?: 1f
 
-@Composable
-internal fun WorkMedia(work: Work, heightLimit: Dp, fillPortrait: Boolean = false, modifier: Modifier = Modifier) {
-    val images = remember(work.images, work.imageUrl) {
-        (listOfNotNull(work.imageUrl) + work.images).filter(String::isNotBlank).distinct()
+/** The addresses of a work's pictures, the cover first. */
+internal val Work.pictures: List<String>
+    get() = (listOfNotNull(imageUrl) + images).filter(String::isNotBlank).distinct()
+
+/**
+ * A picture fills its frame. One of a set that has quite another shape than the cover is shown whole instead.
+ * Upright pictures keep a little more of their top, where the subject usually is.
+ */
+internal class FramedPicture(private val cover: Boolean) : ContentScale {
+    private fun fills(src: Size, dst: Size) = cover || src.width / src.height / (dst.width / dst.height) in .62f..1.6f
+    override fun computeScaleFactor(srcSize: Size, dstSize: Size): ScaleFactor =
+        (if (fills(srcSize, dstSize)) ContentScale.Crop else ContentScale.Fit).computeScaleFactor(srcSize, dstSize)
+
+    /** The same placing in numbers, for the sheet that carries the picture away. */
+    fun fit(src: Size, dst: Size): PictureFit {
+        if (src.width <= 0 || src.height <= 0 || dst.width <= 0 || dst.height <= 0) return PictureFit(1f, 0f)
+        val covering = maxOf(dst.width / src.width, dst.height / src.height)
+        val scale = computeScaleFactor(src, dst).scaleY
+        return PictureFit(scale / covering, (src.height * scale - dst.height) / 2 * -BIAS)
     }
-    if (images.isEmpty() && work.videoUrl.isNullOrBlank()) return
-    val pages = images.size.coerceAtLeast(1)
+    companion object { const val BIAS = -.35f }
+}
+
+@Composable
+internal fun rememberPicturePager(work: Work): PagerState {
+    val pages by rememberUpdatedState(work.pictures.size.coerceAtLeast(1))
     val pager = rememberPagerState { pages }
+    val page = LocalLetterPage.current
+    SideEffect { page?.pager = pager }
+    return pager
+}
+
+/** The pictures above or beside the words, in the work's own proportion as far as `heightLimit` allows. */
+@Composable
+internal fun PictureFrame(work: Work, heightLimit: Dp, fillPortrait: Boolean = false) {
+    if (work.pictures.isEmpty() && work.videoUrl.isNullOrBlank()) return
+    val pager = rememberPicturePager(work)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val height = minOf(maxWidth / work.mediaRatio, heightLimit.coerceAtLeast(1.dp))
+        Box(Modifier.fillMaxWidth().height(height).background(MaterialTheme.colorScheme.surfaceVariant)) {
+            WorkMedia(work, pager, filled = fillPortrait && work.videoUrl.isNullOrBlank() && work.mediaRatio <= .8f, Modifier.fillMaxSize())
+            if (pager.pageCount > 1) PictureNumber(pager.currentPage, pager.pageCount, Modifier.align(Alignment.BottomEnd).padding(12.dp))
+        }
+    }
+}
+
+/** @param filled the pictures fill the frame given by `modifier`; otherwise they are shown whole in it */
+@Composable
+internal fun WorkMedia(work: Work, pager: PagerState, filled: Boolean, modifier: Modifier = Modifier) {
+    val images = remember(work.images, work.imageUrl) { work.pictures }
+    val pages = pager.pageCount
+    val page = LocalLetterPage.current
     var preview by rememberSaveable(work.id) { mutableStateOf(false) }
     val movie = !work.videoUrl.isNullOrBlank()
     val action = stringResource(if (movie) R.string.reader_play else R.string.reader_enlarge)
-    BoxWithConstraints(modifier.fillMaxWidth()) {
-        val height = minOf(maxWidth / work.mediaRatio, heightLimit.coerceAtLeast(1.dp))
-        Box(Modifier.fillMaxWidth().height(height).background(MaterialTheme.colorScheme.surfaceVariant)) {
-            HorizontalPager(pager, modifier = Modifier.fillMaxSize()) { index ->
-                Box(Modifier.fillMaxSize().clickable(role = Role.Button, onClickLabel = action) { preview = true },
-                    contentAlignment = Alignment.Center) {
-                    if (images.isNotEmpty()) {
-                        val portrait = fillPortrait && !movie && work.mediaRatio <= .8f
-                        ReaderImage(images[index], work.title, if (portrait) ContentScale.Crop else ContentScale.Fit,
-                            modifier = if (index == 0 && pager.currentPage == 0) Modifier.workArtworkDestination(work.id) else Modifier,
-                            alignment = if (portrait) BiasAlignment(0f, -.35f) else Alignment.Center,
-                            thumbnail = work.previewUrl.takeIf { images[index] == work.imageUrl },
-                            handoff = if (index == 0) artworkPlaceholder(work.id, source = false) else null)
-                    }
-                    if (movie) Surface(shape = CircleShape, color = Color.Black.copy(alpha = 0.62f)) {
-                        Icon(Icons.Default.PlayArrow, action, Modifier.padding(12.dp).size(32.dp), tint = Color.White)
-                    }
-                }
+    val scope = rememberCoroutineScope()
+    HorizontalPager(pager, modifier = modifier) { index ->
+        Box(Modifier.fillMaxSize().clickable(role = Role.Button, onClickLabel = action) { preview = true },
+            contentAlignment = Alignment.Center) {
+            if (images.isNotEmpty()) {
+                val framing = remember(index) { FramedPicture(cover = index == 0) }
+                ReaderImage(images[index], work.title, if (filled) framing else ContentScale.Fit,
+                    alignment = if (filled) BiasAlignment(0f, FramedPicture.BIAS) else Alignment.Center,
+                    thumbnail = work.previewUrl.takeIf { images[index] == work.imageUrl },
+                    handoff = if (index == 0) artworkPlaceholder(work.id, source = false) else null,
+                    onImage = { image ->
+                        if (page != null) {
+                            page.show(index, image, framing)
+                            scope.launch { page.read(index, (if (index == 0) work.previewUrl else null) ?: images[index], image) }
+                        }
+                    })
             }
-            if (fillPortrait && !movie && work.mediaRatio <= .8f) {
-                Spacer(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(24.dp)
-                    .paperEdge(MaterialTheme.colorScheme.surface))
+            if (movie) Surface(shape = CircleShape, color = Color.Black.copy(alpha = 0.62f)) {
+                Icon(Icons.Default.PlayArrow, action, Modifier.padding(12.dp).size(32.dp), tint = Color.White)
             }
-            if (pages > 1) PageNumber(pager.currentPage, pages, Modifier.align(Alignment.BottomEnd).padding(12.dp))
         }
     }
     if (preview) {
@@ -108,7 +154,7 @@ internal fun WorkMedia(work: Work, heightLimit: Dp, fillPortrait: Boolean = fals
                     HorizontalPager(fullPager, modifier = Modifier.fillMaxSize(), userScrollEnabled = !zoomed) { index ->
                         ZoomImage(images[index], work.title, index == fullPager.currentPage) { zoomed = it }
                     }
-                    if (pages > 1) PageNumber(fullPager.currentPage, pages, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp))
+                    if (pages > 1) PictureNumber(fullPager.currentPage, pages, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp))
                 }
                 IconButton(onClick = { preview = false }, modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp)
                     .background(Color.Black.copy(alpha = .65f), CircleShape)) {
@@ -121,7 +167,7 @@ internal fun WorkMedia(work: Work, heightLimit: Dp, fillPortrait: Boolean = fals
 
 @Composable
 internal fun ReaderImage(url: String, title: String, scale: ContentScale, modifier: Modifier = Modifier,
-                        alignment: Alignment = Alignment.Center, thumbnail: String? = null, handoff: Painter? = null) {
+                        alignment: Alignment = Alignment.Center, thumbnail: String? = null, handoff: Painter? = null, onImage: (Image) -> Unit = {}) {
     var attempt by rememberSaveable(url) { mutableIntStateOf(0) }
     var failed by remember(url, attempt) { mutableStateOf(false) }
     var fullReady by remember(url, attempt) { mutableStateOf(false) }
@@ -142,11 +188,11 @@ internal fun ReaderImage(url: String, title: String, scale: ContentScale, modifi
         } else if (!fullReady && preview != null) {
             // A network failure replaces Coil's placeholder. Keep the gallery preview until the full image succeeds.
             AsyncImage(model = preview, contentDescription = null, modifier = Modifier.fillMaxSize(),
-                contentScale = scale, alignment = alignment)
+                contentScale = scale, alignment = alignment, onSuccess = { if (!fullReady) onImage(it.result.image) })
         }
         key(attempt) {
             AsyncImage(model = request, contentDescription = title, modifier = Modifier.fillMaxSize(), contentScale = scale,
-                alignment = alignment, onError = { failed = true }, onSuccess = { fullReady = true; failed = false })
+                alignment = alignment, onError = { failed = true }, onSuccess = { fullReady = true; failed = false; onImage(it.result.image) })
         }
         if (failed) FilledTonalButton(onClick = { attempt++ },
             modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp)) { Text(stringResource(R.string.reader_retry_image)) }
@@ -186,7 +232,7 @@ private fun ZoomImage(url: String, title: String, current: Boolean, onZoom: (Boo
 }
 
 @Composable
-private fun PageNumber(index: Int, count: Int, modifier: Modifier) {
+internal fun PictureNumber(index: Int, count: Int, modifier: Modifier) {
     Surface(modifier, shape = CircleShape, color = Color.Black.copy(alpha = .65f)) {
         Text(stringResource(R.string.reader_page_count, index + 1, count), Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
             style = MaterialTheme.typography.labelSmall, color = Color.White)

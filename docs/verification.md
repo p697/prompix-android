@@ -1,10 +1,24 @@
 # Android verification
 
+## The letter: opening and closing a work
+
+A phone held upright shows a work as a sheet of paper: its picture folds open into its words, and folds back onto its card. Record the screen and look at the frames one by one, since the settled pages look alike whatever happened between them.
+
+1. Open a card on a freshly started app, then again. The card keeps its picture until the sheet has taken it, the wall behind stays where it was, and nothing jumps when the sheet becomes the page. The paper is clean until every word, title and prompt, leaves the picture together and lands where it stays; placeholder lines may appear only when the prompt is more than a second late.
+2. Go back with the button, then with a gesture from each edge. Hold the finger still halfway, return, and only then complete it. In the last frames the folded sheet and its card must be the same picture in the same place.
+3. Go back while the sheet is still opening, and twice in a row. Turn the phone while it opens; the page lies open afterwards and still folds back onto its card.
+4. Repeat from a daily issue, a related work inside a reader, a video and a work with several pictures. A link has no card: the page appears, and leaves by the lower edge.
+5. Repeat in dark appearance, in German, at 180% type and with system animations off, when the page fades and no word flies. Read the clock against a pale, a dark and a mixed picture, at rest and scrolled to the band.
+
+`adb shell dumpsys gfxinfo ai.prompix.android.preview reset` before four openings and returns, and again without `reset` after them, gives the share of late frames. While a finger holds the sheet still the count must stay at zero.
+
+On an API 35 emulator (1080 × 2400, 60 Hz) the preview build with a compiled profile drew 560 frames in four openings and returns, 10 of them late (1.8%); the 99th percentile was 18 ms. It drew none in 1.5 seconds with the sheet held halfway. From the tap to the first frame of the sheet took 23 to 62 ms. These figures belong to an emulator; a phone has yet to confirm them. [Fold](../app/src/test/java/ai/prompix/android/letter/FoldSheetTest.kt) · [Ground](../app/src/test/java/ai/prompix/android/letter/GroundTest.kt) · [Letters](../app/src/test/java/ai/prompix/android/letter/WordFlightTest.kt) · [Page](../app/src/androidTest/java/ai/prompix/android/letter/LetterPageTest.kt) · [Opening and return](../app/src/androidTest/java/ai/prompix/android/ArtworkReturnTest.kt)
+
 ## Detail reader for 1.0.0-rc.5
 
 Compare a single portrait work in both apps. Capture the cover, the first screen of text, the related preview and the return from a second-page work. Keep captures in the session archive outside the repository.
 
-1. Open the portrait in light and dark appearance. Check the system clock against the image, tap each toolbar control and scroll until the title takes over. The compact toolbar should remain legible over the first related image.
+1. Open the portrait in light and dark appearance. Check the system clock against the image, tap each toolbar control and scroll to the related works. The controls and the clock should remain legible over the band of the picture.
 2. Open the pencil, return and copy the prompt. Watch the text above the shelf as the copy label changes. Scroll down, reverse direction and open another work. On return, check the width of the action on the first frame. Repeat at 200% type and with motion disabled. [Action tests](../app/src/androidTest/java/ai/prompix/android/reader/ReaderActionsTest.kt)
 3. Scroll to related works before the server replies. Exercise zero, one, two and many results. Compare the related heading and the reader scroll offset on each side of the response. Open the full gallery, load another page, open a work and return. Compare the selected card's bounds during return as well as after the screen settles. [Related works tests](../app/src/androidTest/java/ai/prompix/android/reader/RelatedWorksTest.kt)
 

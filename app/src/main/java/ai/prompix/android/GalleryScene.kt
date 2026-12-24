@@ -19,11 +19,14 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.scene.Scene
 import androidx.navigation3.scene.SceneStrategy
 import androidx.navigation3.scene.SceneStrategyScope
+import ai.prompix.android.letter.DeskScene
+import ai.prompix.android.letter.LetterDesk
 
-/** Keep the live gallery beside the selected work while there is room for both. */
-internal class GalleryLayout(private val wide: Boolean, private val split: Dp? = null, private val gap: Dp = 0.dp, private val motion: Boolean = true) : SceneStrategy<String> {
+/** The live gallery beside the selected work while there is room for both, else one page on the desk. */
+internal class GalleryLayout(private val wide: Boolean, private val desk: LetterDesk, private val split: Dp? = null, private val gap: Dp = 0.dp, private val motion: Boolean = true) : SceneStrategy<String> {
     override fun SceneStrategyScope<String>.calculateScene(entries: List<NavEntry<String>>): Scene<String>? {
-        if (!wide || entries.size < 2) return null
+        if (!wide) return DeskScene(entries.takeLast(2), desk)
+        if (entries.size < 2) return null
         return GalleryScene(entries.first(), entries.last(), entries.dropLast(1), split, gap, motion)
     }
 }

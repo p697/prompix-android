@@ -3,8 +3,6 @@ package ai.prompix.android.reader
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.MaterialTheme
@@ -38,7 +36,6 @@ import org.junit.Test
 class ReaderImageTest {
     @get:Rule val compose = createComposeRule()
 
-    @OptIn(ExperimentalSharedTransitionApi::class)
     @Test fun firstFrameUsesTappedPosterEvenWhenTheTwoLocalUrisAreIdentical() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val uri = "android.resource://${context.packageName}/0"
@@ -47,11 +44,9 @@ class ReaderImageTest {
         val posters = ArtworkPosters().apply { keep("gallery", "work", pixels.asImage()) }
         compose.mainClock.autoAdvance = false
         compose.setContent {
-            SharedTransitionLayout {
-                CompositionLocalProvider(LocalArtworkNavigation provides ArtworkNavigation(this, "reader", "gallery", posters) { _, open -> open() }) {
-                    ReaderImage(uri, "Work", ContentScale.Crop, Modifier.size(160.dp).testTag("art"),
-                        thumbnail = uri, handoff = artworkPlaceholder("work", source = false))
-                }
+            CompositionLocalProvider(LocalArtworkNavigation provides ArtworkNavigation("reader", "gallery", posters) { _, open -> open() }) {
+                ReaderImage(uri, "Work", ContentScale.Crop, Modifier.size(160.dp).testTag("art"),
+                    thumbnail = uri, handoff = artworkPlaceholder("work", source = false))
             }
         }
         compose.mainClock.advanceTimeByFrame()

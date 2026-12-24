@@ -100,14 +100,14 @@ class ReaderAnchorTest {
         assertTrue(prompt.bottom <= viewport.bottom + 1.dp)
     }
 
-    @Test fun overlayToolbarKeepsTheViewportFixedAsItsTitleAppears() {
+    @Test fun titledBarKeepsTheViewportFixedAsItsTitleAppears() {
         compose.setContent {
             val font = Density(LocalDensity.current.density, 1f)
             CompositionLocalProvider(LocalDensity provides font) {
                 val state = rememberLazyListState()
                 Box(Modifier.size(280.dp, 480.dp).testTag("window")) {
-                    ReaderScaffold(state, with(font) { 160.dp.roundToPx() }, true, "Toolbar title", {},
-                        remember { SnackbarHostState() }, actions = {}, bottomBar = {}) { insets ->
+                    ReaderScaffold(state, page = null, hasArtwork = true, "Toolbar title", {},
+                        remember { SnackbarHostState() }, actions = {}, bottomBar = {}) { insets, _ ->
                         LazyColumn(Modifier.fillMaxSize().padding(insets).testTag("reader-list"), state = state) {
                             item("heading") { Text("Work", Modifier.height(220.dp)) }
                             items(15) { Text("Paragraph $it", Modifier.height(60.dp)) }
@@ -116,9 +116,8 @@ class ReaderAnchorTest {
                 }
             }
         }
-        val top = compose.onNodeWithTag("window").getUnclippedBoundsInRoot().top
         compose.onNodeWithText("Toolbar title").assertDoesNotExist()
-        assertEquals(top, compose.onNodeWithTag("reader-list").getUnclippedBoundsInRoot().top)
+        val top = compose.onNodeWithTag("reader-list").getUnclippedBoundsInRoot().top
         compose.onNodeWithTag("reader-list").performScrollToIndex(5)
         compose.onNodeWithText("Toolbar title").assertIsDisplayed()
         assertEquals(top, compose.onNodeWithTag("reader-list").getUnclippedBoundsInRoot().top)
