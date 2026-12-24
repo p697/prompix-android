@@ -77,6 +77,7 @@ private fun Modifier.pageRoot(page: LetterPage): Modifier = onGloballyPositioned
     .pointerInput(page) {
         awaitEachGesture {
             awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            page.flight.hurry()
             page.wordFlight.finish()
         }
     }

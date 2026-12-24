@@ -6,7 +6,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.grid.*
+import androidx.compose.foundation.lazy.staggeredgrid.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -71,7 +71,8 @@ private class IssueVisits : ViewModel() {
 }
 
 @Composable
-fun DailyIssueScreen(repository: PrompixRepository, library: LibraryState, date: String, onBack: () -> Unit, onOpen: (Work) -> Unit) {
+fun DailyIssueScreen(repository: PrompixRepository, library: LibraryState, date: String, onBack: () -> Unit, onOpen: (Work) -> Unit,
+                     known: Issue? = null) {
     var screen by rememberSaveable(date) { mutableStateOf("issue") }
     var selectedDate by rememberSaveable(date) { mutableStateOf(date) }
     val prefs = LocalContext.current.getSharedPreferences("daily-issues", Context.MODE_PRIVATE)
@@ -121,7 +122,7 @@ fun DailyIssueScreen(repository: PrompixRepository, library: LibraryState, date:
         if (screen == "archive") {
             Column {
                 Heading(stringResource(R.string.discover_past_issues), back = ::back)
-                LazyColumn {
+                LazyColumn(contentPadding = PaddingValues(bottom = 8.dp + LocalPageFoot.current)) {
                     items(found.filter { it.items.any(library::visible) }, key = Issue::date) { entry ->
                         ListItem(headlineContent = { Text(entry.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                             overlineContent = {
@@ -138,7 +139,7 @@ fun DailyIssueScreen(repository: PrompixRepository, library: LibraryState, date:
                     }
                     item {
                         when {
-                            loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                            loading -> LoadingRows(if (found.isEmpty()) 6 else 1)
                             visit.failed -> EmptyState(stringResource(R.string.discover_load_error)) { visit.request++ }
                             !visit.oldestReached -> TextButton(onClick = { visit.request++ }) { Text(stringResource(R.string.discover_more)) }
                             found.isEmpty() -> EmptyState(stringResource(R.string.discover_empty))
@@ -150,7 +151,7 @@ fun DailyIssueScreen(repository: PrompixRepository, library: LibraryState, date:
             val target = if (screen == "past-issue") selectedDate else date
             val archived = found.firstOrNull { screen == "past-issue" && it.date == target }
             var retry by remember(visit, target) { mutableIntStateOf(0) }
-            var issue by remember(visit, target) { mutableStateOf(archived ?: if (target == date) visit.rootIssue else visit.pastIssue?.takeIf { it.first == target }?.second) }
+            var issue by remember(visit, target) { mutableStateOf(archived ?: if (target == date) visit.rootIssue ?: known?.takeIf { it.date == date } else visit.pastIssue?.takeIf { it.first == target }?.second) }
             var failed by remember(visit, target) { mutableStateOf(false) }
             LaunchedEffect(visit, target, retry) {
                 failed = false
@@ -189,12 +190,18 @@ fun DailyIssueScreen(repository: PrompixRepository, library: LibraryState, date:
                 }
                 when {
                     failed && shown == null -> EmptyState(stringResource(R.string.discover_load_error)) { retry++ }
-                    shown == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                    shown == null -> LazyVerticalStaggeredGrid(columns = StaggeredGridCells.Adaptive(145.dp), userScrollEnabled = false,
+                        contentPadding = PaddingValues(horizontal = GallerySpacing.page, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(GallerySpacing.gap), verticalItemSpacing = 16.dp) {
+                        item(span = StaggeredGridItemSpan.FullLine) { Spacer(Modifier.height(64.dp)) }
+                        items(6) { Spacer(Modifier.fillMaxWidth().aspectRatio(.8f)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(GallerySpacing.corner))) }
+                    }
                     else -> {
                         val works = shown.items.filter(library::visible)
-                        LazyVerticalGrid(columns = GridCells.Adaptive(145.dp), contentPadding = PaddingValues(horizontal = GallerySpacing.page, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(GallerySpacing.gap), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                            item(span = { GridItemSpan(maxLineSpan) }) {
+                        LazyVerticalStaggeredGrid(columns = StaggeredGridCells.Adaptive(145.dp), contentPadding = PaddingValues(start = GallerySpacing.page, end = GallerySpacing.page, top = 8.dp, bottom = 8.dp + LocalPageFoot.current),
+                            horizontalArrangement = Arrangement.spacedBy(GallerySpacing.gap), verticalItemSpacing = 16.dp) {
+                            item(span = StaggeredGridItemSpan.FullLine) {
                                 Column {
                                     Text(displayDate(shown.date), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     Text(shown.title, Modifier.padding(top = 4.dp).semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
@@ -209,10 +216,10 @@ fun DailyIssueScreen(repository: PrompixRepository, library: LibraryState, date:
                                         style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
-                            if (failed) item(span = { GridItemSpan(maxLineSpan) }) {
+                            if (failed) item(span = StaggeredGridItemSpan.FullLine) {
                                 EmptyState(stringResource(R.string.discover_load_error)) { retry++ }
                             }
-                            if (screen == "issue") item(span = { GridItemSpan(maxLineSpan) }) {
+                            if (screen == "issue") item(span = StaggeredGridItemSpan.FullLine) {
                                 val next = runCatching {
                                     val tomorrow = LocalDate.parse(shown.date).plusDays(1)
                                     val japan = tomorrow.atTime(7, 0).atZone(ZoneId.of("Asia/Tokyo")).toInstant()

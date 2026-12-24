@@ -54,8 +54,10 @@ internal fun ReaderSheet(work: Work, page: LetterPage, state: LazyListState, mod
         val lines = remember(title, style, density, maxWidth) {
             with(density) { measurer.measure(title, style, constraints = Constraints(maxWidth = (maxWidth - 40.dp).roundToPx().coerceAtLeast(1))).size.height.toDp() }
         }
-        // The whole title stands above the buttons when the page opens.
-        val words = maxOf(250.dp, TITLE_TOP + 48.dp + lines + 14.dp + foot - SHELF_FADE)
+        // The whole title stands above the buttons when the page opens, and under it the prompt has begun.
+        val opening = with(density) { readerPromptStyle(Script.of(title)).lineHeight.toDp() } * 2
+        val heading = TITLE_TOP + 48.dp + lines + 14.dp + foot - SHELF_FADE
+        val words = if (density.fontScale > 1.3f) heading else heading + 48.dp + 8.dp + opening
         val height = minOf(maxWidth / work.mediaRatio, maxOf(maxHeight - strip - words, minOf(112.dp, maxHeight * .22f)))
         val band = when {
             work.videoUrl != null -> if (wide) height else minOf(height, clock + 190.dp)

@@ -8,13 +8,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import ai.prompix.android.R
@@ -96,11 +96,20 @@ class ReaderDetailGeometryTest {
         assertTrue("The real reader requested its detail", requestStarted.await(8, TimeUnit.SECONDS))
     }
 
+    @Test fun aCopyAskedForBeforeThePromptIsMadeWhenItArrives() {
+        show(seed.title)
+        compose.onNodeWithText(context.getString(R.string.reader_copy)).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(context.getString(R.string.reader_copied)).assertDoesNotExist()
+        respond.countDown()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(context.getString(R.string.reader_copied)).fetchSemanticsNodes().isNotEmpty() }
+    }
+
     private fun verifyArrival(title: String) {
         show(title)
         val copy = compose.onNodeWithText(context.getString(R.string.reader_copy))
         val label = context.getString(R.string.reader_prompt)
-        copy.assertIsNotEnabled()
+        copy.assertIsEnabled()
         val button = copy.getUnclippedBoundsInRoot()
         val firstCover = compose.onNodeWithContentDescription(seed.title, useUnmergedTree = true).getUnclippedBoundsInRoot()
         val firstTitle = compose.onNodeWithText(seed.title).getUnclippedBoundsInRoot()

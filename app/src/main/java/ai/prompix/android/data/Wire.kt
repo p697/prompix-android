@@ -50,6 +50,13 @@ internal fun decodeWork(item: JSONObject, revision: String, locale: String, path
         .mapNotNull { secureUrl(it, true) }.distinct().take(8)
     val translation = item.optJSONObject("localization")?.optJSONObject("translations")?.optJSONObject(locale)
     val original = item.string("prompt").orEmpty()
+    // A translated prompt keeps the tokens of its blanks as the original has them, and says beside it what they read as.
+    val blanks = translation?.objects("variables").orEmpty().mapNotNull { blank ->
+        val token = blank.string("token")?.ifEmpty { null } ?: return@mapNotNull null
+        Triple(token, blank.string("name"), blank.string("value")?.trim()?.ifEmpty { null })
+    }
+    val translated = translation?.string("prompt")?.let { text -> fillPrompt(text, blanks.associate { it.first to it.third.orEmpty() }) }
+    val names = blanks.associate { it.first to it.second }
     val source = item.optJSONObject("source")
     val generation = item.optJSONObject("generation")
     val proportions = generation?.string("outputAspect")?.split(':')
@@ -71,16 +78,19 @@ internal fun decodeWork(item: JSONObject, revision: String, locale: String, path
         id = id, revision = revision, kind = item.getString("kind"), title = translation?.string("title") ?: item.getString("title"),
         summary = translation?.string("summary") ?: item.string("summary").orEmpty(), model = item.string("model").orEmpty(),
         modelFamily = generation?.string("modelFamily") ?: item.string("modelFamily"),
-        prompt = translation?.string("prompt") ?: original, originalPrompt = original, excerpt = item.string("excerpt").orEmpty(),
+        prompt = translated ?: original, originalPrompt = original, excerpt = item.string("excerpt").orEmpty(),
         imageUrl = images.firstOrNull(), videoUrl = secureUrl(media?.string("videoURL"), true),
         demoUrl = secureUrl(media?.string("playURL") ?: media?.string("demoURL")), images = images,
         aspectRatio = media?.optDouble("aspectRatio")?.takeIf { it in 0.1..10.0 }?.toFloat() ?: aspect ?: defaultAspect,
         creator = item.optJSONObject("creator")?.asCreator(), tags = item.strings("tags"), languages = languages,
         shareUrl = share, sourceUrl = secureUrl(source?.string("url")), license = item.optJSONObject("rights")?.string("license") ?: source?.string("license"),
-        variables = item.objects("variables").mapNotNull { variable ->
-            val key = variable.string("token") ?: return@mapNotNull null
-            Variable(key, variable.optJSONObject("name")?.string(if (locale.startsWith("zh")) "zh" else "en") ?: key, variable.string("default").orEmpty())
-        },
+        // Those of the translation come first; the original's tokens stay for its own text.
+        variables = item.objects("variables").flatMap { variable ->
+            val key = variable.string("token") ?: return@flatMap emptyList()
+            val label = names[key] ?: variable.optJSONObject("name")?.string(if (locale.startsWith("zh")) "zh" else "en") ?: key
+            listOfNotNull(blanks.firstOrNull { it.first == key }?.third?.let { Variable(it, label, it) },
+                Variable(key, label, variable.string("default").orEmpty()))
+        }.distinctBy(Variable::key),
         shots = item.objects("shots").mapNotNull { shot ->
             val text = shot.string("text") ?: return@mapNotNull null
             val times = listOf("startSec", "endSec").mapNotNull { key ->

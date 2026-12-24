@@ -1,6 +1,5 @@
 package ai.prompix.android.discover
 
-import android.annotation.SuppressLint
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -12,21 +11,20 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import ai.prompix.android.LocalArtworkSourcesEnabled
 import ai.prompix.android.LocalGalleryMotionEnabled
 import ai.prompix.android.galleryPush
 import ai.prompix.android.galleryPop
+import ai.prompix.android.gallerySwitch
+import ai.prompix.android.galleryTurn
 import androidx.activity.compose.BackHandler
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.staggeredgrid.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -34,20 +32,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.BiasAlignment
+import androidx.compose.foundation.lazy.LazyItemScope
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ai.prompix.android.R
@@ -56,6 +49,7 @@ import ai.prompix.android.data.*
 import ai.prompix.android.reader.FeedbackSheet
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 internal val interestLabels = linkedMapOf(
     "portrait" to R.string.discover_portrait, "fashion" to R.string.discover_fashion,
@@ -68,32 +62,28 @@ private data class ExploreDestination(val tab: String, val route: String, val su
     val key get() = if (route.isEmpty()) tab else "$route/$subject"
 }
 
-private data class Tab(val id: String, val title: Int, val icon: ImageVector)
-private val tabs = listOf(Tab("home", R.string.discover_discover, Icons.Outlined.Explore),
-    Tab("search", R.string.discover_search, Icons.Outlined.Search),
-    Tab("saved", R.string.discover_saved, Icons.Outlined.Bookmarks))
-
 /**
- * The room the tabs take: a bar's height or a rail's width. Only a tab's own page gives way to them, and it keeps that room while
- * the tabs fade, so neither page moves during a change. Written and read while laying out, it is never a frame late.
+ * The room the rail takes. Only a tab's own page gives way to it, and it keeps that room while the rail fades, so neither
+ * page moves during a change. Written and read while laying out, it is never a frame late.
  */
-private class TabRoom {
+private class RailRoom {
     var taken by mutableIntStateOf(0)
 
-    fun tabs(rail: Boolean, shown: Boolean) = Modifier.layout { measurable, constraints ->
-        val tabs = measurable.measure(constraints)
-        if (shown) taken = if (rail) tabs.width else tabs.height
-        layout(tabs.width, tabs.height) { tabs.place(0, 0) }
+    fun rail(shown: Boolean) = Modifier.layout { measurable, constraints ->
+        val rail = measurable.measure(constraints)
+        if (shown) taken = rail.width
+        layout(rail.width, rail.height) { rail.place(0, 0) }
     }
 
-    fun page(rail: Boolean) = Modifier.layout { measurable, constraints ->
-        val start = if (rail) taken else 0
-        val page = measurable.measure(constraints.offset(-start, if (rail) 0 else -taken))
-        layout(constraints.maxWidth, constraints.maxHeight) { page.placeRelative(start, 0) }
+    fun page() = Modifier.layout { measurable, constraints ->
+        val page = measurable.measure(constraints.offset(-taken, 0))
+        layout(constraints.maxWidth, constraints.maxHeight) { page.placeRelative(taken, 0) }
     }.fillMaxSize()
 }
 
-@SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
+/** Changes when the place one is in is tapped again. */
+internal val LocalPageAgain = compositionLocalOf { 0 }
+
 @Composable
 fun Explore(repository: PrompixRepository, library: LibraryState, onOpen: (Work) -> Unit, onTheme: (String) -> Unit,
             onOpenVersion: (Work, String) -> Unit = { work, _ -> onOpen(work) }) {
@@ -136,6 +126,7 @@ fun Explore(repository: PrompixRepository, library: LibraryState, onOpen: (Work)
     val motion = LocalGalleryMotionEnabled.current
     val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
     val activeEntry = LocalGalleryBackEnabled.current
+    var finishing by remember { mutableStateOf(false) }
     var submittedChoices by rememberSaveable { mutableStateOf<List<String>?>(null) }
     LaunchedEffect(submittedChoices, model.savingInterests, model.failedInterests, model.interests) {
         if (route == "welcome" && submittedChoices?.toSet() == model.interests &&
@@ -147,74 +138,81 @@ fun Explore(repository: PrompixRepository, library: LibraryState, onOpen: (Work)
         }
     }
     BackHandler(activeEntry && model.tourComplete && (route.isNotEmpty() || tab != "home") &&
-        (route != "welcome" || !model.savingInterests)) {
+        (route != "welcome" || !model.savingInterests && !finishing)) {
         if (route.isNotEmpty()) {
             submittedChoices = null
             back()
         } else tab = "home"
     }
     val showTabs = effectiveRoute.isEmpty()
-    val tabRoom = remember { TabRoom() }
+    val railRoom = remember { RailRoom() }
     val tabsEnter = if (motion) fadeIn(tween(220)) else EnterTransition.None
     val tabsExit = if (motion) fadeOut(tween(180)) else ExitTransition.None
-    fun pick(id: String) { if (showTabs) tab = id }
+    val barScroll = rememberBarScroll()
+    LaunchedEffect(destination.key) { barScroll.show() }
+    // Counts the taps on the place one is in already: its page goes back to its top.
+    var again by remember { mutableIntStateOf(0) }
+    // Kept as one function for the whole life of the bar, so it has to ask for the present state.
+    val canPick by rememberUpdatedState(showTabs)
+    val pick = remember { { id: String -> if (canPick) { if (tab == id) { again++; barScroll.show() } else tab = id } } }
+    val ground = MaterialTheme.colorScheme.background
+    // The first page of the gallery is asked for while the introduction still covers it.
+    if (effectiveRoute == "welcome") AwaitHome(model, repository, library)
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 720.dp
+        val systemFoot = LocalPageFoot.current
+        val foot = if (!wide && showTabs) systemFoot + GalleryBarRoom else systemFoot
         Box(Modifier.fillMaxSize()) {
             // Measured before the pages and drawn above them.
-            if (wide) AnimatedVisibility(showTabs, Modifier.zIndex(1f).then(tabRoom.tabs(rail = true, shown = showTabs)),
+            if (wide) AnimatedVisibility(showTabs, Modifier.zIndex(1f).then(railRoom.rail(shown = showTabs)),
                 enter = tabsEnter, exit = tabsExit) {
                 NavigationRail(containerColor = MaterialTheme.colorScheme.surface) {
                     Spacer(Modifier.height(20.dp))
-                    for (destination in tabs) NavigationRailItem(selected = tab == destination.id,
-                        onClick = { pick(destination.id) }, icon = { Icon(destination.icon, null) },
-                        label = { Text(stringResource(destination.title)) })
+                    for (place in galleryPlaces) NavigationRailItem(selected = tab == place.id,
+                        onClick = { pick(place.id) }, icon = { Icon(if (tab == place.id) place.chosen else place.icon, null) },
+                        label = { Text(stringResource(place.title)) })
                 }
             }
-            Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                snackbarHost = {
-                    SnackbarHost(snackbar, Modifier.offset { IntOffset(if (wide && showTabs) tabRoom.taken / 2 else 0, 0) })
-                },
-                bottomBar = {
-                    if (!wide) AnimatedVisibility(showTabs, tabRoom.tabs(rail = false, shown = showTabs),
-                        enter = tabsEnter, exit = tabsExit) {
-                        NavigationBar(containerColor = MaterialTheme.colorScheme.surface, windowInsets = WindowInsets(0, 0, 0, 0)) {
-                            for (destination in tabs) NavigationBarItem(selected = tab == destination.id,
-                                onClick = { pick(destination.id) }, icon = { Icon(destination.icon, null) },
-                                label = { Text(stringResource(destination.title)) })
-                        }
-                    }
-                }) { _ -> // The pages take their room from TabRoom.
-                AnimatedContent(destination, modifier = Modifier.fillMaxSize(),
+            AnimatedContent(destination, modifier = Modifier.fillMaxSize().nestedScroll(barScroll),
                     contentKey = { it.key }, label = "Gallery section",
                     transitionSpec = {
                         when {
-                            !motion -> galleryPush(false, direction)
-                            targetState.depth > initialState.depth -> galleryPush(true, direction)
-                            targetState.depth < initialState.depth -> galleryPop(true, direction)
-                            else -> fadeIn(tween(150)) togetherWith fadeOut(tween(120))
+                            initialState.route == "welcome" || targetState.route == "welcome" -> galleryTurn(motion)
+                            targetState.depth > initialState.depth -> galleryPush(motion, direction)
+                            targetState.depth < initialState.depth -> galleryPop(motion, direction)
+                            else -> gallerySwitch(motion)
                         }
                     }
                 ) { page ->
                     val current = page.key == destination.key
                     val (_, route, subject, title) = page
                     CompositionLocalProvider(LocalArtworkSourcesEnabled provides current,
-                        LocalGalleryBackEnabled provides (activeEntry && current)) {
-                        Box(if (page.depth == 0) tabRoom.page(rail = wide) else Modifier.fillMaxSize()) {
+                        LocalGalleryBackEnabled provides (activeEntry && current),
+                        LocalPageFoot provides if (!wide && page.depth == 0) systemFoot + GalleryBarRoom else systemFoot,
+                        LocalPageAgain provides if (current) again else 0) {
+                        Box((if (wide && page.depth == 0) railRoom.page() else Modifier.fillMaxSize()).background(ground)
+                            .windowInsetsPadding(WindowInsets.ime)) {
                             if (route == "welcome") {
                                 // A replay starts at its first artwork. Only a currently open tour restores its step.
-                                WelcomeTour(initialInterests = model.interests, saving = model.savingInterests,
-                                    failedInterests = model.failedInterests) { choices ->
-                                    if (model.tourComplete) submittedChoices = choices.toList()
-                                    model.updateInterests(choices, finishTour = true)
-                                }
+                                Box(Modifier.padding(bottom = LocalPageFoot.current)) { WelcomeTour(initialInterests = model.interests, saving = model.savingInterests || finishing,
+                                    failedInterests = model.failedInterests, onChoose = model::prepareHome) { choices ->
+                                    finishing = true
+                                    scope.launch {
+                                        try {
+                                            // Rather a moment more here than a gallery of empty frames.
+                                            withTimeoutOrNull(450) { model.prepareHome(choices) }
+                                            if (model.tourComplete) submittedChoices = choices.toList()
+                                            model.updateInterests(choices, finishTour = true)
+                                        } finally { finishing = false }
+                                    }
+                                } }
                             } else holder.SaveableStateProvider(page.key) {
                                 when {
                                     route == "settings" -> Settings(model, repository, library, ::back, { navigate("welcome", "", "") },
                                         { feedback = true }, { work -> action(work) })
                                     route == "creators" -> CreatorDirectory(repository, library, ::back,
                                         { creator -> model.retain(creator); navigate("creator", creator.id, creator.name) })
-                                    route == "issue" -> DailyIssueScreen(repository, library, subject, ::back, ::open)
+                                    route == "issue" -> DailyIssueScreen(repository, library, subject, ::back, ::open, model.openedIssue)
                                     route == "deck" -> CollectionPage(repository, library, subject, ::back,
                                         ::open, { work -> action(work) })
                                     route.substringBefore('/') in listOf("facet", "model", "creator") -> {
@@ -254,7 +252,9 @@ fun Explore(repository: PrompixRepository, library: LibraryState, onOpen: (Work)
                         }
                     }
                 }
-            }
+            if (!wide) GalleryBar(tab, shown = showTabs && !barScroll.away, ground = effectiveRoute != "welcome", systemFoot, pick,
+                Modifier.align(Alignment.BottomCenter))
+            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = foot))
         }
     }
     if (feedback) FeedbackSheet(onDismiss = { feedback = false })
@@ -266,6 +266,16 @@ internal fun EmptyState(message: String, modifier: Modifier = Modifier, retry: (
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (retry != null) OutlinedButton(onClick = retry) { Text(stringResource(R.string.discover_retry)) }
+    }
+}
+
+/** A list with nothing in it yet says so in the middle of its page. */
+@Composable
+internal fun LazyItemScope.EmptyPlace(message: String, action: String? = null, onAction: () -> Unit = {}) {
+    Column(Modifier.fillParentMaxSize().padding(horizontal = 40.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(20.dp, BiasAlignment.Vertical(-.16f))) {
+        Text(message, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        if (action != null) Button(onClick = onAction) { Text(action) }
     }
 }
 

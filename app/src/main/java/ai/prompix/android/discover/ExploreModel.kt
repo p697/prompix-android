@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -12,11 +13,15 @@ import ai.prompix.android.data.*
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import java.io.IOException
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import java.util.UUID
@@ -31,7 +36,10 @@ internal data class Wall(
     val offline: Boolean = false,
     val refreshing: Boolean = false,
     val bundled: Boolean = false
-)
+) {
+    /** These works are kept ones and no others are on their way. */
+    val kept: Boolean get() = (offline || bundled) && !loading
+}
 
 /** A directory cover has no creator/work identifier after it has been projected into a Facet. */
 internal data class GalleryVisibility(val removed: Set<String>, val missing: Map<String, String>, val dismissed: Set<String>,
@@ -45,6 +53,10 @@ internal sealed interface WallExtras {
                     val tools: Boolean, val issue: Issue?) : WallExtras
     data class Search(val creators: List<Creator>) : WallExtras
 }
+
+/** How long the first page may stay in its frame before the works that come with the app are shown. */
+private const val STUDIO_AFTER = 2500L
+private const val HOME_SESSION = "/recommended/"
 
 internal class ExploreModel(
     private val repository: PrompixRepository,
@@ -110,7 +122,20 @@ internal class ExploreModel(
         private set
     val recommendations = LocalRecommendations.get(context)
     fun session(key: String): String = sessions.getOrPut(key) { UUID.randomUUID().toString().replace("-", "") }
-    fun rotateSession(key: String) { sessions.remove(key) }
+
+    /** Mixes the wall of a session anew. The one on screen stays until the next can take its place, pictures and all. */
+    suspend fun renew(key: String, query: FeedQuery) {
+        val fresh = UUID.randomUUID().toString().replace("-", "")
+        val chosen = interests
+        val topics = if (query.sort == "recommended") newSessionTopics(chosen) else query.interests
+        val next = query.copy(seed = fresh, interests = topics)
+        fetch(next)
+        val wall = snapshotFlow { walls[next] }.filterNotNull().first { !it.loading }
+        if (!wall.ready || wall.failed || wall.offline || wall.bundled) throw IOException("The wall could not be renewed")
+        withTimeoutOrNull(900) { warm(wall.items) }
+        if (query.sort == "recommended") prepared = chosen to topics
+        sessions[key] = fresh
+    }
 
     fun fetch(query: FeedQuery, append: Boolean = false, refresh: Boolean = false, checkpoint: WallCheckpoint? = null) {
         val old = walls[query] ?: Wall()
@@ -125,19 +150,30 @@ internal class ExploreModel(
         }
         walls[query] = old.copy(loading = true, failed = false, refreshing = refresh && !append)
         jobs[query] = viewModelScope.launch {
+            var standIn: Job? = null
             try {
                 var continuing = append
                 if (!old.ready && !append) {
                     val cached = repository.cachedFeed(query)
-                    if (cached != null && (checkpoint == null || checkpoint.release == cached.release && checkpoint.complete(cached.items))) {
-                        val display = checkpoint?.ordered(cached.items) ?:
-                            if (query.sort == "recommended") recommendations.ranked(cached.items, interests) else cached.items
-                        walls[query] = Wall(display, release = cached.release, loading = true, ready = true, offline = true)
-                    } else if (checkpoint == null || checkpoint.leadingNotice && checkpoint.release == null) {
-                        val works = repository.bundledHome(query)
-                        if (works.isNotEmpty() && (checkpoint == null || checkpoint.complete(works))) {
-                            walls[query] = Wall(works, loading = true, ready = true, bundled = true)
+                    suspend fun showCached() {
+                        val display = checkpoint?.ordered(cached!!.items) ?:
+                            if (query.sort == "recommended") recommendations.ranked(cached!!.items, interests) else cached!!.items
+                        walls[query] = Wall(display, release = cached!!.release, loading = true, ready = true, offline = true)
+                    }
+                    // A list in a fixed order hardly changes when the answer comes. One that is mixed anew does as a whole.
+                    val stays = checkpoint != null || query.seed == null
+                    if (cached != null && stays && (checkpoint == null || checkpoint.release == cached.release && checkpoint.complete(cached.items))) {
+                        showCached()
+                    } else if (checkpoint == null) {
+                        // Works that are taken away again a moment later are worse than an empty frame. They come only when
+                        // the network is late, and stay when it fails.
+                        standIn = launch {
+                            delay(STUDIO_AFTER)
+                            if (cached != null) showCached() else showStudio(query)
                         }
+                    } else if (checkpoint.leadingNotice && checkpoint.release == null) {
+                        val works = repository.bundledHome(query)
+                        if (works.isNotEmpty() && checkpoint.complete(works)) walls[query] = Wall(works, loading = true, ready = true, bundled = true)
                     }
                 }
                 var page = try {
@@ -149,6 +185,7 @@ internal class ExploreModel(
                 }
                 if (checkpoint != null && !append)
                     page = checkpoint.restorePages(page) { cursor, release -> repository.feed(query, cursor, release) }
+                standIn?.cancel()
                 val ranked = if (query.sort == "recommended") recommendations.ranked(page.items, interests) else page.items
                 val display = if (checkpoint != null && checkpoint.release == page.release) checkpoint.ordered(ranked) else ranked
                 if (!page.offline && walls[query]?.bundled == true) {
@@ -172,13 +209,31 @@ internal class ExploreModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (error: Exception) {
+                standIn?.cancel()
+                if (error is IOException && error.allowsOffline && walls[query]?.ready != true) showStudio(query)
                 val current = walls[query] ?: old
                 walls[query] = if (error !is IOException || !error.allowsOffline) {
                     Wall(failed = true)
                 } else current.copy(loading = false, failed = true, refreshing = false)
             } finally {
+                standIn?.cancel()
                 jobs.remove(query)
             }
+        }
+    }
+
+    private suspend fun showStudio(query: FeedQuery) {
+        val works = repository.bundledHome(query)
+        val now = walls[query] ?: return
+        if (works.isNotEmpty() && !now.ready) walls[query] = Wall(works, loading = now.loading, ready = true, bundled = true)
+    }
+
+    /** Has the first pictures of a page decoded before it is shown. They are found again by any cell that is not larger. */
+    suspend fun warm(works: List<Work>) = warmCovers(works.mapNotNull(Work::previewUrl))
+    suspend fun warmCovers(urls: List<String>) = coroutineScope {
+        val loader = SingletonImageLoader.get(appContext)
+        urls.distinct().take(8).forEach { url ->
+            launch { loader.execute(ImageRequest.Builder(appContext).data(url).size(540, 960).build()) }
         }
     }
 
@@ -238,9 +293,25 @@ internal class ExploreModel(
 
     fun learn(work: Work) { recommendations.record(work, LocalAction.OPENED) }
 
-    suspend fun newSessionTopics(): List<String> {
+    suspend fun newSessionTopics(chosen: Set<String> = interests): List<String> {
         val learned = if (learning) recommendations.suggestedTopics() else emptyList()
-        return (interests.sorted() + learned).distinct().take(3).sorted()
+        return (chosen.sorted() + learned).distinct().take(3).sorted()
+    }
+
+    /** The issue the visitor opened from the home page, so that its page begins with it. */
+    var openedIssue: Issue? = null
+    private var prepared: Pair<Set<String>, List<String>>? = null
+    /** The topics of the first page that was asked for early, so that it can be shown in its first frame. */
+    fun preparedTopics(): List<String>? = prepared?.takeIf { it.first == interests }?.second
+
+    /** Asks for the gallery these interests will open with, while the visitor is still choosing them. */
+    suspend fun prepareHome(chosen: Set<String>) {
+        val topics = prepared?.takeIf { it.first == chosen }?.second ?: newSessionTopics(chosen)
+        prepared = chosen to topics
+        val query = FeedQuery(sort = "recommended", interests = topics, seed = session(HOME_SESSION))
+        fetch(query)
+        val wall = snapshotFlow { walls[query] }.filterNotNull().first { it.ready || it.failed }
+        if (!wall.bundled) warm(wall.items)
     }
 
     private fun readRecent(): List<String> = try {

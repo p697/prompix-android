@@ -3,6 +3,7 @@ package ai.prompix.android.discover
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.staggeredgrid.*
@@ -16,6 +17,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import ai.prompix.android.LocalGalleryMotionEnabled
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.animation.core.snap
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
@@ -70,10 +76,36 @@ internal fun Heading(text: String, back: (() -> Unit)? = null, brand: Boolean = 
     }
 }
 
+/**
+ * One word that can be tapped, the same wherever it stands: grey paper, and ink once it is chosen. It is drawn lower than
+ * the 48dp it answers to, so rows of them need no space between them. `selected` is null where nothing can be chosen.
+ */
 @Composable
-internal fun SectionTitle(text: String, inset: Dp = GallerySpacing.page) {
-    Text(text, Modifier.padding(start = inset, end = inset, top = 16.dp, bottom = 8.dp).semantics { heading() },
-        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+internal fun WordChip(text: String, selected: Boolean? = null, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val touch = remember { MutableInteractionSource() }
+    val on by animateFloatAsState(if (selected == true) 1f else 0f, if (LocalGalleryMotionEnabled.current) tween(160) else snap(), label = "Chosen")
+    val answers = if (selected == null) Modifier.clickable(touch, null, enabled, role = Role.Button, onClick = onClick)
+        else Modifier.selectable(selected, touch, null, enabled, Role.Checkbox, onClick)
+    Box(modifier.then(answers).padding(vertical = 5.dp).gives(touch, corner = 10.dp)
+        .background(lerp(colors.surfaceContainerHigh, colors.onSurface, on), RoundedCornerShape(10.dp))
+        .heightIn(min = 38.dp).padding(horizontal = 13.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+        Text(text, style = MaterialTheme.typography.labelLarge, color = lerp(colors.onSurface, colors.surface, on),
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** A section's name and, on the same line, what can be done with the section. */
+@Composable
+internal fun SectionTitle(text: String, inset: Dp = GallerySpacing.page, action: String? = null, onAction: () -> Unit = {}) {
+    Row(Modifier.fillMaxWidth().padding(start = inset, end = inset, top = if (action == null) 16.dp else 6.dp,
+        bottom = if (action == null) 8.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(text, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        if (action != null) Box(Modifier.heightIn(min = 48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onAction)
+            .padding(start = 16.dp), contentAlignment = Alignment.CenterEnd) {
+            Text(action, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
 }
 
 /** Keep the indicator in the caller when replacing an entire scrollable category and restoring its position. */
@@ -142,6 +174,7 @@ internal fun GalleryTabs(ids: List<String>, selection: String, label: @Composabl
 @Composable
 internal fun ArtworkGrid(state: LazyStaggeredGridState = rememberLazyStaggeredGridState(),
                          content: LazyStaggeredGridScope.() -> Unit) {
+    BackToTop { state.animateScrollToItem(0) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wideText = LocalDensity.current.fontScale >= 1.5f
         val columns = when {
@@ -151,8 +184,16 @@ internal fun ArtworkGrid(state: LazyStaggeredGridState = rememberLazyStaggeredGr
                 ((if (wideText) 240.dp else 180.dp) + GallerySpacing.gap)).toInt().coerceAtLeast(2)
         }
         LazyVerticalStaggeredGrid(StaggeredGridCells.Fixed(columns), state = state, modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = GallerySpacing.wall, end = GallerySpacing.wall, top = 4.dp, bottom = 12.dp),
+            contentPadding = PaddingValues(start = GallerySpacing.wall, end = GallerySpacing.wall, top = 4.dp, bottom = 12.dp + LocalPageFoot.current),
             horizontalArrangement = Arrangement.spacedBy(GallerySpacing.gap), verticalItemSpacing = GallerySpacing.gap,
             content = content)
     }
+}
+
+/** Does what a second tap on the page's own place in the bar asks for. */
+@Composable
+internal fun BackToTop(scroll: suspend () -> Unit) {
+    val again = LocalPageAgain.current
+    var seen by remember { mutableIntStateOf(again) }
+    LaunchedEffect(again) { if (again > seen) { seen = again; scroll() } else seen = again }
 }

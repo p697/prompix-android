@@ -1,7 +1,9 @@
 package ai.prompix.android.discover
 
 import androidx.compose.foundation.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -19,8 +21,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -38,7 +42,7 @@ import coil3.compose.AsyncImage
 
 /** Home already lives inside ArtworkGrid's margin. Its rail begins directly above the first wall column. */
 @Composable
-internal fun HomeUses(uses: List<Facet>, open: (Facet, String) -> Unit, tool: () -> Unit) {
+internal fun HomeUses(uses: List<Facet>, open: (Facet, String) -> Unit, tool: () -> Unit, waiting: Boolean = false) {
     val scale = LocalDensity.current.fontScale
     val state = rememberLazyListState()
     BoxWithConstraints(Modifier.fillMaxWidth().testTag("home-uses")) {
@@ -53,10 +57,14 @@ internal fun HomeUses(uses: List<Facet>, open: (Facet, String) -> Unit, tool: ()
                 val name = facetName(facet.id, facet.name)
                 UseTile(name, facet, tile.testTag("use-${facet.id}")) { open(facet, name) }
             }
+            if (waiting) items(columns, key = { "waiting-$it" }) {
+                Spacer(tile.background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(GallerySpacing.corner)))
+            }
             // A solitary tool must not anchor the rail at its tail when the directory arrives.
-            item(key = if (uses.isEmpty()) "tool:standalone" else "tool:directory") {
-                Column(tile.clip(RoundedCornerShape(GallerySpacing.corner)).background(MaterialTheme.colorScheme.inverseSurface)
-                    .clickable(role = Role.Button, onClick = tool).padding(9.dp),
+            else item(key = if (uses.isEmpty()) "tool:standalone" else "tool:directory") {
+                val touch = remember { MutableInteractionSource() }
+                Column(tile.gives(touch).clip(RoundedCornerShape(GallerySpacing.corner)).background(MaterialTheme.colorScheme.inverseSurface)
+                    .clickable(touch, null, role = Role.Button, onClick = tool).padding(9.dp),
                     verticalArrangement = Arrangement.SpaceBetween) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Icon(Icons.Outlined.ImageSearch, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.inverseOnSurface)
@@ -73,17 +81,20 @@ internal fun HomeUses(uses: List<Facet>, open: (Facet, String) -> Unit, tool: ()
 
 @Composable
 internal fun UseTile(label: String, facet: Facet, modifier: Modifier, open: () -> Unit) {
-    var loaded by remember(facet.coverUrl) { mutableStateOf(false) }
-    Box(modifier.clip(RoundedCornerShape(GallerySpacing.corner)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
-        .clickable(role = Role.Button, onClick = open), contentAlignment = Alignment.BottomStart) {
+    val reveal = rememberReveal(facet.coverUrl)
+    val touch = remember { MutableInteractionSource() }
+    val ink = MaterialTheme.colorScheme.onSurface
+    Box(modifier.gives(touch).clip(RoundedCornerShape(GallerySpacing.corner)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+        .clickable(touch, null, role = Role.Button, onClick = open), contentAlignment = Alignment.BottomStart) {
         val url = facet.coverUrl
-        if (url != null) AsyncImage(coverThumbnail(url), null, Modifier.matchParentSize(),
-            alignment = if (facet.id == "portraits" || facet.id == "fashion") Alignment.TopCenter else Alignment.Center,
-            contentScale = ContentScale.Crop, onSuccess = { loaded = true }, onError = { loaded = false })
-        if (loaded) Spacer(Modifier.matchParentSize().background(Brush.verticalGradient(
-            0f to Color.Transparent, .32f to Color.Transparent, 1f to Color.Black.copy(alpha = .76f))))
-        Text(label, Modifier.padding(horizontal = 9.dp, vertical = 7.dp), color = if (loaded) Color.White else MaterialTheme.colorScheme.onSurface,
-            style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (url != null) AsyncImage(coverThumbnail(url), null, Modifier.matchParentSize().reveals(reveal).drawWithContent {
+            drawContent()
+            drawRect(Brush.verticalGradient(0f to Color.Transparent, .32f to Color.Transparent, 1f to Color.Black.copy(alpha = .76f)))
+        }, alignment = if (facet.id == "portraits" || facet.id == "fashion") Alignment.TopCenter else Alignment.Center,
+            contentScale = ContentScale.Crop, onSuccess = reveal::show, onError = { reveal.lost() })
+        // The name stands from the start and turns white with its picture.
+        BasicText(label, Modifier.padding(horizontal = 9.dp, vertical = 7.dp), color = { lerp(ink, Color.White, reveal.shown) },
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -94,11 +105,8 @@ internal fun DirectoryGroup(title: String, facets: List<Facet>, images: Boolean,
     val limit = if (images) columns * 2 else 10
     val shown = if (expanded) facets else facets.take(limit)
     Column(Modifier.fillMaxWidth().padding(horizontal = GallerySpacing.page)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { SectionTitle(title, inset = 0.dp) }
-            if (facets.size > limit) TextButton(onClick = { expanded = !expanded }) {
-                Text(stringResource(if (expanded) R.string.reader_less else R.string.gallery_show_all))
-            }
+        SectionTitle(title, inset = 0.dp, action = if (facets.size > limit) stringResource(if (expanded) R.string.reader_less else R.string.gallery_show_all) else null) {
+            expanded = !expanded
         }
         if (images) {
             Column(verticalArrangement = Arrangement.spacedBy(GallerySpacing.gap)) {
@@ -116,8 +124,7 @@ internal fun DirectoryGroup(title: String, facets: List<Facet>, images: Boolean,
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 shown.forEach { facet ->
                     val name = facetName(facet.id, facet.name)
-                    SuggestionChip(onClick = { open(facet, name) }, label = { Text(name) },
-                        shape = RoundedCornerShape(10.dp))
+                    WordChip(name) { open(facet, name) }
                 }
             }
         }
@@ -155,6 +162,21 @@ internal fun DirectoryLoading() {
             Row(horizontalArrangement = Arrangement.spacedBy(GallerySpacing.gap)) {
                 repeat(columns) { Spacer(Modifier.weight(1f).aspectRatio(1.25f)
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(GallerySpacing.corner))) }
+            }
+        }
+    }
+}
+
+/** Rows of a list that is on its way, where its first rows will be. */
+@Composable
+internal fun LoadingRows(count: Int) {
+    val color = MaterialTheme.colorScheme.surfaceContainerHigh
+    Column(Modifier.fillMaxWidth().clearAndSetSemantics { progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate }) {
+        repeat(count) { row ->
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                Spacer(Modifier.size(44.dp).background(color, CircleShape))
+                Spacer(Modifier.width(16.dp))
+                Spacer(Modifier.size((96 + row * 37 % 60).dp, 14.dp).background(color, CircleShape))
             }
         }
     }

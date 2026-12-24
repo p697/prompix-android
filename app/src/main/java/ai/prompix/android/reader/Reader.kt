@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
 import androidx.browser.customtabs.CustomTabsIntent
@@ -88,7 +89,7 @@ private fun openWeb(context: Context, url: String): Boolean {
 data class ReaderSnapshot(val requestedLocale: String, val work: Work)
 
 /** A work's detail, asked for by the tap that opened it, so that its words are there when the page has landed. */
-internal class EarlyDetail(val revision: String?, val locale: String, val answer: Deferred<Result<Work>>)
+internal class EarlyDetail(val revision: String?, val locale: String, val answer: Deferred<Result<Work>>, val asked: Long = SystemClock.elapsedRealtime())
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -155,8 +156,8 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
                 requestedDetailLocale = locale
                 report(ReaderSnapshot(locale, value))
             }
-            // The page takes in its words once it lies open, so that nothing is set while the sheet unfolds.
-            suspend fun landed() { flight?.let { snapshotFlow { it.up }.first { up -> !up } } }
+            // What the card knew is on its way already. The rest is set as the sheet comes to lie, not while it unfolds.
+            suspend fun landed() { flight?.let { snapshotFlow { !it.up || it.opened > .96f }.first { lies -> lies } } }
             val asked = early()?.takeIf { it.locale == locale && it.revision == revision }
             try {
                 if (detail == null || requestedDetailLocale != locale) {
@@ -189,6 +190,8 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
     val metadata = remember(media, appLocale) { readingMetadata(media, appLocale) }
     val ready = detail != null && !removed
     val prompt = selected?.text ?: detail?.prompt.orEmpty()
+    // The card brings the opening of the prompt, which stands until the whole of it has come.
+    val opening = if (ready || selected != null) "" else work.excerpt
     val template = remember(selected, media, prompt) {
         selected?.template ?: if (selected == null) {
             val variables = media.variables.filter { it.key.isNotEmpty() && prompt.contains(it.key) }
@@ -196,7 +199,7 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
             if (variables.isEmpty()) null else FilledTemplate(prompt, variables, emptyMap())
         } else null
     }
-    val script = remember(prompt) { Script.of(prompt) }
+    val script = remember(prompt, opening) { Script.of(prompt.ifEmpty { opening }) }
     val saved = library.works.any { it.id == work.id }
     var sheet by rememberSaveable { mutableStateOf<String?>(null) }
     var menu by remember { mutableStateOf(false) }
@@ -234,6 +237,25 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
         writeToken = UUID.randomUUID().toString()
         sheet = "editor"
     }
+    // The buttons look and answer the same from the first frame. What needs the whole work is done as soon as it is here.
+    var queued by remember { mutableStateOf<String?>(null) }
+    fun act(what: String) {
+        if (!ready) { queued = what; return }
+        when (what) {
+            "save" -> if (saved) sheet = "decks" else change { detail?.let { repo.save(it); LocalRecommendations.get(context).record(it, LocalAction.SAVED) } }
+            "edit" -> if (prompt.isNotBlank() || selected != null) editor(false)
+            "copy" -> if (prompt.isNotBlank() && copyPrompt(context, prompt, selected != null)) {
+                copyAcknowledgement++
+                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                LocalRecommendations.get(context).record(media, LocalAction.COPIED)
+                activity?.let { scope.launch { PlayReview.afterDetailCopy(it) } }
+            }
+        }
+    }
+    LaunchedEffect(ready, loadFailure) {
+        if (ready) queued?.let(::act)
+        if (ready || loadFailure) queued = null
+    }
     LaunchedEffect(copyAcknowledgement) {
         if (copyAcknowledgement > 0) {
             delay(1600)
@@ -250,9 +272,7 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
         title = media.title, onBack = onBack, snackbar = snackbar,
         actions = { buttons ->
             if (!removed) {
-                IconButton(colors = buttons, enabled = ready && !busy, onClick = {
-                    if (saved) sheet = "decks" else change { detail?.let { repo.save(it); LocalRecommendations.get(context).record(it, LocalAction.SAVED) } }
-                }) { Icon(if (saved) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
+                IconButton(colors = buttons, onClick = { act("save") }) { Icon(if (saved) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
                     stringResource(if (saved) R.string.reader_collections else R.string.reader_save)) }
                 IconButton(colors = buttons, onClick = {
                     val share = media.shareUrl.takeIf { safeWeb(it) != null } ?: media.title
@@ -273,17 +293,10 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
         bottomBar = {
             if (!removed) ReaderActions(
                 editingVersion = selected != null, copied = copyAcknowledgement > 0,
-                editEnabled = ready && (prompt.isNotBlank() || selected != null),
-                copyEnabled = ready && prompt.isNotBlank(), compact = actionScroll.compact,
-                onEdit = { editor(false) },
-                onCopy = {
-                    if (copyPrompt(context, prompt, selected != null)) {
-                        copyAcknowledgement++
-                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                        LocalRecommendations.get(context).record(media, LocalAction.COPIED)
-                        activity?.let { scope.launch { PlayReview.afterDetailCopy(it) } }
-                    }
-                }
+                editEnabled = !ready || prompt.isNotBlank() || selected != null,
+                copyEnabled = !ready || prompt.isNotBlank(), compact = actionScroll.compact,
+                onEdit = { act("edit") },
+                onCopy = { act("copy") }
             )
         }
     ) { insets, letter ->
@@ -335,7 +348,7 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         PageText(stringResource(R.string.reader_prompt), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, fontFamily = FontFamily.Monospace)
                         if (selected == null) Box {
-                            TextButton(enabled = ready, onClick = { languagesOpen = true }) {
+                            TextButton(onClick = { if (ready) languagesOpen = true }) {
                                 ReaderLanguageLabel(loadedLocale ?: locale, locale)
                                 Icon(Icons.Filled.ArrowDropDown, null, Modifier.pagePiece())
                             }
@@ -344,44 +357,49 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
                                     DropdownMenuItem({ Text(languageName(code)) }, onClick = { languageOverride = code; languagesOpen = false; attempt++ })
                                 }
                             } }
-                        } else TextButton(enabled = ready, onClick = { sheet = "version-actions" }) { PageText(stringResource(R.string.reader_manage)) }
+                        } else TextButton(onClick = { sheet = "version-actions" }) { PageText(stringResource(R.string.reader_manage)) }
                     }
-                    if (!ready) {
-                        if (loadFailure) TextButton(onClick = { attempt++ }) { PageText(stringResource(R.string.reader_retry_load)) }
-                        else ReaderPromptPlaceholder(if (contentLocale(appLocale).substringBefore('-') in listOf("zh", "ja", "ko")) Script.Han else Script.Latin)
-                    } else {
-                        if (versions.isNotEmpty()) LazyRow(Modifier.pagePiece(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            item { FilterChip(selected == null, { selectedId = null }, { Text(stringResource(R.string.reader_original)) }) }
-                            items(versions, key = { it.id }) { version ->
-                                FilterChip(selected?.id == version.id, { selectedId = version.id }, { Text(version.name.ifBlank { stringResource(R.string.reader_version) }) })
-                            }
-                            item { AssistChip({ editor(true) }, { Text(stringResource(R.string.reader_new_version)) }) }
+                    if (versions.isNotEmpty()) LazyRow(Modifier.pagePiece(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        item { FilterChip(selected == null, { selectedId = null }, { Text(stringResource(R.string.reader_original)) }) }
+                        items(versions, key = { it.id }) { version ->
+                            FilterChip(selected?.id == version.id, { selectedId = version.id }, { Text(version.name.ifBlank { stringResource(R.string.reader_version) }) })
                         }
-                        if (selected == null && media.shots.isNotEmpty() && media.variables.isEmpty() && (loadedLocale == "original" || prompt == media.originalPrompt)) {
+                        item { AssistChip({ if (ready) editor(true) }, { Text(stringResource(R.string.reader_new_version)) }) }
+                    }
+                    if (ready || prompt.isNotEmpty() || opening.isNotEmpty()) {
+                        if (ready && selected == null && media.shots.isNotEmpty() && media.variables.isEmpty() && (loadedLocale == "original" || prompt == media.originalPrompt)) {
                             media.shots.forEach { shot ->
                                 PageText(shot.time, style = MaterialTheme.typography.labelMedium, fontFamily = FontFamily.Monospace)
                                 SelectionContainer { PageText(shot.text, style = readerPromptStyle(script)) }
                             }
                         } else {
                             SelectionContainer {
-                                PageText(remember(prompt) { promptText(prompt) }, style = readerPromptStyle(script),
+                                // One text for the opening and the whole, so that its first letters stay where they are.
+                                PageText(remember(prompt, opening) { promptText(prompt.ifEmpty { opening }) }, style = readerPromptStyle(script),
                                     maxLines = if (expanded) Int.MAX_VALUE else 8, overflow = TextOverflow.Ellipsis,
                                     onTextLayout = { if (!expanded) folded = it.hasVisualOverflow })
                             }
-                            if (folded || expanded) TextButton(onClick = { expanded = !expanded }) {
+                            if (ready && (folded || expanded)) TextButton(onClick = { expanded = !expanded },
+                                contentPadding = PaddingValues(vertical = 8.dp)) {
                                 PageText(stringResource(if (expanded) R.string.reader_less else R.string.reader_read_more))
                             }
                         }
+                    }
+                    if (!ready) {
+                        if (loadFailure) TextButton(onClick = { attempt++ }) { PageText(stringResource(R.string.reader_retry_load)) }
+                        else if (prompt.isEmpty() && opening.isEmpty())
+                            ReaderPromptPlaceholder(if (contentLocale(appLocale).substringBefore('-') in listOf("zh", "ja", "ko")) Script.Han else Script.Latin)
+                    } else {
                         if (template != null)
                             OutlinedButton(onClick = { sheet = "blank" }, modifier = Modifier.pagePiece(grows = true)) { Text(stringResource(R.string.reader_fill)) }
                         val taggedFacets = metadata.facets.isNotEmpty()
                         val tags = if (taggedFacets) metadata.facets else media.tags.filter(String::isNotBlank).distinct().take(4)
-                        if (tags.isNotEmpty()) LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (tags.isNotEmpty()) LazyRow(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                             items(tags, key = { it }) { tag ->
                                 val name = facetName(tag, tag)
-                                PageText(name, modifier = Modifier.widthIn(min = 48.dp).heightIn(min = 48.dp)
+                                PageText(name, modifier = Modifier.heightIn(min = 48.dp)
                                     .clickable(role = androidx.compose.ui.semantics.Role.Button) { filter(if (taggedFacets) "facet" else "tag", tag, name) }
-                                    .wrapContentHeight().padding(end = 6.dp),
+                                    .wrapContentHeight(),
                                     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }

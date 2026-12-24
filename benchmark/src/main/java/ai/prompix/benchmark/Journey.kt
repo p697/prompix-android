@@ -60,11 +60,14 @@ internal fun MacrobenchmarkScope.gallery() {
 private fun MacrobenchmarkScope.waitForCard(settled: Boolean): CardTarget {
     val deadline = SystemClock.uptimeMillis() + timeout
     var previous: CardTarget? = null
+    var still = 0
     do {
         val candidate = try { visibleCard(awayFromChrome = settled) } catch (_: StaleObjectException) { null }
         if (candidate != null) {
             val unchanged = previous != null && candidate.title == previous.title && candidate.visibleArt == previous.visibleArt
-            if (!settled || unchanged) return candidate
+            // Bounds reach accessibility late. A tap on a wall that still glides only stops it.
+            still = if (unchanged) still + 1 else 0
+            if (!settled || still >= 4) return candidate
         }
         previous = candidate
         SystemClock.sleep(120)

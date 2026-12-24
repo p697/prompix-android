@@ -134,6 +134,9 @@ class LetterPageTest {
         compose.runOnIdle { assertTrue(list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 100) }
     }
 
+    /** The letters are printed off the main thread, so time has to pass there too. */
+    private fun pass(millis: Int) = repeat(millis / 32) { compose.mainClock.advanceTimeBy(32); Thread.sleep(8) }
+
     @Test fun wordsAreCompleteWhileTheirLettersFlyAndATouchSetsThemAtOnce() {
         val picture = Bitmap.createBitmap(60, 80, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.RED) }.asImage()
         val flight = LetterFlight(ArtworkPlaces()).apply { takeOff(ArtworkKey("wall", "letter"), Rect(40f, 700f, 240f, 960f), picture) }
@@ -141,7 +144,7 @@ class LetterPageTest {
         show(flight = flight)
         // Its own desk would drive it; here it lands at once.
         compose.runOnUiThread { assertTrue(page.wordFlight.busy); flight.end() }
-        compose.mainClock.advanceTimeBy(300)
+        pass(300)
         compose.onNodeWithText(blue.title).assertExists()
         compose.onNodeWithText("Paragraph 0").assertExists()
         compose.runOnUiThread { assertTrue(page.wordFlight.busy) }
@@ -156,7 +159,7 @@ class LetterPageTest {
         compose.mainClock.autoAdvance = false
         show(flight = flight)
         compose.runOnUiThread { flight.end() }
-        compose.mainClock.advanceTimeBy(2_500)
+        pass(2_500)
         compose.runOnUiThread { assertFalse(page.wordFlight.busy) }
     }
 }
