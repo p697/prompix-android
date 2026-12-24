@@ -4,6 +4,8 @@
 
 Scroll the wall a little, then record the screen while opening today's issue, a category, a creator and the settings, and while returning from each. Go through the frames one by one: the artworks of the wall stay where they are until they have faded, and are back in the same place from the first frame of the return, while the tab bar fades with them. Repeat from Search and Saved, and at a width of 720 dp or more, where the tabs are a rail. [Section changes](../app/src/androidTest/java/ai/prompix/android/discover/SectionChangeTest.kt)
 
+Before this was repaired, both pages dropped by half the height of the bar, 105 px on an API 35 emulator (1080 × 2400), when a daily issue opened, and rose by as much on return. On that emulator, on 24 December 2026, no artwork of the wall moved in the recorded frames of any of these changes. The startup and journey profiles were collected there from the same code: 22,301 startup rules and 31,181 in the combined baseline, 710 of them for the letter.
+
 ## The letter: opening and closing a work
 
 A phone held upright shows a work as a sheet of paper: its picture folds open into its words, and folds back onto its card. Record the screen and look at the frames one by one, since the settled pages look alike whatever happened between them.
