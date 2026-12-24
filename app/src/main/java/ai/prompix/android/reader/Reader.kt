@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -33,7 +32,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.net.toUri
@@ -43,17 +41,28 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ai.prompix.android.discover.facetName
 import ai.prompix.android.discover.LocalRecommendations
 import ai.prompix.android.discover.LocalAction
 import ai.prompix.android.review.PlayReview
+import ai.prompix.android.LocalGalleryTwoPane
 import ai.prompix.android.R
+import ai.prompix.android.letter.GroundColours
+import ai.prompix.android.letter.LetterPage
+import ai.prompix.android.letter.LocalLetterFlight
+import ai.prompix.android.letter.PageText
+import ai.prompix.android.letter.ReaderColours
+import ai.prompix.android.letter.pagePiece
+import ai.prompix.android.letter.rememberLetterPage
 import ai.prompix.android.data.*
 import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 internal fun copyPrompt(context: Context, text: String, personal: Boolean = false): Boolean {
@@ -78,17 +87,21 @@ private fun openWeb(context: Context, url: String): Boolean {
 
 data class ReaderSnapshot(val requestedLocale: String, val work: Work)
 
+/** A work's detail, asked for by the tap that opened it, so that its words are there when the page has landed. */
+internal class EarlyDetail(val revision: String?, val locale: String, val answer: Deferred<Result<Work>>)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Reader(work: Work, repository: PrompixRepository, library: LibraryState, onBack: () -> Unit, onOpen: (Work) -> Unit,
-           initialVersionId: String? = null, initialDetail: ReaderSnapshot? = null, onResolved: (ReaderSnapshot?) -> Unit = {}) {
-    key(work.id) { WorkReader(work, repository, library, onBack, onOpen, initialVersionId, initialDetail, onResolved) }
+internal fun Reader(work: Work, repository: PrompixRepository, library: LibraryState, onBack: () -> Unit, onOpen: (Work) -> Unit,
+           initialVersionId: String? = null, initialDetail: ReaderSnapshot? = null, onResolved: (ReaderSnapshot?) -> Unit = {},
+           early: () -> EarlyDetail? = { null }) {
+    key(work.id) { WorkReader(work, repository, library, onBack, onOpen, initialVersionId, initialDetail, onResolved, early) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryState, onBack: () -> Unit, onOpen: (Work) -> Unit, initialVersionId: String?,
-                       initialDetail: ReaderSnapshot?, onResolved: (ReaderSnapshot?) -> Unit) {
+                       initialDetail: ReaderSnapshot?, onResolved: (ReaderSnapshot?) -> Unit, early: () -> EarlyDetail?) {
     val context = LocalContext.current
     val activity = LocalActivity.current as? ComponentActivity
     val scope = rememberCoroutineScope()
@@ -97,6 +110,7 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
     val locale = languageOverride ?: contentLocale(appLocale)
     var attempt by remember { mutableIntStateOf(0) }
     val report by rememberUpdatedState(onResolved)
+    val flight = LocalLetterFlight.current
     val versions = library.versions.filter { it.workId == work.id }
     var selectedId by rememberSaveable { mutableStateOf(initialVersionId) }
     val selected = versions.firstOrNull { it.id == selectedId }
@@ -141,11 +155,16 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
                 requestedDetailLocale = locale
                 report(ReaderSnapshot(locale, value))
             }
+            // The page takes in its words once it lies open, so that nothing is set while the sheet unfolds.
+            suspend fun landed() { flight?.let { snapshotFlow { it.up }.first { up -> !up } } }
+            val asked = early()?.takeIf { it.locale == locale && it.revision == revision }
             try {
                 if (detail == null || requestedDetailLocale != locale) {
-                    repo.cachedDetail(work.id, revision, locale)?.let(::resolve)
+                    repo.cachedDetail(work.id, revision, locale)?.let { landed(); resolve(it) }
                 }
-                resolve(repo.detail(work.id, revision, locale))
+                val latest = asked?.answer?.await()?.getOrThrow() ?: repo.detail(work.id, revision, locale)
+                landed()
+                resolve(latest)
             } catch (e: CancellationException) { throw e }
               catch (e: ContentUnavailable) {
                 if (e.status in listOf(404, 410)) { gone = true; detail = null; report(null) } else loadFailure = true
@@ -177,6 +196,7 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
             if (variables.isEmpty()) null else FilledTemplate(prompt, variables, emptyMap())
         } else null
     }
+    val script = remember(prompt) { Script.of(prompt) }
     val saved = library.works.any { it.id == work.id }
     var sheet by rememberSaveable { mutableStateOf<String?>(null) }
     var menu by remember { mutableStateOf(false) }
@@ -222,10 +242,11 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
     }
     val state = rememberLazyListState()
     val actionScroll = rememberReaderActionScroll(state)
-    var coverHeight by remember(work.id) { mutableIntStateOf(0) }
     val creator = media.creator
-    ReaderScaffold(
-        state = state, coverHeight = coverHeight, hasArtwork = !removed && (!artwork.imageUrl.isNullOrBlank() || artwork.images.any(String::isNotBlank)),
+    // Beside the gallery a work keeps the app's own paper. Alone, it lies on a colour of its picture.
+    val page = if (LocalGalleryTwoPane.current) null else rememberLetterPage(work, ready)
+    GroundColours(page) { ReaderScaffold(
+        state = state, page = page, hasArtwork = !removed && (!artwork.imageUrl.isNullOrBlank() || artwork.images.any(String::isNotBlank)),
         title = media.title, onBack = onBack, snackbar = snackbar,
         actions = { buttons ->
             if (!removed) {
@@ -240,12 +261,12 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
                 }) { Icon(Icons.Filled.Share, stringResource(R.string.reader_share)) }
                 Box {
                     IconButton(colors = buttons, onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.reader_options)) }
-                    DropdownMenu(menu, { menu = false }) {
+                    ReaderColours { DropdownMenu(menu, { menu = false }) {
                         DropdownMenuItem({ Text(stringResource(R.string.reader_report)) }, onClick = { menu = false; sheet = "feedback" })
                         if (ready) DropdownMenuItem({ Text(stringResource(R.string.reader_collections)) }, onClick = { menu = false; sheet = "decks" })
                         if (creator != null) DropdownMenuItem({ Text(stringResource(R.string.reader_hide_creator)) },
                             onClick = { menu = false; sheet = "hide" })
-                    }
+                    } }
                 }
             }
         },
@@ -265,7 +286,7 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
                 }
             )
         }
-    ) { insets ->
+    ) { insets, letter ->
         if (removed) {
             Box(Modifier.fillMaxSize().padding(insets), contentAlignment = Alignment.Center) {
                 Text(stringResource(R.string.reader_unavailable), Modifier.padding(24.dp), style = MaterialTheme.typography.titleLarge)
@@ -276,22 +297,22 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
                 if (loadFailure) TextButton(onClick = { attempt++ }) { Text(stringResource(R.string.reader_retry_load)) }
                 else CircularProgressIndicator()
             }
-        } else ReaderLayout(artwork, state, Modifier.fillMaxSize().padding(insets).nestedScroll(actionScroll), ready,
-            onRetry = if (loadFailure) ({ attempt++ }) else null, onCoverMeasured = { coverHeight = it }, hasVersionRow = versions.isNotEmpty(), entranceTitle = openingTitle ?: entrance.title.take(512), title = {
-            Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        } else ReaderLayout(artwork, state, Modifier.fillMaxSize().then(if (letter) Modifier else Modifier.padding(insets)).nestedScroll(actionScroll), ready,
+            onRetry = if (loadFailure) ({ attempt++ }) else null, page = page.takeIf { letter }, foot = insets.calculateBottomPadding(), hasVersionRow = versions.isNotEmpty(), entranceTitle = openingTitle ?: entrance.title.take(512), title = {
+            Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = TITLE_TOP)) {
                 val model = modelLabel(media.model, media.modelFamily)
                 val generic = if (model == null) genericModelLabel(media.model) else null
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (model != null) Text(model, modifier = Modifier.clickable(role = androidx.compose.ui.semantics.Role.Button) {
+                    if (model != null) PageText(model, modifier = Modifier.clickable(role = androidx.compose.ui.semantics.Role.Button) {
                         if (modelLabel(media.model, null) != null) filter("model", media.model, model)
                         else media.modelFamily?.let { filter("modelFamily", it, model) }
                     }.heightIn(min = 48.dp).wrapContentHeight(), style = MaterialTheme.typography.labelMedium,
                         fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-                    if (generic != null) Text(stringResource(generic), modifier = Modifier.align(Alignment.CenterVertically),
+                    if (generic != null) PageText(stringResource(generic), modifier = Modifier.align(Alignment.CenterVertically),
                         style = MaterialTheme.typography.labelMedium, fontFamily = FontFamily.Monospace,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (metadata.parameters.isNotEmpty()) Text(metadata.parameters.joinToString(" · "),
+                    if (metadata.parameters.isNotEmpty()) PageText(metadata.parameters.joinToString(" · "),
                         modifier = Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.labelMedium,
                         fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (model == null && generic == null && metadata.parameters.isEmpty()) {
@@ -301,36 +322,35 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
                             "game" -> R.string.discover_game
                             else -> R.string.reader_information
                         }
-                        Text(stringResource(kind), style = MaterialTheme.typography.labelMedium,
+                        PageText(stringResource(kind), style = MaterialTheme.typography.labelMedium,
                             fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                Text(media.title, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.SemiBold)
+                PageText(media.title, modifier = Modifier.semantics { heading() }, style = readerTitleStyle(media.title))
             }
         }) {
             item("prompt") {
                 Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(R.string.reader_prompt), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, fontFamily = FontFamily.Monospace)
+                        PageText(stringResource(R.string.reader_prompt), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, fontFamily = FontFamily.Monospace)
                         if (selected == null) Box {
                             TextButton(enabled = ready, onClick = { languagesOpen = true }) {
                                 ReaderLanguageLabel(loadedLocale ?: locale, locale)
-                                Icon(Icons.Filled.ArrowDropDown, null)
+                                Icon(Icons.Filled.ArrowDropDown, null, Modifier.pagePiece())
                             }
-                            DropdownMenu(languagesOpen, { languagesOpen = false }) {
+                            ReaderColours { DropdownMenu(languagesOpen, { languagesOpen = false }) {
                                 (listOf("original") + media.languages + (loadedLocale ?: locale)).distinct().forEach { code ->
                                     DropdownMenuItem({ Text(languageName(code)) }, onClick = { languageOverride = code; languagesOpen = false; attempt++ })
                                 }
-                            }
-                        } else TextButton(enabled = ready, onClick = { sheet = "version-actions" }) { Text(stringResource(R.string.reader_manage)) }
+                            } }
+                        } else TextButton(enabled = ready, onClick = { sheet = "version-actions" }) { PageText(stringResource(R.string.reader_manage)) }
                     }
                     if (!ready) {
-                        if (loadFailure) TextButton(onClick = { attempt++ }) { Text(stringResource(R.string.reader_retry_load)) }
-                        else ReaderPromptPlaceholder()
+                        if (loadFailure) TextButton(onClick = { attempt++ }) { PageText(stringResource(R.string.reader_retry_load)) }
+                        else ReaderPromptPlaceholder(if (contentLocale(appLocale).substringBefore('-') in listOf("zh", "ja", "ko")) Script.Han else Script.Latin)
                     } else {
-                        if (versions.isNotEmpty()) LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (versions.isNotEmpty()) LazyRow(Modifier.pagePiece(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             item { FilterChip(selected == null, { selectedId = null }, { Text(stringResource(R.string.reader_original)) }) }
                             items(versions, key = { it.id }) { version ->
                                 FilterChip(selected?.id == version.id, { selectedId = version.id }, { Text(version.name.ifBlank { stringResource(R.string.reader_version) }) })
@@ -339,27 +359,27 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
                         }
                         if (selected == null && media.shots.isNotEmpty() && media.variables.isEmpty() && (loadedLocale == "original" || prompt == media.originalPrompt)) {
                             media.shots.forEach { shot ->
-                                Text(shot.time, style = MaterialTheme.typography.labelMedium, fontFamily = FontFamily.Monospace)
-                                SelectionContainer { Text(shot.text, style = readerPromptStyle()) }
+                                PageText(shot.time, style = MaterialTheme.typography.labelMedium, fontFamily = FontFamily.Monospace)
+                                SelectionContainer { PageText(shot.text, style = readerPromptStyle(script)) }
                             }
                         } else {
                             SelectionContainer {
-                                Text(remember(prompt) { promptText(prompt) }, style = readerPromptStyle(),
+                                PageText(remember(prompt) { promptText(prompt) }, style = readerPromptStyle(script),
                                     maxLines = if (expanded) Int.MAX_VALUE else 8, overflow = TextOverflow.Ellipsis,
                                     onTextLayout = { if (!expanded) folded = it.hasVisualOverflow })
                             }
                             if (folded || expanded) TextButton(onClick = { expanded = !expanded }) {
-                                Text(stringResource(if (expanded) R.string.reader_less else R.string.reader_read_more))
+                                PageText(stringResource(if (expanded) R.string.reader_less else R.string.reader_read_more))
                             }
                         }
                         if (template != null)
-                            OutlinedButton(onClick = { sheet = "blank" }) { Text(stringResource(R.string.reader_fill)) }
+                            OutlinedButton(onClick = { sheet = "blank" }, modifier = Modifier.pagePiece(grows = true)) { Text(stringResource(R.string.reader_fill)) }
                         val taggedFacets = metadata.facets.isNotEmpty()
                         val tags = if (taggedFacets) metadata.facets else media.tags.filter(String::isNotBlank).distinct().take(4)
                         if (tags.isNotEmpty()) LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             items(tags, key = { it }) { tag ->
                                 val name = facetName(tag, tag)
-                                Text(name, modifier = Modifier.widthIn(min = 48.dp).heightIn(min = 48.dp)
+                                PageText(name, modifier = Modifier.widthIn(min = 48.dp).heightIn(min = 48.dp)
                                     .clickable(role = androidx.compose.ui.semantics.Role.Button) { filter(if (taggedFacets) "facet" else "tag", tag, name) }
                                     .wrapContentHeight().padding(end = 6.dp),
                                     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -367,39 +387,39 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
                         }
                         val playUrl = media.demoUrl
                         if (playUrl != null && safeWeb(playUrl) != null) TextButton(onClick = { openWeb(context, playUrl) }) {
-                            Text(stringResource(R.string.reader_open_demo)); Icon(Icons.Filled.OpenInNew, null)
+                            PageText(stringResource(R.string.reader_open_demo)); Icon(Icons.Filled.OpenInNew, null, Modifier.pagePiece())
                         }
                     }
                 }
             }
             if (ready) {
                 if (loadFailure) item("retry") { TextButton(onClick = { attempt++ }, modifier = Modifier.padding(horizontal = 12.dp)) {
-                    Text(stringResource(R.string.reader_retry_load))
+                    PageText(stringResource(R.string.reader_retry_load))
                 } }
                 item("attribution") {
-                    HorizontalDivider(Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp))
+                    HorizontalDivider(Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp).pagePiece())
                     ReaderDisclosure(metadata.credit, info) { info = !info }
                     if (info) Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         media.license?.let { license ->
-                            Text(if (license == "Source-author-rights" || license == "X-API-Terms")
+                            PageText(if (license == "Source-author-rights" || license == "X-API-Terms")
                                 stringResource(R.string.reader_creator_rights) else license,
                                 style = MaterialTheme.typography.bodySmall)
                         }
                         metadata.published?.let { date ->
-                            Text(stringResource(R.string.reader_published, date), style = MaterialTheme.typography.bodySmall)
+                            PageText(stringResource(R.string.reader_published, date), style = MaterialTheme.typography.bodySmall)
                         }
-                        Text(stringResource(if (loadedLocale == "original") R.string.reader_original_text else R.string.reader_translation),
+                        PageText(stringResource(if (loadedLocale == "original") R.string.reader_original_text else R.string.reader_translation),
                             style = MaterialTheme.typography.bodySmall)
                         val source = metadata.source
-                        if (source != null && safeWeb(source) != null) TextButton(onClick = { openWeb(context, source) }) { Text(stringResource(R.string.reader_source)) }
+                        if (source != null && safeWeb(source) != null) TextButton(onClick = { openWeb(context, source) }) { PageText(stringResource(R.string.reader_source)) }
                         if (creator != null) {
-                            TextButton(onClick = { filter("creator", creator.id, creator.name) }) { Text(creator.name) }
+                            TextButton(onClick = { filter("creator", creator.id, creator.name) }) { PageText(creator.name) }
                             val following = library.creators.any { it.id == creator.id }
                             TextButton(enabled = !busy, onClick = { change { repo.saveCreator(creator, !following) } }) {
-                                Text(stringResource(if (following) R.string.reader_unsave_creator else R.string.reader_save_creator))
+                                PageText(stringResource(if (following) R.string.reader_unsave_creator else R.string.reader_save_creator))
                             }
                         }
-                        TextButton(onClick = { sheet = "feedback" }) { Text(stringResource(R.string.reader_report)) }
+                        TextButton(onClick = { sheet = "feedback" }) { PageText(stringResource(R.string.reader_report)) }
                     }
                 }
                 item("related") {
@@ -407,7 +427,7 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
                 }
             }
         }
-    }
+    } }
     if (removed) return
     val actual = detail
     when (sheet) {
@@ -455,9 +475,12 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
     }
 }
 
+/** Room between a picture and the line of facts, whose touch target adds its own. */
+internal val TITLE_TOP = 8.dp
+
 @Composable
 internal fun ReaderLayout(work: Work, state: LazyListState, modifier: Modifier, detailReady: Boolean,
-                          onRetry: (() -> Unit)?, onCoverMeasured: (Int) -> Unit = {}, hasVersionRow: Boolean = false, entranceTitle: String = work.title, title: @Composable () -> Unit, content: LazyListScope.() -> Unit) {
+                          onRetry: (() -> Unit)?, page: LetterPage? = null, foot: Dp = 0.dp, hasVersionRow: Boolean = false, entranceTitle: String = work.title, title: @Composable () -> Unit, content: LazyListScope.() -> Unit) {
     val hasMedia = work.hasArtwork
     val restoringPosition = remember(state) { state.firstVisibleItemIndex != 0 || state.firstVisibleItemScrollOffset != 0 }
     // A one-row loading list would clamp a restored position before the real rows exist.
@@ -468,6 +491,10 @@ internal fun ReaderLayout(work: Work, state: LazyListState, modifier: Modifier, 
         }
         return
     }
+    if (page != null) {
+        ReaderSheet(work, page, state, modifier, foot, entranceTitle, title, content)
+        return
+    }
     BoxWithConstraints(modifier) {
         val besideText = hasMedia && maxWidth >= 540.dp && maxWidth >= maxHeight * 0.8f
         val viewportHeight = maxHeight
@@ -475,7 +502,7 @@ internal fun ReaderLayout(work: Work, state: LazyListState, modifier: Modifier, 
             val width = minOf(maxWidth * .4f, viewportHeight * work.mediaRatio)
             Row(Modifier.fillMaxSize()) {
                 Box(Modifier.width(width).padding(start = 16.dp, top = 12.dp, bottom = 12.dp)) {
-                    WorkMedia(work, viewportHeight - 24.dp)
+                    PictureFrame(work, viewportHeight - 24.dp)
                 }
                 LazyColumn(state = state, modifier = Modifier.weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {
                     item("heading") { title() }
@@ -493,19 +520,18 @@ internal fun ReaderLayout(work: Work, state: LazyListState, modifier: Modifier, 
             val measure = rememberTextMeasurer()
             val density = LocalDensity.current
             val headingWidth = with(density) { (maxWidth - 40.dp).roundToPx().coerceAtLeast(1) }
-            val style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold)
+            val style = readerTitleStyle(entranceTitle)
             val titleHeight = with(density) {
                 measure.measure(entranceTitle, style, constraints = Constraints(maxWidth = headingWidth)).size.height.toDp()
             }
             val minimum = minOf(112.dp, viewportHeight * .22f)
-            val portraitLimit = (viewportHeight - promptSpace - 16.dp - 48.dp - 6.dp - titleHeight)
+            val portraitLimit = (viewportHeight - promptSpace - TITLE_TOP - 48.dp - titleHeight)
                 .coerceIn(minimum, coverHeight)
             LazyColumn(state = state, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
                 // The first key is stable when a card gains artwork from its detail response.
                 item("heading") {
                     Column {
-                        if (hasMedia) WorkMedia(work, if (compactPortrait) portraitLimit else coverHeight,
-                            fillPortrait = compactPortrait, modifier = Modifier.onSizeChanged { onCoverMeasured(it.height) })
+                        if (hasMedia) PictureFrame(work, if (compactPortrait) portraitLimit else coverHeight, fillPortrait = compactPortrait)
                         title()
                     }
                 }
@@ -535,7 +561,7 @@ private fun ReaderLanguageLabel(applied: String, requested: String) {
         maxOf(measure.measure(requestedName, style).size.width,
             measure.measure(original, style).size.width, measure.measure(text, style).size.width).toDp()
     }
-    Text(text, Modifier.widthIn(min = width), maxLines = 1, overflow = TextOverflow.Ellipsis,
+    PageText(text, Modifier.widthIn(min = width), maxLines = 1, overflow = TextOverflow.Ellipsis,
         textAlign = androidx.compose.ui.text.style.TextAlign.End)
 }
 

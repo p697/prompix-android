@@ -3,8 +3,6 @@ package ai.prompix.android
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -13,32 +11,40 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.toSize
 import coil3.Image
 import coil3.compose.asPainter
-import androidx.compose.ui.Modifier
-import androidx.navigation3.ui.LocalNavAnimatedContentScope
 
 internal val LocalGalleryTwoPane = staticCompositionLocalOf { false }
 internal val LocalGalleryMotionEnabled = staticCompositionLocalOf { true }
 internal val LocalArtworkSourcesEnabled = staticCompositionLocalOf { true }
 internal val LocalGalleryBackEnabled = staticCompositionLocalOf { true }
 
-@OptIn(ExperimentalSharedTransitionApi::class)
+/** What the artwork of one navigation entry needs to leave for a reader and to be found again. */
 internal data class ArtworkNavigation(
-    val scope: SharedTransitionScope,
     val entry: String,
     val sourceEntry: String?,
     val posters: ArtworkPosters? = null,
+    val places: ArtworkPlaces? = null,
     val openFrom: (String, () -> Unit) -> Unit,
 )
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 internal val LocalArtworkNavigation = staticCompositionLocalOf<ArtworkNavigation?> { null }
-private data class ArtworkKey(val from: String, val workId: String)
+internal data class ArtworkKey(val from: String, val workId: String)
 
 /** The latest visible decoded thumbnail, shared only inside this activity. */
 internal class ArtworkPosters {
@@ -58,7 +64,28 @@ internal class ArtworkPosters {
     }
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class)
+/** Where the artwork of the composed entries lies in the window, and which of it is out in a reader's hand. */
+internal class ArtworkPlaces {
+    internal class Seat { var coordinates: LayoutCoordinates? = null; var image: Image? = null }
+    private val seats = HashMap<ArtworkKey, Seat>()
+    private val away = mutableStateMapOf<ArtworkKey, Unit>()
+
+    fun add(key: ArtworkKey, seat: Seat) { seats[key] = seat }
+    fun remove(key: ArtworkKey, seat: Seat) { if (seats[key] === seat) seats.remove(key) }
+    fun take(key: ArtworkKey) { away[key] = Unit }
+    fun putBack(key: ArtworkKey) { away.remove(key) }
+    fun isAway(key: ArtworkKey): Boolean = key in away
+
+    /** The whole artwork in root coordinates while any of it can be seen. */
+    fun find(key: ArtworkKey): Rect? {
+        val coordinates = seats[key]?.coordinates?.takeIf { it.isAttached } ?: return null
+        val seen = coordinates.boundsInRoot()
+        if (seen.width < 1f || seen.height < 1f) return null
+        return Rect(coordinates.positionInRoot(), coordinates.size.toSize())
+    }
+    fun image(key: ArtworkKey): Image? = seats[key]?.image
+}
+
 @Composable
 internal fun artworkPlaceholder(id: String, source: Boolean): Painter? {
     val navigation = LocalArtworkNavigation.current ?: return null
@@ -81,7 +108,6 @@ internal class ArtworkAnchor {
     fun matches(entry: String, id: String): Boolean = current == ArtworkKey(entry, id)
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 internal fun artworkOpen(workId: String?, preview: Image? = null, action: () -> Unit): () -> Unit {
     val navigation = LocalArtworkNavigation.current
@@ -93,37 +119,21 @@ internal fun artworkOpen(workId: String?, preview: Image? = null, action: () -> 
     } else action
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class)
+/** Marks the artwork a reader opens from. Its frame stays empty while the picture is in the reader. */
 @Composable
-internal fun Modifier.workArtworkSource(workId: String): Modifier {
+internal fun Modifier.workArtworkSource(workId: String, preview: Image?): Modifier {
     val navigation = LocalArtworkNavigation.current ?: return this
+    val places = navigation.places ?: return this
     if (!LocalArtworkSourcesEnabled.current) return this
-    return matchingArtwork(navigation, navigation.entry, workId)
-}
-
-@OptIn(ExperimentalSharedTransitionApi::class)
-@Composable
-internal fun Modifier.workArtworkDestination(workId: String): Modifier {
-    val navigation = LocalArtworkNavigation.current ?: return this
-    val from = navigation.sourceEntry ?: return this
-    return matchingArtwork(navigation, from, workId)
-}
-
-@OptIn(ExperimentalSharedTransitionApi::class)
-@Composable
-private fun Modifier.matchingArtwork(navigation: ArtworkNavigation, origin: String, id: String): Modifier =
-    with(navigation.scope) {
-        // The entering async image may not have recorded a layer in the very first draw.
-        // Carry the outgoing pixels in the same moving bounds underneath it.
-        sharedBounds(
-            enter = EnterTransition.None,
-            exit = fadeOut(tween(80, delayMillis = 140)),
-            resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds,
-            sharedContentState = rememberSharedContentState(ArtworkKey(origin, id)),
-            animatedVisibilityScope = LocalNavAnimatedContentScope.current,
-            boundsTransform = { _, _ -> tween(300) }
-        )
+    val key = remember(navigation.entry, workId) { ArtworkKey(navigation.entry, workId) }
+    val seat = remember(key) { ArtworkPlaces.Seat() }
+    SideEffect { seat.image = preview }
+    DisposableEffect(places, key) {
+        places.add(key, seat)
+        onDispose { places.remove(key, seat) }
     }
+    return onGloballyPositioned { seat.coordinates = it }.drawWithContent { if (!places.isAway(key)) drawContent() }
+}
 
 // Keep the underlying collection at its resting coordinates throughout a push, pop or cancelled gesture.
 internal fun galleryPush(motion: Boolean, direction: Int): ContentTransform =

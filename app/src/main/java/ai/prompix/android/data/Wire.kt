@@ -33,6 +33,14 @@ internal fun Creator.payload() = JSONObject().put("id", id).put("displayName", n
     .put("avatarURL", avatarUrl).put("profileURL", profileUrl).put("count", count)
     .put("previewURL", previewUrl).put("previewWorkId", previewWorkId).toString()
 
+private fun JSONObject.palette(): List<PaletteColor> {
+    val colors = optJSONArray("palette") ?: return emptyList()
+    return (0 until minOf(colors.length(), 8)).mapNotNull { index ->
+        val color = colors.optJSONObject(index)
+        color?.string("hex")?.let { PaletteColor(it, color.optDouble("weight", .3)) }
+    }
+}
+
 internal fun decodeWork(item: JSONObject, revision: String, locale: String, path: String?, languages: List<String>): Work {
     val id = item.getString("id")
     if (!workIdPattern.matches(id) || !Regex("[0-9a-f]{64}").matches(revision)) throw InvalidResponse()
@@ -81,7 +89,7 @@ internal fun decodeWork(item: JSONObject, revision: String, locale: String, path
             Shot(times.joinToString("–").let { if (it.isEmpty()) it else it + "s" }, text)
         },
         raw = item.toString(), locale = if (original.isNotEmpty() && translation?.string("prompt") == null) "original" else locale,
-        topics = item.strings("topics"), paletteHex = item.optJSONArray("palette")?.optJSONObject(0)?.string("hex"),
+        topics = item.strings("topics"), palette = item.palette(),
     )
 }
 

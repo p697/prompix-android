@@ -39,6 +39,8 @@ data class Page<T>(val items: List<T>, val nextCursor: String?, val release: Str
 data class Creator(val id: String, val name: String, val avatarUrl: String? = null, val profileUrl: String? = null, val count: Int = 0,
     val previewUrl: String? = null, val previewWorkId: String? = null)
 data class Variable(val key: String, val label: String, val value: String)
+/** One of the few colors the catalogue keeps for a picture, and how much of it that color takes. */
+data class PaletteColor(val hex: String, val weight: Double)
 data class Shot(val time: String, val text: String)
 data class Work(
     val id: String,
@@ -67,7 +69,7 @@ data class Work(
     val locale: String = "original",
     val topics: List<String> = emptyList(),
     val modelFamily: String? = null,
-    val paletteHex: String? = null,
+    val palette: List<PaletteColor> = emptyList(),
 ) {
     /** The hosted 480px cover preserves bandwidth and decode memory on a two-column wall. */
     val previewUrl: String?

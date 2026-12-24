@@ -24,6 +24,9 @@ import ai.prompix.android.data.*
 import ai.prompix.android.discover.ArtworkCard
 import ai.prompix.android.discover.GallerySpacing
 import ai.prompix.android.discover.GalleryWallMemory
+import ai.prompix.android.letter.PageText
+import ai.prompix.android.letter.ReaderColours
+import ai.prompix.android.letter.pagePiece
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 
@@ -70,9 +73,11 @@ internal fun RelatedWorks(id: String, query: FeedQuery, repo: PrompixRepository,
         // Navigation deactivates the outgoing entry before disposing it. Retain Expanded in
         // the reader entry so Back restores its original sheet without replaying the entrance.
         val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        if (LocalGalleryBackEnabled.current) FilteredWorks(stringResource(R.string.reader_related), query, repo, library,
-            { openAll = false }, onOpen, excluding = id, openingPage = opening, galleryMemory = catalogue.grid,
-            onPageLoaded = { loaded -> catalogue.page = loaded }, sheetState = sheet)
+        if (LocalGalleryBackEnabled.current) ReaderColours {
+            FilteredWorks(stringResource(R.string.reader_related), query, repo, library,
+                { openAll = false }, onOpen, excluding = id, openingPage = opening, galleryMemory = catalogue.grid,
+                onPageLoaded = { loaded -> catalogue.page = loaded }, sheetState = sheet)
+        }
     }
 }
 
@@ -84,18 +89,18 @@ internal fun RelatedSection(works: List<Work>, loading: Boolean, failed: Boolean
         // shorten a three-row skeleton and clamp a reader who has scrolled to the bottom.
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp).heightIn(min = 48.dp)
             .testTag("related-heading"), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.reader_related), Modifier.weight(1f).semantics { heading() },
+            PageText(stringResource(R.string.reader_related), Modifier.weight(1f).semantics { heading() },
                 style = MaterialTheme.typography.titleSmall)
             when {
-                failed -> TextButton(onClick = onRetry) { Text(stringResource(R.string.reader_retry)) }
+                failed -> TextButton(onClick = onRetry) { PageText(stringResource(R.string.reader_retry)) }
                 loading -> Spacer(Modifier.padding(end = 12.dp).size(width = 48.dp, height = 9.dp)
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(5.dp)))
                 works.isNotEmpty() || hasMore -> TextButton(onClick = onAll,
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)) {
-                    Text(stringResource(R.string.gallery_show_all))
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(18.dp))
+                    PageText(stringResource(R.string.gallery_show_all))
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(18.dp).pagePiece())
                 }
-                else -> Text(stringResource(R.string.reader_no_works), modifier = Modifier.padding(end = 12.dp),
+                else -> PageText(stringResource(R.string.reader_no_works), modifier = Modifier.padding(end = 12.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
         }
@@ -106,7 +111,7 @@ internal fun RelatedSection(works: List<Work>, loading: Boolean, failed: Boolean
 /** A short, artwork-only contact sheet measured by the parent reader. Full pagination lives in the catalogue. */
 @Composable
 private fun RelatedPreview(works: List<Work>, onOpen: (Work) -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("related-preview")) {
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 16.dp).pagePiece().testTag("related-preview")) {
         val columns = when {
             maxWidth < 240.dp || LocalDensity.current.fontScale >= 1.8f && maxWidth < 400.dp -> 1
             maxWidth >= 600.dp -> 3

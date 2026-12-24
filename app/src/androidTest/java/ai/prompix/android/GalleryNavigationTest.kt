@@ -13,6 +13,7 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import ai.prompix.android.letter.LetterDesk
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -27,7 +28,7 @@ class GalleryNavigationTest {
         compose.setContent {
             NavDisplay(
                 backStack = listOf("gallery", "work/original"),
-                sceneStrategy = GalleryLayout(true),
+                sceneStrategy = GalleryLayout(true, LetterDesk {}),
                 entryProvider = { key -> NavEntry(key) { Box { Text(key) } } }
             )
         }
@@ -39,7 +40,7 @@ class GalleryNavigationTest {
         compose.setContent {
             NavDisplay(
                 backStack = listOf("gallery", "work/original"),
-                sceneStrategy = GalleryLayout(false),
+                sceneStrategy = GalleryLayout(false, LetterDesk {}),
                 entryProvider = { key -> NavEntry(key) { Text(key) } }
             )
         }

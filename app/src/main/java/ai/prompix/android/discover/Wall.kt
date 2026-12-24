@@ -216,8 +216,8 @@ internal fun ArtworkCard(work: Work, onOpen: () -> Unit, onLongClick: (() -> Uni
     var copied by remember(work.id) { mutableStateOf(false) }
     LaunchedEffect(copied) { if (copied) { delay(1500); copied = false } }
     val shape = RoundedCornerShape(GallerySpacing.corner)
-    val swatch = remember(work.paletteHex) {
-        val hex = work.paletteHex?.removePrefix("#")
+    val swatch = remember(work.palette) {
+        val hex = work.palette.firstOrNull()?.hex?.removePrefix("#")
         if (hex?.length == 6) hex.toLongOrNull(16)?.let { Color((0xFF000000 or it).toInt()) } else null
     }
     val paper = MaterialTheme.colorScheme.surface
@@ -238,7 +238,7 @@ internal fun ArtworkCard(work: Work, onOpen: () -> Unit, onLongClick: (() -> Uni
         }
         val frame = if (fillFrame) Modifier.fillMaxSize() else Modifier.fillMaxWidth().aspectRatio(ratio)
         Box(frame
-            .then(if (work.previewUrl != null) Modifier.workArtworkSource(work.id) else Modifier).background(leafColor)) {
+            .then(if (work.previewUrl != null) Modifier.workArtworkSource(work.id, decoded) else Modifier).background(leafColor)) {
             if (!loaded && returning != null) {
                 androidx.compose.foundation.Image(returning, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             } else if (!loaded && (showText || failed || work.previewUrl == null)) {
