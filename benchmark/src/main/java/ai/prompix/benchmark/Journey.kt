@@ -60,14 +60,11 @@ internal fun MacrobenchmarkScope.gallery() {
 private fun MacrobenchmarkScope.waitForCard(settled: Boolean): CardTarget {
     val deadline = SystemClock.uptimeMillis() + timeout
     var previous: CardTarget? = null
-    var still = 0
     do {
         val candidate = try { visibleCard(awayFromChrome = settled) } catch (_: StaleObjectException) { null }
         if (candidate != null) {
             val unchanged = previous != null && candidate.title == previous.title && candidate.visibleArt == previous.visibleArt
-            // Bounds reach accessibility late. A tap on a wall that still glides only stops it.
-            still = if (unchanged) still + 1 else 0
-            if (!settled || still >= 4) return candidate
+            if (!settled || unchanged) return candidate
         }
         previous = candidate
         SystemClock.sleep(120)
@@ -92,6 +89,8 @@ internal fun MacrobenchmarkScope.scrollGallery() {
     val bottom = device.displayHeight * 8 / 10
     repeat(4) { check(device.swipe(center, bottom, center, top, 24)) }
     repeat(2) { check(device.swipe(center, top, center, bottom, 24)) }
+    // A tap on a wall that still glides only stops it, and its bounds reach accessibility late.
+    SystemClock.sleep(2_500)
     gallery()
 }
 

@@ -27,6 +27,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -50,7 +52,9 @@ internal fun ReaderScaffold(
     bottomBar: @Composable () -> Unit,
     content: @Composable (insets: PaddingValues, sheet: Boolean) -> Unit,
 ) {
-    BoxWithConstraints(Modifier.fillMaxSize().then(if (page != null) Modifier.pageRoot(page) else Modifier)) {
+    // Its buttons appear without a change of layout, of which nobody would be told. So the page says that it is there once it lies.
+    val named = Modifier.semantics { if (page?.flight?.up != true && title.isNotEmpty()) paneTitle = title }
+    BoxWithConstraints(Modifier.fillMaxSize().then(named).then(if (page != null) Modifier.pageRoot(page) else Modifier)) {
         val sheet = page != null && hasArtwork && maxWidth < 600.dp && maxWidth < maxHeight
         page?.upright = sheet
         val ground = if (page == null || sheet) Modifier else Modifier.drawBehind {
