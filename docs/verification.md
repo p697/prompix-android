@@ -4,16 +4,20 @@
 
 Scroll the wall a little, then record the screen while opening today's issue, a category, a creator and the settings, and while returning from each. Go through the frames one by one: the wall stays whole and still while the new page comes over it, and is there from the first frame of the return. Repeat from Search and Saved, and at a width of 720 dp or more, where the tabs are a rail. [Section changes](../app/src/androidTest/java/ai/prompix/android/discover/SectionChangeTest.kt)
 
-Before this was repaired, both pages dropped by half the height of the bar, 105 px on an API 35 emulator (1080 × 2400), when a daily issue opened, and rose by as much on return. On that emulator, on 24 December 2026, no artwork of the wall moved in the recorded frames of any of these changes. The startup and journey profiles were collected there from the same code: 22,785 startup rules and 30,856 in the combined baseline, 710 of them for the letter.
+Before this was repaired, both pages dropped by half the height of the bar, 105 px on an API 35 emulator (1080 × 2400), when a daily issue opened, and rose by as much on return. On that emulator, on 24 December 2026, no artwork of the wall moved in the recorded frames of any of these changes. The startup and journey profiles were collected there from the same code: 22,746 startup rules and 30,812 in the combined baseline, 780 of them for the letter.
 
 ## Things that must not flash
 
 Record these and go through the frames one by one. Nothing that is on screen may give way to a grey frame, and nothing may be shown that is taken away again a moment later.
 
 1. Finish the introduction on a fresh installation, tapping the last button at once. The gallery is there whole when it appears, and the bar answers right away.
-2. Start the app cold. Its frame stays until the first works arrive; the kept copy appears only without an answer for 2.5 seconds, or without a connection.
+2. Start the app cold after a visit of ten seconds or more. The gallery is whole when the launch screen leaves, and nothing in it changes afterwards. On a first start, or when nothing was set aside, its frame stays until the first works arrive; the kept copy appears only without an answer for 2.5 seconds, or without a connection.
 3. Pull the gallery down. The works stay until the next ones can take their place together with their pictures; without a connection they stay for good and a message says so.
 4. Change between Discover, Search and Saved, and scroll up and down: the bar leaves and returns without moving the page.
+5. Open a wide work from a daily issue. The strip above its picture and the shadow below it keep their colour when the sheet has become the page.
+6. Tap a picture and a film in a reader. Each comes out of its frame; the window is never black before it shows them, and closing leads back into the same frame.
+7. Fling the wall ten times in a row. The next page is there before the end of the last one is reached.
+8. Tap two cards at once, a card while the last work is still closing, and go back at any moment while one opens. One page opens or closes each time, and none is left empty.
 
 ## The letter: opening and closing a work
 
