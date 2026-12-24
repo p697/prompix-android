@@ -8,9 +8,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -27,12 +31,16 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ai.prompix.android.R
 import ai.prompix.android.letter.LetterPage
 import ai.prompix.android.letter.opaque
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 
 /**
  * The page's frame: a picture page leaves the whole window to the sheet and lays its buttons over it; any other page
@@ -50,7 +58,17 @@ internal fun ReaderScaffold(
     bottomBar: @Composable () -> Unit,
     content: @Composable (insets: PaddingValues, sheet: Boolean) -> Unit,
 ) {
-    BoxWithConstraints(Modifier.fillMaxSize().then(if (page != null) Modifier.pageRoot(page) else Modifier)) {
+    // Its buttons come in without a change of layout, of which nobody would be told. So the page says that it is there, and
+    // only when all is quiet: whoever asks in the frames of landing is still told that they are out of the window.
+    var there by remember { mutableStateOf(page?.flight?.up != true) }
+    LaunchedEffect(page) {
+        snapshotFlow { page?.flight?.up != true }.collectLatest { lies ->
+            if (lies) delay(250)
+            there = lies
+        }
+    }
+    val named = Modifier.semantics { if (there && title.isNotEmpty()) paneTitle = title }
+    BoxWithConstraints(Modifier.fillMaxSize().then(named).then(if (page != null) Modifier.pageRoot(page) else Modifier)) {
         val sheet = page != null && hasArtwork && maxWidth < 600.dp && maxWidth < maxHeight
         page?.upright = sheet
         val ground = if (page == null || sheet) Modifier else Modifier.drawBehind {
@@ -77,6 +95,7 @@ private fun Modifier.pageRoot(page: LetterPage): Modifier = onGloballyPositioned
     .pointerInput(page) {
         awaitEachGesture {
             awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            page.flight.hurry()
             page.wordFlight.finish()
         }
     }
@@ -93,7 +112,9 @@ private fun SheetButtons(page: LetterPage, onBack: () -> Unit, actions: @Composa
         val bounds = Size(size.width - 2 * inset, size.height - 2 * inset)
         drawRoundRect(opaque(page.deep), Offset(inset, inset), bounds, CornerRadius(bounds.height / 2))
     }
-    Row(Modifier.fillMaxWidth().graphicsLayer { alpha = page.leaving() }
+    // Never quite nothing: a layer without any opacity is taken out of the accessibility tree, and coming back through its
+    // opacity alone does not put it there again.
+    Row(Modifier.fillMaxWidth().graphicsLayer { alpha = page.leaving().coerceAtLeast(.002f) }
         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
         .padding(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
         Box(capsule) {

@@ -12,7 +12,11 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
+
+/** A page that has waited longer than this has missed too many new works. */
+private const val ASIDE_LIFE = 3 * 24 * 60 * 60 * 1000L
 
 class PrompixRepository internal constructor(
     context: Context,
@@ -65,6 +69,32 @@ class PrompixRepository internal constructor(
             page.copy(items = visibleWorks(page.items, hideCreators = query.creator == null, hideDismissed = query.sort == "recommended").map(studio::localImage), nextCursor = null, offline = true)
         }
     }
+
+    /** Asks for a page of the next visit during this one. It has a seed, a cursor and a release of its own. */
+    suspend fun setAside(query: FeedQuery, pictures: suspend (List<Work>) -> Unit) = readContent {
+        val body = transport.fetch(transport.url("feed", query.parameters()))
+        val page = readPage(body, null, null, { decodeCard(it, query.locale) }, Work::id)
+        // The page of before stays until this one has all it needs.
+        pictures(page.items)
+        val kept = JSONObject().put("page", body).put("seed", query.seed).put("interests", JSONArray(query.interests)).put("at", System.currentTimeMillis())
+        database.write(notify = false) { keepResponse(asideKey(query.locale), kept.toString()) }
+    }
+
+    /** The page set aside for this visit. After a visit too short to fetch another, the next one gets it once more. */
+    suspend fun aside(locale: String = contentLocale(), youngerThan: Long = ASIDE_LIFE): Pair<FeedQuery, Page<Work>>? = readContent {
+        database.write(notify = false) {
+            val kept = one("SELECT data FROM cache WHERE key=?", asideKey(locale))?.let(::JSONObject) ?: return@write null
+            if (System.currentTimeMillis() - kept.getLong("at") !in 0..youngerThan) return@write null
+            val topics = kept.getJSONArray("interests")
+            val query = FeedQuery(sort = "recommended", seed = kept.getString("seed"), locale = locale, interests = List(topics.length(), topics::getString))
+            val body = kept.getJSONObject("page")
+            val page = readPage(body, null, null, { decodeCard(it, locale) }, Work::id)
+            keepResponse(transport.url("feed", query.parameters() - "seed").toString(), body.toString())
+            query to page.copy(items = visibleWorks(page.items).map(studio::localImage))
+        }
+    }
+
+    private fun asideKey(locale: String) = "aside/$locale"
 
     /** A separate offline edition, never a ranked feed page or a pagination source. */
     suspend fun bundledHome(query: FeedQuery): List<Work> = if (!studio.eligible(query)) emptyList()
@@ -176,22 +206,48 @@ class PrompixRepository internal constructor(
     suspend fun pack(date: String = LocalDate.now().toString(), locale: String = contentLocale()): Issue = readContent {
         val url = transport.url("pack", mapOf("date" to date, "locale" to locale))
         val (body, offline) = fetchPage("pack", url, url.toString(), null)
+        readIssue(url, body, offline, locale)
+    }
+
+    /** The issue as it was last read. The network may still have a newer answer. */
+    suspend fun keptPack(date: String, locale: String = contentLocale()): Issue? = readContent {
+        val url = transport.url("pack", mapOf("date" to date, "locale" to locale))
+        kept(url)?.let { readIssue(url, it, kept = true, locale) }
+    }
+
+    private suspend fun kept(url: okhttp3.HttpUrl): JSONObject? =
+        database.read { one("SELECT data FROM cache WHERE key=?", url.toString()) }?.let(::JSONObject)
+
+    private suspend fun readIssue(url: okhttp3.HttpUrl, body: JSONObject, kept: Boolean, locale: String): Issue {
         val theme = body.getJSONObject("theme")
         val cards = body.getJSONArray("items").objects().map { decodeCard(it, locale) }
         val title = body.string("title") ?: theme.getString(if (locale.startsWith("zh")) "zh" else "en")
         val items = database.write(notify = false) {
-            if (!offline) keepResponse(url.toString(), body.toString())
+            if (!kept) keepResponse(url.toString(), body.toString())
             visibleWorks(cards, hideDismissed = false)
         }
-        Issue(body.getString("date"), title, items, body.optInt("number").takeIf { it > 0 })
+        return Issue(body.getString("date"), title, items, body.optInt("number").takeIf { it > 0 })
     }
 
     suspend fun browse(kind: String? = null, facet: String? = null, locale: String = contentLocale()): Browse = readContent {
-        val url = transport.url("browse", mapOf("kind" to kind, "facet" to facet, "locale" to locale, "supports" to "game"))
+        val url = browseUrl(kind, facet, locale)
         val (body, offline) = fetchPage("browse", url, url.toString(), null)
+        readBrowse(url, body, offline, locale)
+    }
+
+    /** The directory as it was last read. The network may still have a newer answer. */
+    suspend fun keptBrowse(kind: String? = null, locale: String = contentLocale()): Browse? = readContent {
+        val url = browseUrl(kind, null, locale)
+        kept(url)?.let { readBrowse(url, it, kept = true, locale) }
+    }
+
+    private fun browseUrl(kind: String?, facet: String?, locale: String) =
+        transport.url("browse", mapOf("kind" to kind, "facet" to facet, "locale" to locale, "supports" to "game"))
+
+    private suspend fun readBrowse(url: okhttp3.HttpUrl, body: JSONObject, kept: Boolean, locale: String): Browse {
         val covers = body.objects("useCovers").map { it.getString("id") to decodeCard(it.getJSONObject("cover"), locale) }
         val allowed = database.write(notify = false) {
-            if (!offline) keepResponse(url.toString(), body.toString())
+            if (!kept) keepResponse(url.toString(), body.toString())
             visibleWorks(covers.map { it.second }).mapTo(mutableSetOf()) { it.id }
         }
         val images = covers.filter { it.second.id in allowed }.associate { it.first to (it.second.previewUrl ?: it.second.imageUrl) }
@@ -200,7 +256,7 @@ class PrompixRepository internal constructor(
             Facet(id, entry.string("name") ?: id.replace('-', ' '), entry.getInt("count"), images[id])
         }
         val groups = body.optJSONObject("facets") ?: JSONObject()
-        Browse(facets(groups.objects("useCase")), facets(groups.objects("style")), facets(groups.objects("subject")), facets(body.objects("modelFamilies")))
+        return Browse(facets(groups.objects("useCase")), facets(groups.objects("style")), facets(groups.objects("subject")), facets(body.objects("modelFamilies")))
     }
 
     suspend fun syncRemovals() = removals.withLock { readContent { synchronizeRemovedPages() } }

@@ -89,6 +89,8 @@ internal fun MacrobenchmarkScope.scrollGallery() {
     val bottom = device.displayHeight * 8 / 10
     repeat(4) { check(device.swipe(center, bottom, center, top, 24)) }
     repeat(2) { check(device.swipe(center, top, center, bottom, 24)) }
+    // A tap on a wall that still glides only stops it, and its bounds reach accessibility late.
+    SystemClock.sleep(2_500)
     gallery()
 }
 
@@ -98,6 +100,8 @@ internal fun MacrobenchmarkScope.openReader() {
     check(device.wait(Until.hasObject(By.desc("Share work")), timeout)) {
         "Reader did not open after tapping ${target.title} at ${target.center} in ${target.visibleArt}."
     }
+    // Asked while the letter lands, the tree may be handed over as it was before, and nothing changes it afterwards.
+    SystemClock.sleep(1_500)
     check(device.wait(Until.hasObject(By.text("Copy prompt")), timeout)) { "Reader did not load the full prompt." }
 }
 

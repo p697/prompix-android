@@ -45,6 +45,19 @@ class DataContractsTest {
         assertEquals("original", decodeDetail(JSONObject(work.payload()), "ja").locale)
     }
 
+    @Test fun aTranslationSaysItsBlanksInItsOwnLanguage() {
+        val item = JSONObject("""{"id":"blanks","kind":"image","title":"Mirror","prompt":"Person: a tall man. Hat: {hat}.","source":{"url":"https://example.org"},
+            "variables":[{"token":"a tall man","name":{"en":"Person","zh":"人物"},"default":"a tall man"},{"token":"{hat}","name":{"en":"Hat"},"default":"red"}],
+            "localization":{"translations":{"fr":{"prompt":"Personne : a tall man. Chapeau : {hat}.","variables":[{"token":"a tall man","name":"Personne","value":"un homme grand"},{"token":"{hat}","name":"Chapeau"}]}}}}""")
+        val work = decodeWork(item, "a".repeat(64), "fr", null, listOf("fr"))
+        assertEquals("Personne : un homme grand. Chapeau : {hat}.", work.prompt)
+        assertEquals(listOf(Variable("un homme grand", "Personne", "un homme grand"), Variable("{hat}", "Chapeau", "red")),
+            work.variables.filter { it.key in work.prompt })
+        val original = decodeWork(item, "a".repeat(64), "original", null, listOf("fr"))
+        assertEquals("Person: a tall man. Hat: {hat}.", original.prompt)
+        assertEquals(listOf("a tall man", "{hat}"), original.variables.map(Variable::key))
+    }
+
     @Test fun restrictedDetailCannotBecomeAPersistedWork() {
         val item = JSONObject().put("id", "example").put("presentation", "suggestive")
         assertEquals(404, assertThrows(ContentUnavailable::class.java) {

@@ -11,12 +11,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
@@ -36,7 +43,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
-/** The tabs come and go with their own pages. Neither page may move or change size while one gives way to the other. */
+/** The bar lies over its pages and the rail stands beside them. Both come and go with their own pages. Neither page may move or change size while one gives way to the other. */
 class SectionChangeTest {
     @get:Rule val compose = createComposeRule()
 
@@ -44,11 +51,34 @@ class SectionChangeTest {
 
     @Test fun pagesStayStillWhileTheRailComesAndGoes() = staysStill(DpSize(800.dp, 700.dp))
 
-    private fun staysStill(window: DpSize) {
+    /** The bar is made while the introduction covers it, and must not go on believing that it is covered. */
+    @Test fun theBarAnswersRightAfterTheIntroduction() = gallery(DpSize(400.dp, 700.dp), tour = false) { app ->
+        compose.onNodeWithText(app.getString(R.string.discover_start)).performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(app.getString(R.string.discover_enter)).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForIdle()
+        compose.onNodeWithText(app.getString(interestLabels.values.first())).performScrollTo().performClick()
+        compose.onNodeWithText(app.getString(R.string.discover_enter)).performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(app.getString(R.string.discover_enter)).fetchSemanticsNodes().isEmpty() }
+        compose.onNode(hasText(app.getString(R.string.discover_search)) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
+            .performClick().assertIsSelected()
+    }
+
+    private fun staysStill(window: DpSize) = gallery(window, tour = true) { app ->
+        val home = pages().single()
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithContentDescription(app.getString(R.string.discover_settings)).performClick()
+        val settings = follow(home, home)
+        if (window.width < 720.dp) assertEquals("The bar takes no room from its pages", home, settings)
+        else assertTrue("The settings page uses the room of the rail", settings.width > home.width)
+        compose.onNodeWithContentDescription(app.getString(R.string.discover_back)).performClick()
+        assertEquals(home, follow(settings, home))
+    }
+
+    private fun gallery(window: DpSize, tour: Boolean, review: (Context) -> Unit) {
         val app = InstrumentationRegistry.getInstrumentation().targetContext
         val name = "section-change-" + UUID.randomUUID()
         val prefs = app.getSharedPreferences(name, Context.MODE_PRIVATE)
-        assertTrue(prefs.edit().putBoolean("tour", true).commit())
+        assertTrue(prefs.edit().putBoolean("tour", tour).commit())
         val isolated = object : ContextWrapper(app) {
             override fun getApplicationContext(): Context = this
             override fun getSharedPreferences(asked: String, mode: Int): SharedPreferences =
@@ -67,14 +97,10 @@ class SectionChangeTest {
                     }
                 }
             }
+            // The gallery first looks for what the last visit left for it.
+            compose.waitUntil(5_000) { compose.onAllNodes(hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
             compose.waitForIdle()
-            val home = pages().single()
-            compose.mainClock.autoAdvance = false
-            compose.onNodeWithContentDescription(app.getString(R.string.discover_settings)).performClick()
-            val settings = followTo(home)
-            assertTrue("The settings page uses the room of the tabs", settings.height > home.height || settings.width > home.width)
-            compose.onNodeWithContentDescription(app.getString(R.string.discover_back)).performClick()
-            assertEquals(home, followTo(settings))
+            review(app)
         } finally {
             compose.mainClock.autoAdvance = true
             db.close()
@@ -83,8 +109,8 @@ class SectionChangeTest {
         }
     }
 
-    /** Advances one change frame by frame and returns the bounds of the page that is left. */
-    private fun followTo(from: Rect): Rect {
+    /** Advances one change frame by frame, in which [below] must not move at all, and returns the bounds of the page that is left. */
+    private fun follow(from: Rect, below: Rect): Rect {
         var arriving: Rect? = null
         var together = 0
         repeat(40) {
@@ -92,7 +118,9 @@ class SectionChangeTest {
             val seen = pages()
             if (seen.size == 2) {
                 together++
-                val other = seen.singleOrNull { !it.sameRoomAs(from) } ?: error("The page that leaves moved from $from: $seen")
+                assertTrue("The page underneath moved from $below: $seen", below in seen)
+                val leaving = seen.firstOrNull { it.sameRoomAs(from) } ?: error("The page that leaves changed from $from: $seen")
+                val other = seen.minus(leaving).single()
                 assertTrue("The page that arrives changed from $arriving to $other", arriving?.sameRoomAs(other) != false)
                 arriving = other
             }

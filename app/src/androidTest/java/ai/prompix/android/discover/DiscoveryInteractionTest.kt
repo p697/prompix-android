@@ -21,7 +21,7 @@ class DiscoveryInteractionTest {
         var result = ""
         compose.setContent {
             var query by remember { mutableStateOf("") }
-            MaterialTheme { SearchInput(query, { query = it }, { result = query }) }
+            MaterialTheme { SearchInput(query, { query = it }) { result = query } }
         }
         val input = compose.onNode(hasSetTextAction())
         input.performTextInput("blue still life")

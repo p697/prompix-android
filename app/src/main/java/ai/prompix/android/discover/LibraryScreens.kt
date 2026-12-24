@@ -21,10 +21,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -46,6 +46,7 @@ internal fun Saved(repository: PrompixRepository, library: LibraryState, navigat
     val sections = mapOf("decks" to R.string.discover_collections, "creators" to R.string.discover_creators,
         "drafts" to R.string.discover_versions)
     val allTitle = stringResource(R.string.discover_all_saved)
+    val foot = PaddingValues(bottom = 12.dp + LocalPageFoot.current)
     val savedById = remember(library.works) { library.works.associateBy(Work::id) }
     Column {
         Heading(stringResource(R.string.discover_saved)) {
@@ -56,7 +57,7 @@ internal fun Saved(repository: PrompixRepository, library: LibraryState, navigat
         GalleryTabs(sections.keys.toList(), section, { stringResource(sections.getValue(it)) },
             modifier = Modifier.padding(horizontal = GallerySpacing.page)) { section = it }
         when (section) {
-            "decks" -> LazyColumn {
+            "decks" -> LazyColumn(contentPadding = foot) {
                 if (library.works.isNotEmpty() || library.decks.isNotEmpty())
                     item { FolderRow(allTitle, library.works, library.works.size) { navigate("deck", "", allTitle) } }
                 items(library.decks, key = Deck::id) { deck ->
@@ -65,24 +66,15 @@ internal fun Saved(repository: PrompixRepository, library: LibraryState, navigat
                     }
                 }
                 if (library.works.isEmpty() && library.decks.isEmpty()) item {
-                    Column(Modifier.fillParentMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center) {
-                        Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                            Icon(Icons.Outlined.Bookmarks, null, Modifier.padding(16.dp).size(32.dp))
-                        }
-                        Text(stringResource(R.string.discover_saved_empty), Modifier.padding(vertical = 16.dp),
-                            style = MaterialTheme.typography.bodyLarge,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                        OutlinedButton(onClick = discover) { Text(stringResource(R.string.discover_discover)) }
-                    }
+                    EmptyPlace(stringResource(R.string.discover_saved_empty), stringResource(R.string.discover_discover), discover)
                 }
             }
-            "creators" -> LazyColumn {
-                if (library.creators.isEmpty()) item { EmptyState(stringResource(R.string.discover_creators_empty)) }
+            "creators" -> LazyColumn(contentPadding = foot) {
+                if (library.creators.isEmpty()) item { EmptyPlace(stringResource(R.string.discover_creators_empty)) }
                 items(library.creators, key = Creator::id) { creator -> CreatorRow(creator, library.removed) { navigate("creator", creator.id, creator.name) } }
             }
-            else -> LazyColumn {
-                if (library.versions.isEmpty()) item { EmptyState(stringResource(R.string.discover_versions_empty)) }
+            else -> LazyColumn(contentPadding = foot) {
+                if (library.versions.isEmpty()) item { EmptyPlace(stringResource(R.string.discover_versions_empty)) }
                 items(library.versions, key = Version::id) { version ->
                     ListItem(headlineContent = { Text(version.name.ifBlank { stringResource(R.string.discover_untitled) }) },
                         overlineContent = { Text(version.work.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -235,14 +227,15 @@ internal fun CreatorDirectory(repository: PrompixRepository, library: LibrarySta
             Chips(kindLabels.keys.toList(), kind, { stringResource(kindLabels.getValue(it)) }) { kind = it }
             Chips(orders.keys.toList(), sort, { stringResource(orders.getValue(it)) }) { sort = it }
         }
-        OutlinedTextField(value = text, onValueChange = { text = it.take(120) }, singleLine = true,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = GallerySpacing.page), label = { Text(stringResource(R.string.discover_search_creators)) })
-        LazyColumn {
+        val focus = LocalFocusManager.current
+        SearchInput(text, { text = it }, stringResource(R.string.discover_search_creators), limit = 120) { focus.clearFocus() }
+        Spacer(Modifier.height(6.dp))
+        LazyColumn(contentPadding = PaddingValues(bottom = 12.dp + LocalPageFoot.current)) {
             val visible = items.filterNot { creator -> library.hiddenCreators.any { it.id == creator.id } }
             items(visible, key = Creator::id) { creator -> CreatorRow(creator, library.removed) { open(creator) } }
             item {
                 when {
-                    loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                    loading -> LoadingRows(if (items.isEmpty()) 8 else 1)
                     failed -> EmptyState(stringResource(R.string.discover_load_error)) { retry++ }
                     page?.nextCursor != null -> TextButton(onClick = { append++ }) { Text(stringResource(R.string.discover_more)) }
                     visible.isEmpty() -> EmptyState(stringResource(R.string.discover_empty))
@@ -259,7 +252,7 @@ internal fun Settings(model: ExploreModel, repository: PrompixRepository, librar
     val context = LocalContext.current
     val themes = linkedMapOf("system" to R.string.discover_system, "paper" to R.string.discover_paper,
         "graphite" to R.string.discover_graphite, "darkroom" to R.string.discover_darkroom)
-    LazyColumn {
+    LazyColumn(contentPadding = PaddingValues(bottom = 16.dp + LocalPageFoot.current)) {
         item { Heading(stringResource(R.string.discover_settings), back = back) }
         item {
             SectionTitle(stringResource(R.string.discover_appearance))
@@ -272,9 +265,9 @@ internal fun Settings(model: ExploreModel, repository: PrompixRepository, librar
             SectionTitle(stringResource(R.string.discover_interests))
             FlowRow(Modifier.padding(horizontal = GallerySpacing.page), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 interestLabels.forEach { (id, label) ->
-                    FilterChip(selected = id in model.interests, enabled = !model.savingInterests,
-                        onClick = { model.updateInterests(if (id in model.interests) model.interests - id else model.interests + id) },
-                        label = { Text(stringResource(label)) })
+                    WordChip(stringResource(label), id in model.interests) {
+                        if (!model.savingInterests) model.updateInterests(if (id in model.interests) model.interests - id else model.interests + id)
+                    }
                 }
             }
             model.failedInterests?.let { pending ->

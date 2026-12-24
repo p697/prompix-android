@@ -1,6 +1,9 @@
 package ai.prompix.android.discover
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.staggeredgrid.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -9,15 +12,15 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontFamily
@@ -25,19 +28,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ai.prompix.android.LocalArtworkNavigation
 import ai.prompix.android.R
 import ai.prompix.android.artworkPlaceholder
 import ai.prompix.android.artworkOpen
 import ai.prompix.android.workArtworkSource
 import ai.prompix.android.data.*
 import coil3.compose.AsyncImage
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 internal typealias Action = (suspend () -> Unit) -> Unit
 internal typealias Navigate = (String, String, String) -> Unit
+
+/** The next page is asked for this many works before the end: more than a hard fling passes until it has come. */
+private const val AHEAD = 18
 
 internal fun LibraryState.visible(work: Work): Boolean = work.id !in removed && missingRevisions[work.id] != work.revision &&
     hiddenCreators.none { it.id == work.creator?.id }
@@ -46,7 +52,7 @@ internal fun LibraryState.visible(work: Work): Boolean = work.id !in removed && 
 @Composable
 internal fun RemoteWall(model: ExploreModel, repository: PrompixRepository, query: FeedQuery,
                         library: LibraryState, onOpen: (Work) -> Unit, action: Action,
-                        onRefresh: (() -> Unit)? = null, lead: (@Composable () -> Unit)? = null,
+                        onRefresh: (() -> Unit)? = null, renewing: Boolean = false, lead: (@Composable () -> Unit)? = null,
                         extras: WallExtras? = null, headerReady: Boolean = true, header: (@Composable () -> Unit)? = null) = WallViewport(query) { grid, retain ->
     val memory = LocalGalleryWallMemory.current
     val checkpoint = remember(query, memory?.restored) { memory?.restored?.takeIf { it.matches(query) } }
@@ -63,7 +69,7 @@ internal fun RemoteWall(model: ExploreModel, repository: PrompixRepository, quer
         }
     }
     val visibleCount by rememberUpdatedState(visible.size)
-    val notice = wall.offline || wall.bundled
+    val notice = wall.kept || checkpoint?.leadingNotice == true && (wall.offline || wall.bundled)
     val noticeAtHead = notice && checkpoint?.leadingNotice != false
     LaunchedEffect(query) { model.fetch(query, checkpoint = checkpoint) }
     LaunchedEffect(checkpoint, wall.ready, wall.failed, headerReady, visible) {
@@ -91,7 +97,7 @@ internal fun RemoteWall(model: ExploreModel, repository: PrompixRepository, quer
                 }
                 wasMoving = moving
                 val current = latestWall
-                if (moving && index >= visibleCount - 5 && current.cursor != null &&
+                if (moving && index >= visibleCount - AHEAD && current.cursor != null &&
                     !current.failed && !current.offline) model.fetch(query, append = true)
             }
     }
@@ -109,13 +115,19 @@ internal fun RemoteWall(model: ExploreModel, repository: PrompixRepository, quer
         }
     }
     PullToRefreshBox(
-        isRefreshing = wall.refreshing,
+        isRefreshing = wall.refreshing || renewing,
         onRefresh = { model.releaseReturn(query); memory?.leaveCheckpoint(query); imageAttempt++; if (onRefresh != null) onRefresh() else model.fetch(query, refresh = true) },
         modifier = Modifier.fillMaxSize()
     ) {
+        val waiting = !wall.ready && !wall.failed
         // A four-item Studio selection or ten skeletons must never measure and clamp a restored lane anchor.
-        if (!wall.ready && !wall.failed || !anchorReady) ArtworkGrid {
+        if (!anchorReady || waiting && checkpoint != null) ArtworkGrid {
             if (header != null) item(span = StaggeredGridItemSpan.FullLine) { header() }
+            wallPlaceholders()
+        } else if (waiting) ArtworkGrid(state = grid) {
+            // The same grid the works come into: what stands above them keeps its place and its pictures.
+            if (header != null) item(key = "header", span = StaggeredGridItemSpan.FullLine) { header() }
+            if (lead != null) item(key = "daily-issue") { lead() }
             wallPlaceholders()
         } else ArtworkGrid(state = grid) {
             if (header != null) item(key = "header", span = StaggeredGridItemSpan.FullLine) { header() }
@@ -145,7 +157,7 @@ internal fun RemoteWall(model: ExploreModel, repository: PrompixRepository, quer
                         model.releaseReturn(query); memory?.leaveCheckpoint(query); model.fetch(query, refresh = true)
                     }
                     when {
-                        wall.loading -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 12.dp))
+                        wall.loading -> Spacer(Modifier.height(48.dp))
                         wall.failed && !wall.bundled -> EmptyState(stringResource(R.string.discover_load_error)) {
                             model.fetch(query, append = wall.cursor != null, refresh = true)
                         }
@@ -216,33 +228,30 @@ internal fun ArtworkCard(work: Work, onOpen: () -> Unit, onLongClick: (() -> Uni
     var copied by remember(work.id) { mutableStateOf(false) }
     LaunchedEffect(copied) { if (copied) { delay(1500); copied = false } }
     val shape = RoundedCornerShape(GallerySpacing.corner)
-    val swatch = remember(work.palette) {
-        val hex = work.palette.firstOrNull()?.hex?.removePrefix("#")
-        if (hex?.length == 6) hex.toLongOrNull(16)?.let { Color((0xFF000000 or it).toInt()) } else null
-    }
-    val paper = MaterialTheme.colorScheme.surface
-    val leafColor = lerp(paper, swatch ?: MaterialTheme.colorScheme.onSurface, if (swatch == null) .06f else .17f)
-    Column(Modifier.fillMaxWidth().clip(shape).background(MaterialTheme.colorScheme.surfaceVariant)
-        .combinedClickable(role = Role.Button, onClick = artworkOpen(work.id, decoded, onOpen),
+    val waiting = waitingColor(work)
+    val touch = remember { MutableInteractionSource() }
+    val navigation = LocalArtworkNavigation.current
+    Column(Modifier.fillMaxWidth().gives(touch) { navigation?.expect(work) }.clip(shape).background(waiting)
+        .combinedClickable(touch, null, role = Role.Button, onClick = artworkOpen(work.id, decoded, onOpen),
             onLongClickLabel = stringResource(R.string.discover_actions), onLongClick = onLongClick)) {
         val ratio = work.aspectRatio.takeIf { it.isFinite() && it > 0f }?.coerceIn(.55f, 2.15f) ?: .82f
         var attempt by remember(work.previewUrl, imageAttempt) { mutableIntStateOf(0) }
         var failed by remember(work.previewUrl, imageAttempt, attempt) { mutableStateOf(false) }
         var loaded by remember(work.previewUrl, imageAttempt, attempt) { mutableStateOf(false) }
-        var showText by remember(work.previewUrl, imageAttempt, attempt) { mutableStateOf(false) }
+        var late by remember(work.previewUrl, imageAttempt, attempt) { mutableStateOf(false) }
+        val reveal = rememberReveal(work.previewUrl, imageAttempt, attempt)
         LaunchedEffect(work.previewUrl, imageAttempt, attempt, loaded) {
-            if (!loaded && work.previewUrl != null) {
-                delay(350)
-                showText = true
-            }
+            // Words that stand in for a picture help only when the picture is really late. Before that they are a flash.
+            if (!loaded && work.previewUrl != null) { delay(1600); late = true }
         }
         val frame = if (fillFrame) Modifier.fillMaxSize() else Modifier.fillMaxWidth().aspectRatio(ratio)
-        Box(frame
-            .then(if (work.previewUrl != null) Modifier.workArtworkSource(work.id, decoded) else Modifier).background(leafColor)) {
+        Box(frame.then(if (work.previewUrl != null) Modifier.workArtworkSource(work.id, decoded) else Modifier)) {
             if (!loaded && returning != null) {
                 androidx.compose.foundation.Image(returning, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            } else if (!loaded && (showText || failed || work.previewUrl == null)) {
-                Column(Modifier.align(Alignment.CenterStart).padding(12.dp)) {
+            } else if (!loaded && (late || failed || work.previewUrl == null)) {
+                val words = remember { Animatable(if (failed || work.previewUrl == null) 1f else 0f) }
+                LaunchedEffect(Unit) { words.animateTo(1f, tween(300)) }
+                Column(Modifier.align(Alignment.CenterStart).padding(12.dp).graphicsLayer { alpha = words.value }) {
                     Text(work.title, fontFamily = FontFamily.Serif, style = MaterialTheme.typography.titleMedium,
                         maxLines = 3, overflow = TextOverflow.Ellipsis)
                     val excerpt = work.excerpt.ifBlank { work.summary }
@@ -255,9 +264,9 @@ internal fun ArtworkCard(work: Work, onOpen: () -> Unit, onLongClick: (() -> Uni
             }
             if (work.previewUrl != null && !failed) {
                 key(attempt, imageAttempt) {
-                    AsyncImage(model = work.previewUrl, contentDescription = if (loaded || !showText) work.title else null,
-                        modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
-                        onSuccess = { decoded = it.result.image; loaded = true }, onError = { decoded = null; failed = true })
+                    AsyncImage(model = work.previewUrl, contentDescription = if (loaded || !late) work.title else null,
+                        modifier = Modifier.fillMaxSize().reveals(reveal), contentScale = ContentScale.Crop,
+                        onSuccess = { decoded = it.result.image; loaded = true; reveal.show(it) }, onError = { decoded = null; failed = true })
                 }
             }
             if (failed) {
@@ -272,7 +281,7 @@ internal fun ArtworkCard(work: Work, onOpen: () -> Unit, onLongClick: (() -> Uni
             }
         }
         if (leaf) {
-            Column(Modifier.fillMaxWidth().background(leafColor).padding(start = 12.dp, end = 9.dp, top = 10.dp)) {
+            Column(Modifier.fillMaxWidth().background(leafPaper(work)).padding(start = 12.dp, end = 9.dp, top = 10.dp)) {
                 val promptLabel = stringResource(R.string.reader_prompt)
                 val model = modelLabel(work.model, work.modelFamily)
                 Text(if (model != null) "$promptLabel ▸ $model" else promptLabel, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -296,6 +305,14 @@ internal fun ArtworkCard(work: Work, onOpen: () -> Unit, onLongClick: (() -> Uni
     }
 }
 
+/** The paper of a card that shows the opening of its prompt. */
+@Composable
+private fun leafPaper(work: Work): Color {
+    val paper = MaterialTheme.colorScheme.surface
+    val swatch = work.palette.firstOrNull()?.hex?.removePrefix("#")?.takeIf { it.length == 6 }?.toIntOrNull(16)
+    return if (swatch == null) lerp(paper, MaterialTheme.colorScheme.onSurface, .06f) else lerp(paper, Color(swatch or (0xFF shl 24)), .17f)
+}
+
 @Composable
 internal fun PlainGrid(id: String, works: List<Work>, onOpen: (Work) -> Unit, message: String) = WallViewport("deck/$id") { grid, retain ->
     ArtworkGrid(grid) {
@@ -304,24 +321,31 @@ internal fun PlainGrid(id: String, works: List<Work>, onOpen: (Work) -> Unit, me
     }
 }
 
+/** The day's issue in the first cell. While it is not known yet the same frame stands there empty. */
 @Composable
-internal fun IssueContactSheet(issue: Issue, library: LibraryState, open: () -> Unit) {
-    val works = issue.items.filter(library::visible).take(6)
+internal fun IssueContactSheet(issue: Issue?, library: LibraryState, open: () -> Unit) {
+    val works = issue?.items?.filter(library::visible)?.take(6).orEmpty()
     val label = stringResource(R.string.discover_today)
-    Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(6.dp))
-        .background(MaterialTheme.colorScheme.surfaceVariant).clickable(role = Role.Button, onClick = open)
-        .semantics { contentDescription = label + " · " + issue.title }) {
+    val touch = remember { MutableInteractionSource() }
+    val cell = MaterialTheme.colorScheme.surfaceContainerHigh
+    Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).testTag("daily-issue").gives(touch).clip(RoundedCornerShape(GallerySpacing.corner))
+        .then(if (issue == null) Modifier else Modifier.clickable(touch, null, role = Role.Button, onClick = open)
+            .semantics { contentDescription = label + " · " + issue.title })) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             repeat(3) { row ->
                 Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     repeat(2) { column ->
                         val work = works.getOrNull(row * 2 + column)
-                        AsyncImage(work?.previewUrl, null, Modifier.weight(1f).fillMaxHeight(), contentScale = ContentScale.Crop)
+                        val reveal = rememberReveal(work?.previewUrl)
+                        Box(Modifier.weight(1f).fillMaxHeight().background(if (work == null) cell else waitingColor(work))) {
+                            if (work != null) AsyncImage(work.previewUrl, null, Modifier.fillMaxSize().reveals(reveal), contentScale = ContentScale.Crop,
+                                onSuccess = reveal::show)
+                        }
                     }
                 }
             }
         }
-        Text(label, Modifier.align(Alignment.BottomStart).padding(7.dp)
+        if (issue != null) Text(label, Modifier.align(Alignment.BottomStart).padding(7.dp)
             .background(Color.Black.copy(alpha = .68f), RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 3.dp),
             color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }

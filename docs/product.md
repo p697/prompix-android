@@ -18,7 +18,7 @@ On a first launch with a slow or unavailable connection, Discover can show four 
 
 | Experience | Android | iOS and the website |
 | --- | --- | --- |
-| Navigation | Discover, Search and Saved are primary destinations. Content types sit inside Discover. Compact windows open one page at a time; the expanded layout can keep the wall alongside the reader. | iPhone puts All, Images, Videos, Games and Search in its system tab bar. The desktop website uses a wall and reading panel. |
+| Navigation | Discover, Search and Saved are primary destinations, on a small floating bar that leaves while the works scroll up; only the place one is in shows its name. Content types sit inside Discover. Compact windows open one page at a time; the expanded layout can keep the wall alongside the reader. | iPhone puts All, Images, Videos, Games and Search in its system tab bar. The desktop website uses a wall and reading panel. |
 | Actions | Press and hold a wall card for its actions. The sharesheet sends a public link. Feedback attachments use the system photo picker. | iPhone uses its native context and share menus. With a mouse, website visitors can copy directly from a card on hover. |
 | Personal library | The app retains collections and prompt versions on the device. Signing into the phone's Google account does not link this library to another platform. | The iPhone library is local to that app. The website keeps its library in browser storage. Each platform can open the same public work link. |
 | Daily issue | A resizable Home Screen widget opens a dated issue or a featured work. It can draw the most recent eligible cached issue offline. | The iPhone widget also offers Lock Screen placements. Web visitors can open a dated issue directly in the browser. |

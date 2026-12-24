@@ -2,15 +2,28 @@
 
 ## Leaving a tab and returning to it
 
-Scroll the wall a little, then record the screen while opening today's issue, a category, a creator and the settings, and while returning from each. Go through the frames one by one: the artworks of the wall stay where they are until they have faded, and are back in the same place from the first frame of the return, while the tab bar fades with them. Repeat from Search and Saved, and at a width of 720 dp or more, where the tabs are a rail. [Section changes](../app/src/androidTest/java/ai/prompix/android/discover/SectionChangeTest.kt)
+Scroll the wall a little, then record the screen while opening today's issue, a category, a creator and the settings, and while returning from each. Go through the frames one by one: the wall stays whole and still while the new page comes over it, and is there from the first frame of the return. Repeat from Search and Saved, and at a width of 720 dp or more, where the tabs are a rail. [Section changes](../app/src/androidTest/java/ai/prompix/android/discover/SectionChangeTest.kt)
 
-Before this was repaired, both pages dropped by half the height of the bar, 105 px on an API 35 emulator (1080 × 2400), when a daily issue opened, and rose by as much on return. On that emulator, on 24 December 2026, no artwork of the wall moved in the recorded frames of any of these changes. The startup and journey profiles were collected there from the same code: 22,301 startup rules and 31,181 in the combined baseline, 710 of them for the letter.
+Before this was repaired, both pages dropped by half the height of the bar, 105 px on an API 35 emulator (1080 × 2400), when a daily issue opened, and rose by as much on return. On that emulator, on 24 December 2026, no artwork of the wall moved in the recorded frames of any of these changes. The startup and journey profiles were collected there from the same code: 22,746 startup rules and 30,812 in the combined baseline, 780 of them for the letter.
+
+## Things that must not flash
+
+Record these and go through the frames one by one. Nothing that is on screen may give way to a grey frame, and nothing may be shown that is taken away again a moment later.
+
+1. Finish the introduction on a fresh installation, tapping the last button at once. The gallery is there whole when it appears, and the bar answers right away.
+2. Start the app cold after a visit of ten seconds or more. The gallery is whole when the launch screen leaves, and nothing in it changes afterwards. On a first start, or when nothing was set aside, its frame stays until the first works arrive; the kept copy appears only without an answer for 2.5 seconds, or without a connection.
+3. Pull the gallery down. The works stay until the next ones can take their place together with their pictures; without a connection they stay for good and a message says so.
+4. Change between Discover, Search and Saved, and scroll up and down: the bar leaves and returns without moving the page.
+5. Open a wide work from a daily issue. The strip above its picture and the shadow below it keep their colour when the sheet has become the page.
+6. Tap a picture and a film in a reader. Each comes out of its frame; the window is never black before it shows them, and closing leads back into the same frame.
+7. Fling the wall ten times in a row. The next page is there before the end of the last one is reached.
+8. Tap two cards at once, a card while the last work is still closing, and go back at any moment while one opens. One page opens or closes each time, and none is left empty.
 
 ## The letter: opening and closing a work
 
 A phone held upright shows a work as a sheet of paper: its picture folds open into its words, and folds back onto its card. Record the screen and look at the frames one by one, since the settled pages look alike whatever happened between them.
 
-1. Open a card on a freshly started app, then again. The card keeps its picture until the sheet has taken it, the wall behind stays where it was, and nothing jumps when the sheet becomes the page. The paper is clean until every word, title and prompt, leaves the picture together and lands where it stays; placeholder lines may appear only when the prompt is more than a second late.
+1. Open a card on a freshly started app, then again. The card keeps its picture until the sheet has taken it, the wall behind stays where it was, and nothing jumps when the sheet becomes the page. The first letters leave the picture about 0.3 seconds after the tap, while the paper is still unfolding; no letter that has landed is sent again when the full prompt arrives.
 2. Go back with the button, then with a gesture from each edge. Hold the finger still halfway, return, and only then complete it. In the last frames the folded sheet and its card must be the same picture in the same place.
 3. Go back while the sheet is still opening, and twice in a row. Turn the phone while it opens; the page lies open afterwards and still folds back onto its card.
 4. Repeat from a daily issue, a related work inside a reader, a video and a work with several pictures. A link has no card: the page appears, and leaves by the lower edge.
@@ -18,7 +31,9 @@ A phone held upright shows a work as a sheet of paper: its picture folds open in
 
 `adb shell dumpsys gfxinfo ai.prompix.android.preview reset` before four openings and returns, and again without `reset` after them, gives the share of late frames. While a finger holds the sheet still the count must stay at zero.
 
-On an API 35 emulator (1080 × 2400, 60 Hz) the preview build with a compiled profile drew 560 frames in four openings and returns, 10 of them late (1.8%); the 99th percentile was 18 ms. It drew none in 1.5 seconds with the sheet held halfway. From the tap to the first frame of the sheet took 23 to 62 ms. These figures belong to an emulator; a phone has yet to confirm them. [Fold](../app/src/test/java/ai/prompix/android/letter/FoldSheetTest.kt) · [Ground](../app/src/test/java/ai/prompix/android/letter/GroundTest.kt) · [Letters](../app/src/test/java/ai/prompix/android/letter/WordFlightTest.kt) · [Page](../app/src/androidTest/java/ai/prompix/android/letter/LetterPageTest.kt) · [Opening and return](../app/src/androidTest/java/ai/prompix/android/ArtworkReturnTest.kt)
+On an API 35 emulator (1080 × 2400, 60 Hz) the preview build with a compiled profile drew 560 frames in four openings and returns, 10 of them late (1.8%); the 99th percentile was 18 ms. It drew none in 1.5 seconds with the sheet held halfway. From the tap to the first frame of the sheet took 23 to 62 ms. These figures belong to an emulator.
+
+On a Samsung phone at 120 Hz (1080 × 2340, 24 December 2026) the first letter leaves the picture about 0.33 seconds after the tap, the title is set at 0.7 and the last word at 1.0 to 1.1; before, the first letter left at 1.05 to 1.15 and the last word was set at 1.5. With a compiled profile four openings and returns had 2.1 to 2.3% late frames and a 99th percentile of 22 to 23 ms (2.9% and 34 ms before), and the wall 0.6 to 1.7% scrolling down with 10 to 12 ms (2.5% and 17 ms before). Without any compilation, as after a plain side-load, the openings had 3.1 to 3.3% and the wall 1.3%. [Fold](../app/src/test/java/ai/prompix/android/letter/FoldSheetTest.kt) · [Ground](../app/src/test/java/ai/prompix/android/letter/GroundTest.kt) · [Letters](../app/src/test/java/ai/prompix/android/letter/WordFlightTest.kt) · [Page](../app/src/androidTest/java/ai/prompix/android/letter/LetterPageTest.kt) · [Opening and return](../app/src/androidTest/java/ai/prompix/android/ArtworkReturnTest.kt)
 
 ## Detail reader for 1.0.0-rc.5
 

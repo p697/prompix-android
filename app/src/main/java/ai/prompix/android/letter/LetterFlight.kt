@@ -100,6 +100,17 @@ internal class LetterFlight(private val places: ArtworkPlaces) {
         stage = Stage.Lying
     }
 
+    /** A finger has come down on the open page: what is left of the way is no longer worth waiting for. */
+    fun hurry() { if (stage == Stage.Opening && opened > .94f) end() }
+
+    /** A finger has come down while the sheet is on its way out. It means the page below, once that is mostly in view. */
+    fun giveWay(): Boolean {
+        if (!closing) return false
+        if (stage == Stage.Leaving && alpha > .5f || stage == Stage.Closing && away < .6f) return false
+        if (stage != Stage.Gone) arrive()
+        return true
+    }
+
     /** The sheet as it is in the air, or picked up from where the page lies now. */
     private fun lifted(): FoldSheet? {
         if (stage != Stage.Lying) return sheet
@@ -215,12 +226,17 @@ internal class LetterFlight(private val places: ArtworkPlaces) {
         } else end()
     }
 
+    /** How far the sheet of an opening page has unfolded, 0..1. */
+    val opened: Float get() { frame; return if (stage == Stage.Opening) 1 - (sheet?.folded ?: 1f) else 1f }
+
     /** How far the things around the page have left it. Read this while drawing. */
     val away: Float get() { frame; return if (folding) sheet?.away ?: if (stage == Stage.Opening) 1f else 0f else 0f }
 
     // ---------- drawing
 
     private val turned = Turned()
+    private val upper = Turned()
+    private val lower = Turned()
     private val hold = Matrix()
     private val outline = Path()
     private val area = RectF()
@@ -248,20 +264,52 @@ internal class LetterFlight(private val places: ArtworkPlaces) {
         drawIntoCanvas { holder ->
             val canvas = holder.nativeCanvas
             ink.colour(canvas, alpha(.72f * unit(1 - (a + b) / 2 - .12f), 0x0c0c0d), 0f, 0f, size.width, size.height)
+            // Above a wide picture lies the page's own paper. It belongs to the page, so the shade under the sheet does not reach it.
+            if (rest.top > 0f) ink.colour(canvas, alpha(unit(1 - sheet.away * 3), page.ground), 0f, 0f, size.width, rest.top)
             ink.fall(canvas, unit(a * 2.2f) * unit((w / this@LetterFlight.density - 60) / 200), left, low - h, w, h, scale)
             if (a <= .995f || b <= .97f) {
-                val top = low - min(.5f, a * 3)
+                lay(sheet)
                 val upper = 90 * a; val lower = -179.2f * b
-                val turn = upper * Math.PI.toFloat() / 180
-                val depth = 1500 * this@LetterFlight.density
-                turned.set(sheet.x.x, top, scale, depth, 0f, 0f, upper, 0f, rest.cut)
-                drawPanel(canvas, page, rest, PanelLight(upper, upper), 0f, rest.cut, foldCast(b), false)
-                turned.set(sheet.x.x, top, scale, depth, rest.cut * kotlin.math.cos(turn), rest.cut * kotlin.math.sin(turn),
-                    upper + lower, rest.cut, rest.words - rest.cut)
-                drawPanel(canvas, page, rest, PanelLight(upper + lower, lower), rest.cut, rest.words, 0f, true)
+                drawPanel(canvas, page, rest, this@LetterFlight.upper, PanelLight(upper, upper), 0f, rest.cut, foldCast(b), false)
+                drawPanel(canvas, page, rest, this@LetterFlight.lower, PanelLight(upper + lower, lower), rest.cut, rest.words, 0f, true)
             }
             drawPicture(canvas, page, sheet, scale)
         }
+    }
+
+    /** Puts both halves of the words where the sheet has them now. */
+    private fun lay(sheet: FoldSheet) {
+        val rest = sheet.rest
+        val a = sheet.a.x
+        val top = sheet.y.x - min(.5f, a * 3)
+        val scale = sheet.w.x / rest.width
+        val first = 90 * a
+        val turn = first * Math.PI.toFloat() / 180
+        val depth = 1500 * density
+        upper.set(sheet.x.x, top, scale, depth, 0f, 0f, first, 0f, rest.cut)
+        lower.set(sheet.x.x, top, scale, depth, rest.cut * kotlin.math.cos(turn), rest.cut * kotlin.math.sin(turn),
+            first - 179.2f * sheet.b.x, rest.cut, rest.words - rest.cut)
+    }
+
+    /** For the letters that fly while the sheet does. False when the page lies and nothing has to be asked. */
+    fun look(): Boolean {
+        frame
+        val sheet = sheet
+        if (!folding || sheet == null) return false
+        lay(sheet)
+        return true
+    }
+    fun onPaper(x: Float, y: Float, to: FloatArray) {
+        val rest = sheet?.rest ?: return
+        val down = y - rest.bottom
+        val panel = if (down < rest.cut) upper else lower
+        to[0] = panel.across(x - rest.width / 2, down)
+        to[1] = panel.edge(down)
+    }
+    fun onPicture(u: Float, v: Float, to: FloatArray) {
+        val sheet = sheet ?: return
+        to[0] = sheet.x.x + (u - .5f) * sheet.w.x
+        to[1] = sheet.y.x + (v - 1) * sheet.h.x
     }
 
     private fun Canvas.under(turned: Turned, draw: () -> Unit) {
@@ -272,7 +320,7 @@ internal class LetterFlight(private val places: ArtworkPlaces) {
         restoreToCount(count)
     }
 
-    private fun DrawScope.drawPanel(canvas: Canvas, page: FlightPage, rest: FoldRest, light: PanelLight, from: Float, to: Float, cast: Float, end: Boolean) {
+    private fun DrawScope.drawPanel(canvas: Canvas, page: FlightPage, rest: FoldRest, turned: Turned, light: PanelLight, from: Float, to: Float, cast: Float, end: Boolean) {
         if (abs(turned.edge(to) - turned.edge(from)) < .3f) return
         canvas.under(turned) {
             val half = rest.width / 2
@@ -286,6 +334,7 @@ internal class LetterFlight(private val places: ArtworkPlaces) {
                 ink.dark(canvas, light.dark, -half, from, half, to)
                 ink.lit(canvas, light.lit, -half, from, half, to)
                 ink.cast(canvas, cast, -half, from, half, to)
+                if (!end) ink.overhang(canvas, 1 - light.rim, -half, half, from)
                 ink.rims(canvas, light.rim, -half, from, half, to, end, back = false)
             } else {
                 // Paper is not quite opaque: the print shows through its back.

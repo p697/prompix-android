@@ -145,7 +145,6 @@ internal fun ReaderActions(editingVersion: Boolean, copied: Boolean, editEnabled
                 val fill = MaterialTheme.colorScheme.primary
                 val ink = MaterialTheme.colorScheme.onPrimary
                 Button(onClick = onCopy, enabled = copyEnabled, interactionSource = touch,
-                    // The button is there before its prompt: only its ink says that it has to wait.
                     colors = ButtonDefaults.buttonColors(containerColor = fill, contentColor = ink,
                         disabledContainerColor = fill, disabledContentColor = ink.copy(alpha = .45f)),
                     modifier = Modifier.width(lerp(diameter, expandedWidth, expanded)).height(height).semantics {

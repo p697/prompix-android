@@ -17,7 +17,6 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -38,7 +37,6 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalGraphicsContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import coil3.Image
 import ai.prompix.android.ArtworkPlaces
@@ -48,7 +46,6 @@ import ai.prompix.android.reader.FramedPicture
 import kotlin.math.abs
 import kotlin.math.min
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
 
 /** The ground the catalogue's own colours give, before any pixel has been read. */
 internal fun List<PaletteColor>.ground(): Int? =
@@ -139,8 +136,17 @@ internal class LetterPage(val flight: LetterFlight, val wordFlight: WordFlight, 
         return FoldRest(m.width, m.height, top, bottom, middle - (top + bottom) / 2)
     }
     override val width: Float get() = measure?.width ?: 0f
-    override val pictureTop: Float get() = measure?.strip ?: 0f
-    override val pictureHeight: Float get() = measure?.picture ?: 0f
+    override var aloft = false; private set
+    override fun look() { aloft = flight.look() }
+    override fun onPicture(u: Float, v: Float, to: FloatArray) {
+        if (aloft) { flight.onPicture(u, v, to); return }
+        val m = measure ?: return
+        to[0] = u * m.width
+        to[1] = m.strip + v * m.picture
+    }
+    override fun onPaper(x: Float, y: Float, to: FloatArray) {
+        if (aloft) flight.onPaper(x, y, to) else { to[0] = x; to[1] = y }
+    }
     override val edge: Float get() = (measure?.fold ?: 0f) - scrolled
     override var low: Float = 0f
 
@@ -188,6 +194,9 @@ internal class LetterPage(val flight: LetterFlight, val wordFlight: WordFlight, 
     fun leaving(): Float = unit(1 - flight.away * 3)
 }
 
+/** How far the sheet has unfolded when the first letters leave the picture. */
+private const val WORDS_LEAVE = .3f
+
 /** The picture moves a little slower than the words that cover it. */
 internal const val PARALLAX = .55f
 
@@ -202,24 +211,20 @@ internal fun rememberLetterPage(work: Work, ready: Boolean): LetterPage {
     val places = remember { ArtworkPlaces() }
     val flight = given ?: remember { LetterFlight(places) }
     val density = LocalDensity.current
-    val graphics = LocalGraphicsContext.current
     val direction = LocalLayoutDirection.current
     val layer = rememberGraphicsLayer()
     val ink = rememberPaperInk()
-    val words = remember(flight, density) { WordFlight(graphics, density, direction).also { if (flight.opening) it.hold() } }
+    val words = remember(flight, density) { WordFlight(density, direction).also { if (flight.opening) it.hold() } }
     val page = remember(flight, words, layer, ink) {
         LetterPage(flight, words, layer, ink).also { it.prepare(work); words.stage = it; flight.page = it; flight.density = density.density }
     }
-    val wordsReady = rememberUpdatedState(ready)
     SideEffect { words.expecting = !ready }
     // The card's picture is decoded already, so its colours are there before the sheet has unfolded.
     LaunchedEffect(page) { flight.poster?.let { image -> work.previewUrl?.let { page.read(0, it, image) } } }
     LaunchedEffect(page) {
-        if (!words.busy) return@LaunchedEffect
-        snapshotFlow { flight.up }.first { !it }
-        // Everything goes together where the network allows it.
-        withTimeoutOrNull(500) { snapshotFlow { wordsReady.value }.first { it } }
-        words.run()
+        // What the card knows sets out while the paper is still unfolding, and lands as it comes to lie. What comes
+        // from the network joins right behind: nothing waits for it.
+        if (words.busy) words.run { snapshotFlow { !flight.up || flight.opened > WORDS_LEAVE }.first { it } }
     }
     return page
 }

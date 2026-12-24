@@ -83,7 +83,7 @@ internal class WallCheckpoint(
                 measured.sortedBy { abs(it.index - anchor.index) }.take(24).map { (it.key as String).removePrefix("work-") },
                 anchor.index, -anchor.offset.y, ((index + measured.size) / 30 + 2).coerceIn(1, 8),
                 (extras as? WallExtras.Home)?.issue != null, (extras as? WallExtras.Home)?.tools == true,
-                wall.offline || wall.bundled, (extras as? WallExtras.Search)?.creators?.isNotEmpty() == true)
+                wall.kept, (extras as? WallExtras.Search)?.creators?.isNotEmpty() == true)
         }
 
         fun restore(bundle: Bundle): WallCheckpoint? {

@@ -130,7 +130,9 @@ internal fun SQLiteDatabase.keepResponse(key: String, data: String, id: String? 
         put("key", key); put("data", data); put("work", id); put("revision", revision); put("locale", locale); put("touched", System.currentTimeMillis())
     }
     insertWithOnConflict("cache", null, values, SQLiteDatabase.CONFLICT_REPLACE)
-    execSQL("DELETE FROM cache WHERE key IN (SELECT key FROM cache ORDER BY touched DESC,rowid DESC LIMIT -1 OFFSET 80)")
+    // Counted apart, so that a long read does not push out the lists the gallery opens with.
+    val kind = if (id == null) "work IS NULL" else "work IS NOT NULL"
+    execSQL("DELETE FROM cache WHERE key IN (SELECT key FROM cache WHERE $kind ORDER BY touched DESC,rowid DESC LIMIT -1 OFFSET ${if (id == null) 40 else 80})")
 }
 
 internal fun SQLiteDatabase.visibleWorks(works: List<Work>, hideCreators: Boolean = true, hideDismissed: Boolean = true): List<Work> {

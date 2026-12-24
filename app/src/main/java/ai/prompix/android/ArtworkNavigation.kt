@@ -3,7 +3,8 @@ package ai.prompix.android
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -22,10 +23,10 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.toSize
+import ai.prompix.android.data.Work
 import coil3.Image
 import coil3.compose.asPainter
 
@@ -40,6 +41,8 @@ internal data class ArtworkNavigation(
     val sourceEntry: String?,
     val posters: ArtworkPosters? = null,
     val places: ArtworkPlaces? = null,
+    /** A finger has come down on a work that will most likely be opened. */
+    val expect: (Work) -> Unit = {},
     val openFrom: (String, () -> Unit) -> Unit,
 )
 
@@ -81,7 +84,8 @@ internal class ArtworkPlaces {
         val coordinates = seats[key]?.coordinates?.takeIf { it.isAttached } ?: return null
         val seen = coordinates.boundsInRoot()
         if (seen.width < 1f || seen.height < 1f) return null
-        return Rect(coordinates.positionInRoot(), coordinates.size.toSize())
+        // With the card's own scale, so that a sheet leaves from the picture as it is under the finger.
+        return coordinates.findRootCoordinates().localBoundingBoxOf(coordinates, clipBounds = false)
     }
     fun image(key: ArtworkKey): Image? = seats[key]?.image
 }
@@ -135,13 +139,29 @@ internal fun Modifier.workArtworkSource(workId: String, preview: Image?): Modifi
     return onGloballyPositioned { seat.coordinates = it }.drawWithContent { if (!places.isAway(key)) drawContent() }
 }
 
-// Keep the underlying collection at its resting coordinates throughout a push, pop or cancelled gesture.
+/*
+ * One page over another. The lower one stands whole and still for the whole change and the upper one, which has a ground
+ * of its own, comes or goes on it: two pages are never seen through each other at half strength.
+ */
 internal fun galleryPush(motion: Boolean, direction: Int): ContentTransform =
     if (!motion) EnterTransition.None togetherWith ExitTransition.None
-    else (fadeIn(tween(210)) + slideInHorizontally(tween(300)) { direction * it / 14 }) togetherWith
-        fadeOut(tween(180))
+    else (fadeIn(tween(100)) + slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { direction * it / 16 }) togetherWith
+        stands(300)
 
 internal fun galleryPop(motion: Boolean, direction: Int): ContentTransform =
     if (!motion) EnterTransition.None togetherWith ExitTransition.None
-    else fadeIn(tween(220)) togetherWith
-        (fadeOut(tween(300, easing = LinearEasing)) + slideOutHorizontally(tween(300)) { direction * it / 8 })
+    else ContentTransform(EnterTransition.None, fadeOut(tween(130)) + slideOutHorizontally(tween(240, easing = FastOutSlowInEasing)) { direction * it / 16 },
+        targetContentZIndex = -1f)
+
+/** The page underneath stays as it is until the other one covers it. */
+private fun stands(millis: Int) = fadeOut(snap(delayMillis = millis))
+
+/** In and out of the introduction: a slower cover. An empty window between the two would be seen as a blink. */
+internal fun galleryTurn(motion: Boolean): ContentTransform =
+    if (!motion) EnterTransition.None togetherWith ExitTransition.None
+    else fadeIn(tween(240)) togetherWith stands(240)
+
+/** Pages of equal standing: the new one comes up over the old one. */
+internal fun gallerySwitch(motion: Boolean): ContentTransform =
+    if (!motion) EnterTransition.None togetherWith ExitTransition.None
+    else fadeIn(tween(100)) togetherWith stands(100)

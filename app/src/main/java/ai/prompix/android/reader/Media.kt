@@ -1,12 +1,26 @@
 package ai.prompix.android.reader
 
-import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.customActions
+import kotlinx.coroutines.delay
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.animateFloatAsState
+import android.view.View
+import ai.prompix.android.LocalGalleryMotionEnabled
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.rememberTransformableState
-import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
@@ -21,24 +35,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.ScaleFactor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -55,6 +63,7 @@ import ai.prompix.android.letter.LocalLetterPage
 import ai.prompix.android.letter.PictureFit
 import coil3.Image
 import coil3.compose.AsyncImage
+import coil3.compose.asPainter
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import kotlinx.coroutines.launch
@@ -118,10 +127,17 @@ internal fun WorkMedia(work: Work, pager: PagerState, filled: Boolean, modifier:
     val pages = pager.pageCount
     val page = LocalLetterPage.current
     var preview by rememberSaveable(work.id) { mutableStateOf(false) }
+    val shown = remember(work.id) { mutableStateMapOf<Int, Image>() }
+    val poster = artworkPlaceholder(work.id, source = false)
+    var frame by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    // How far the picture has come out of its frame here to be looked at closely.
+    val out = remember { Animatable(0f) }
     val movie = !work.videoUrl.isNullOrBlank()
     val action = stringResource(if (movie) R.string.reader_play else R.string.reader_enlarge)
     val scope = rememberCoroutineScope()
-    HorizontalPager(pager, modifier = modifier) { index ->
+    HorizontalPager(pager, modifier = modifier.onGloballyPositioned { frame = it }
+        // The one that has come out is not here as well. In the first moments both lie on each other, whichever window is drawn first.
+        .drawWithContent { if (out.value < .06f) drawContent() }) { index ->
         Box(Modifier.fillMaxSize().clickable(role = Role.Button, onClickLabel = action) { preview = true },
             contentAlignment = Alignment.Center) {
             if (images.isNotEmpty()) {
@@ -129,8 +145,9 @@ internal fun WorkMedia(work: Work, pager: PagerState, filled: Boolean, modifier:
                 ReaderImage(images[index], work.title, if (filled) framing else ContentScale.Fit,
                     alignment = if (filled) BiasAlignment(0f, FramedPicture.BIAS) else Alignment.Center,
                     thumbnail = work.previewUrl.takeIf { images[index] == work.imageUrl },
-                    handoff = if (index == 0) artworkPlaceholder(work.id, source = false) else null,
+                    handoff = if (index == 0) poster else null,
                     onImage = { image ->
+                        shown[index] = image
                         if (page != null) {
                             page.show(index, image, framing)
                             scope.launch { page.read(index, (if (index == 0) work.previewUrl else null) ?: images[index], image) }
@@ -143,21 +160,40 @@ internal fun WorkMedia(work: Work, pager: PagerState, filled: Boolean, modifier:
         }
     }
     if (preview) {
-        Dialog(onDismissRequest = { preview = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            Box(Modifier.fillMaxSize().background(Color.Black)) {
+        val motion = LocalGalleryMotionEnabled.current
+        val context = LocalContext.current
+        var pull by remember { mutableFloatStateOf(0f) }
+        var going by remember { mutableStateOf(false) }
+        fun close() {
+            if (going) return
+            going = true
+            scope.launch {
+                if (motion) out.animateTo(0f, spring(dampingRatio = 1f, stiffness = 700f, visibilityThreshold = .002f))
+                out.snapTo(0f)
+                preview = false
+            }
+        }
+        LaunchedEffect(Unit) { if (!motion) out.snapTo(1f) else out.animateTo(1f, spring(dampingRatio = 1f, stiffness = 420f, visibilityThreshold = .001f)) }
+        FullPage(::close, lightSigns = true, still = true) {
+            Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black, alpha = out.value * (1 - pull * .8f)) }) {
+                val framing = if (filled) remember { FramedPicture(cover = true) } else null
                 if (movie) {
-                    MoviePlayer(work.videoUrl!!)
+                    Movie(work, images.firstOrNull(), remember(shown[0], poster) { shown[0]?.asPainter(context) ?: poster },
+                        PictureOrigin(frame, framing) { out.value }, going)
                 } else {
                     val fullPager = rememberPagerState(initialPage = pager.currentPage) { images.size }
                     var zoomed by remember { mutableStateOf(false) }
                     LaunchedEffect(fullPager.currentPage) { zoomed = false; pager.scrollToPage(fullPager.currentPage) }
                     HorizontalPager(fullPager, modifier = Modifier.fillMaxSize(), userScrollEnabled = !zoomed) { index ->
-                        ZoomImage(images[index], work.title, index == fullPager.currentPage) { zoomed = it }
+                        val origin = PictureOrigin(frame, if (index == 0) framing else if (filled) remember(index) { FramedPicture(cover = false) } else null) { out.value }
+                        val handoff = remember(shown[index], poster) { shown[index]?.asPainter(context) ?: poster?.takeIf { index == 0 } }
+                        CloseLook(images[index], work.title, index == fullPager.currentPage, handoff, origin, { zoomed = it }, { pull = it }, ::close)
                     }
-                    if (pages > 1) PictureNumber(fullPager.currentPage, pages, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp))
+                    if (pages > 1) PictureNumber(fullPager.currentPage, pages, Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
+                        .padding(16.dp).graphicsLayer { alpha = out.value * (1 - pull) })
                 }
-                IconButton(onClick = { preview = false }, modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp)
-                    .background(Color.Black.copy(alpha = .65f), CircleShape)) {
+                IconButton(onClick = ::close, modifier = Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(8.dp)
+                    .graphicsLayer { alpha = (out.value * (1 - pull)).coerceAtLeast(.002f) }.background(Color.Black.copy(alpha = .65f), CircleShape)) {
                     Icon(Icons.Default.Close, stringResource(R.string.reader_close), tint = Color.White)
                 }
             }
@@ -200,38 +236,6 @@ internal fun ReaderImage(url: String, title: String, scale: ContentScale, modifi
 }
 
 @Composable
-private fun ZoomImage(url: String, title: String, current: Boolean, onZoom: (Boolean) -> Unit) {
-    var scale by remember(url) { mutableFloatStateOf(1f) }
-    var offset by remember(url) { mutableStateOf(Offset.Zero) }
-    LaunchedEffect(current) { if (!current) { scale = 1f; offset = Offset.Zero } }
-    BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
-        val width = constraints.maxWidth
-        val height = constraints.maxHeight
-        val state = rememberTransformableState { zoom, pan, _ ->
-            scale = (scale * zoom).coerceIn(1f, 5f)
-            val maxX = width * (scale - 1f) / 2f
-            val maxY = height * (scale - 1f) / 2f
-            offset = Offset((offset.x + pan.x).coerceIn(-maxX, maxX), (offset.y + pan.y).coerceIn(-maxY, maxY))
-            if (current) onZoom(scale > 1.01f)
-        }
-        val zoomLabel = stringResource(if (scale > 1.01f) R.string.reader_zoom_reset else R.string.reader_zoom_in)
-        ReaderImage(url, title, ContentScale.Fit, Modifier.fillMaxSize().semantics {
-            customActions = listOf(CustomAccessibilityAction(zoomLabel) {
-                scale = if (scale > 1.01f) 1f else 2f
-                offset = Offset.Zero
-                onZoom(scale > 1f)
-                true
-            })
-        }.transformable(state = state, canPan = { scale > 1.01f })
-            .pointerInput(url) { detectTapGestures(onDoubleTap = {
-                scale = if (scale > 1f) 1f else 2f
-                offset = Offset.Zero
-                onZoom(scale > 1f)
-            }) }.graphicsLayer { scaleX = scale; scaleY = scale; translationX = offset.x; translationY = offset.y })
-    }
-}
-
-@Composable
 internal fun PictureNumber(index: Int, count: Int, modifier: Modifier) {
     Surface(modifier, shape = CircleShape, color = Color.Black.copy(alpha = .65f)) {
         Text(stringResource(R.string.reader_page_count, index + 1, count), Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -239,17 +243,40 @@ internal fun PictureNumber(index: Int, count: Int, modifier: Modifier) {
     }
 }
 
+/** The film behind its own cover, which comes out of the page and stands until the first of the film is there. */
+@Composable
+private fun Movie(work: Work, cover: String?, handoff: Painter?, origin: PictureOrigin, going: Boolean) {
+    var playing by remember { mutableStateOf(false) }
+    var late by remember { mutableStateOf(false) }
+    var retry by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var picture by remember { mutableStateOf(handoff?.intrinsicSize?.takeIf { it.isSpecified } ?: Size.Zero) }
+    val covers by animateFloatAsState(if (playing && !going) 0f else 1f, if (going) snap() else tween(200), label = "cover")
+    LaunchedEffect(Unit) { delay(800); late = true }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        if (!going) MoviePlayer(work.videoUrl!!, onFirstFrame = { playing = true }, onFailure = { retry = it })
+        if (cover != null && covers > 0f) ReaderImage(cover, work.title, ContentScale.Fit,
+            Modifier.graphicsLayer { alpha = covers }.comingFrom(origin, { picture }), handoff = handoff,
+            onImage = { picture = Size(it.width.toFloat(), it.height.toFloat()) })
+        val again = retry
+        if (again != null) FilledTonalButton(onClick = { retry = null; again() }) { Text(stringResource(R.string.reader_retry_video)) }
+        else if (late && !playing && !going) CircularProgressIndicator(Modifier.size(32.dp), color = Color.White, strokeWidth = 2.dp)
+    }
+}
+
 @Composable
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-private fun MoviePlayer(url: String) {
+private fun MoviePlayer(url: String, onFirstFrame: () -> Unit, onFailure: (retry: () -> Unit) -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
+    val clear = WindowInsets.safeDrawing
+    val density = LocalDensity.current
+    val direction = LocalLayoutDirection.current
     var position by rememberSaveable(url) { mutableLongStateOf(0L) }
-    var failure by remember(url) { mutableStateOf(false) }
     val player = remember(url, owner) { ExoPlayer.Builder(context.applicationContext).build() }
     DisposableEffect(player, owner) {
         val events = object : Player.Listener {
-            override fun onPlayerError(error: PlaybackException) { failure = true }
+            override fun onPlayerError(error: PlaybackException) = onFailure { player.prepare(); player.play() }
+            override fun onRenderedFirstFrame() = onFirstFrame()
         }
         val lifecycle = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_PAUSE) { position = player.currentPosition; player.pause() }
@@ -267,9 +294,15 @@ private fun MoviePlayer(url: String) {
         }
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        AndroidView(factory = { PlayerView(it).apply { this.player = player; useController = true } }, modifier = Modifier.fillMaxSize())
-        if (failure) FilledTonalButton(onClick = { failure = false; player.prepare(); player.play() }) {
-            Text(stringResource(R.string.reader_retry_video))
-        }
+        AndroidView(factory = {
+            PlayerView(it).apply {
+                controllerAutoShow = false
+                this.player = player
+            }
+        }, modifier = Modifier.fillMaxSize(), update = { view ->
+            // The film has the whole window, the controls keep clear of the system's signs.
+            view.findViewById<View>(androidx.media3.ui.R.id.exo_controller)?.setPadding(
+                clear.getLeft(density, direction), clear.getTop(density), clear.getRight(density, direction), clear.getBottom(density))
+        })
     }
 }

@@ -38,4 +38,22 @@ class WordFlightTest {
         var last = 0f
         for (i in 1..100) { val e = wordEase(i / 100f); assertTrue(e >= last); last = e }
     }
+
+    private fun kept(old: String, new: String) = follow(old, new).also { found ->
+        found.forEachIndexed { i, at -> if (at >= 0) assertEquals(old[i], new[at]) }
+    }.count { it >= 0 }
+
+    private fun letters(text: String) = text.count { !it.isWhitespace() }
+
+    @Test fun theLettersACardShowedKeepTheirFlightWhenTheFullPromptComes() {
+        val opening = "A quiet street. Soft light"
+        assertEquals(letters(opening), kept(opening, "A quiet street.\n\nSoft light, long shadows"))
+        val list = "Role: photographer Light: soft and even"
+        assertEquals(letters(list), kept(list, "- **Role:** photographer\n- **Light:** soft and even"))
+    }
+
+    @Test fun otherWordsAreNotTakenForTheSame() {
+        assertEquals(0, kept("一只橘猫坐在窗边", "A cat by the window, in the evening light"))
+        assertEquals(letters("Red car"), kept("Red car on a bridge", "Red car in the rain at night"))
+    }
 }
