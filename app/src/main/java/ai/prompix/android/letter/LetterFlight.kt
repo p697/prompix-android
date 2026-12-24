@@ -103,6 +103,14 @@ internal class LetterFlight(private val places: ArtworkPlaces) {
     /** A finger has come down on the open page: what is left of the way is no longer worth waiting for. */
     fun hurry() { if (stage == Stage.Opening && opened > .94f) end() }
 
+    /** A finger has come down while the sheet is on its way out. It means the page below, once that is mostly in view. */
+    fun giveWay(): Boolean {
+        if (!closing) return false
+        if (stage == Stage.Leaving && alpha > .5f || stage == Stage.Closing && away < .6f) return false
+        if (stage != Stage.Gone) arrive()
+        return true
+    }
+
     /** The sheet as it is in the air, or picked up from where the page lies now. */
     private fun lifted(): FoldSheet? {
         if (stage != Stage.Lying) return sheet
@@ -256,6 +264,8 @@ internal class LetterFlight(private val places: ArtworkPlaces) {
         drawIntoCanvas { holder ->
             val canvas = holder.nativeCanvas
             ink.colour(canvas, alpha(.72f * unit(1 - (a + b) / 2 - .12f), 0x0c0c0d), 0f, 0f, size.width, size.height)
+            // Above a wide picture lies the page's own paper. It belongs to the page, so the shade under the sheet does not reach it.
+            if (rest.top > 0f) ink.colour(canvas, alpha(unit(1 - sheet.away * 3), page.ground), 0f, 0f, size.width, rest.top)
             ink.fall(canvas, unit(a * 2.2f) * unit((w / this@LetterFlight.density - 60) / 200), left, low - h, w, h, scale)
             if (a <= .995f || b <= .97f) {
                 lay(sheet)
@@ -324,6 +334,7 @@ internal class LetterFlight(private val places: ArtworkPlaces) {
                 ink.dark(canvas, light.dark, -half, from, half, to)
                 ink.lit(canvas, light.lit, -half, from, half, to)
                 ink.cast(canvas, cast, -half, from, half, to)
+                if (!end) ink.overhang(canvas, 1 - light.rim, -half, half, from)
                 ink.rims(canvas, light.rim, -half, from, half, to, end, back = false)
             } else {
                 // Paper is not quite opaque: the print shows through its back.

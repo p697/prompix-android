@@ -86,9 +86,11 @@ internal val LocalPageAgain = compositionLocalOf { 0 }
 
 @Composable
 fun Explore(repository: PrompixRepository, library: LibraryState, onOpen: (Work) -> Unit, onTheme: (String) -> Unit,
-            onOpenVersion: (Work, String) -> Unit = { work, _ -> onOpen(work) }) {
+            onOpened: () -> Unit = {}, onOpenVersion: (Work, String) -> Unit = { work, _ -> onOpen(work) }) {
     val context = LocalContext.current
     val model: ExploreModel = viewModel(factory = remember(repository, context) { ExploreModel.factory(repository, context) })
+    if (!model.opened) return
+    LaunchedEffect(Unit) { onOpened() }
     // The containing activity owns edge-to-edge insets and applies the selected theme.
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()

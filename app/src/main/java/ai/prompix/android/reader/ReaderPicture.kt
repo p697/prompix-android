@@ -111,7 +111,7 @@ private fun ReaderPicture(work: Work, page: LetterPage, state: LazyListState, me
                 drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = shade), .5f to Color.Black.copy(alpha = shade * .7f), 1f to Color.Transparent,
                     endY = clock), size = Size(size.width, clock))
             }
-            drawIntoCanvas { page.ink.overhang(it.nativeCanvas, size.width, size.height) }
+            drawIntoCanvas { page.ink.overhang(it.nativeCanvas, 1f, 0f, size.width, size.height) }
         }
         .semantics { isTraversalGroup = true; traversalIndex = -1f }
         // A finger that starts on the picture still turns the page under it.

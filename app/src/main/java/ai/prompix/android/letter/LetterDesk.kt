@@ -61,6 +61,9 @@ internal class LetterDesk(
     /** Folds the top page away and takes it off the stack when it has gone. */
     fun close(route: String) = if (single) flight(route).close(folds) { pop() } else pop()
 
+    /** True when the page on top has just made room for a finger that came down on the window. */
+    fun giveWay(route: String): Boolean = single && flights[route]?.giveWay() == true
+
     fun peek(route: String, event: BackEventCompat) =
         flight(route).peek(event.progress, if (event.swipeEdge == BackEventCompat.EDGE_RIGHT) -1 else 1, event.touchY, folds)
 
@@ -125,7 +128,7 @@ internal data class DeskScene(
 private fun DeskPage(flight: LetterFlight, onTop: Boolean, ready: Boolean, content: @Composable () -> Unit) {
     if (!onTop && !ready && !flight.up) return
     val place = when {
-        onTop -> Modifier.graphicsLayer { alpha = flight.alpha; translationX = (1 - flight.alpha) * flight.side * size.width / 8 }
+        onTop -> Modifier.graphicsLayer { alpha = flight.alpha.coerceAtLeast(.002f); translationX = (1 - flight.alpha) * flight.side * size.width / 8 }
         // Laid out but unseen while the page on it lies open.
         flight.up -> Modifier.drawWithContent { if (flight.up) drawContent() }
         else -> Modifier.drawWithContent { if (flight.up) drawContent() }.clearAndSetSemantics { }

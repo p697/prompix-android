@@ -48,13 +48,19 @@ internal class ResourceMemory<T> {
 }
 
 @Composable
-internal fun <T> resource(vararg keys: Any?, cache: ResourceMemory<T>? = null, attempt: Int = 0, block: suspend () -> T): Resource<T> {
+internal fun <T> resource(vararg keys: Any?, cache: ResourceMemory<T>? = null, attempt: Int = 0, kept: (suspend () -> T?)? = null,
+                          block: suspend () -> T): Resource<T> {
     val key = keys.toList()
     var state by remember(cache, key) { mutableStateOf(cache?.get(key) ?: Resource<T>()) }
     // A new attempt leaves what is there in place until it has an answer.
     LaunchedEffect(*keys, attempt) {
+        // What was read last time stands there while the network is asked.
+        if (state.value == null && kept != null) try {
+            kept()?.let { state = Resource(it) }
+        } catch (e: CancellationException) { throw e } catch (_: Exception) { }
         try {
-            state = Resource(block())
+            val answer = block()
+            if (state.value != answer) state = Resource(answer)
             cache?.set(key, state)
         }
         catch (e: CancellationException) { throw e }
@@ -73,10 +79,12 @@ internal fun <T> resource(vararg keys: Any?, cache: ResourceMemory<T>? = null, a
 private fun directory(model: ExploreModel, repository: PrompixRepository, kind: String?, refresh: Int, library: LibraryState): Resource<Browse> {
     val visibility = GalleryVisibility(library)
     val locale = contentLocale()
-    val main = resource(repository, kind, visibility, locale, cache = model.directories, attempt = refresh) { repository.browse(kind) }
+    val main = resource(repository, kind, visibility, locale, cache = model.directories, attempt = refresh,
+        kept = { repository.keptBrowse(kind) }) { repository.browse(kind) }
     val counts = main.value ?: return main
     if (kind != null || counts.uses.isEmpty() || counts.uses.any { it.coverUrl != null }) return main
-    val sample = resource(repository, "image", visibility, locale, cache = model.directories, attempt = refresh) { repository.browse("image") }.value ?: return main
+    val sample = resource(repository, "image", visibility, locale, cache = model.directories, attempt = refresh,
+        kept = { repository.keptBrowse("image") }) { repository.browse("image") }.value ?: return main
     return remember(counts, sample) {
         val covers = sample.uses.associate { it.id to it.coverUrl }
         Resource(counts.copy(uses = counts.uses.map { it.copy(coverUrl = covers[it.id]) }))
@@ -91,7 +99,7 @@ internal fun List<Facet>.displayModels(): List<Facet> = mapNotNull { facet ->
 @Composable
 internal fun AwaitHome(model: ExploreModel, repository: PrompixRepository, library: LibraryState) {
     val uses = directory(model, repository, null, 0, library).value?.uses.orEmpty()
-    val issue = resource(repository, LocalDate.now().toString(), contentLocale(), cache = model.issues) {
+    val issue = resource(repository, LocalDate.now().toString(), contentLocale(), cache = model.issues, kept = { repository.keptPack(LocalDate.now().toString()) }) {
         repository.pack(date = LocalDate.now().toString())
     }.value
     LaunchedEffect(issue) { issue?.let { model.warm(it.items.filter(library::visible).take(6)) } }
@@ -121,7 +129,7 @@ internal fun Home(model: ExploreModel, repository: PrompixRepository, library: L
         val metadata = directory(model, repository, category, refresh, library)
         val day = LocalDate.now().toString()
         val issueResult = if (kind.isEmpty() && family.isEmpty() && sort == "recommended")
-            resource(repository, day, contentLocale(), cache = model.issues, attempt = refresh) { repository.pack(date = day) } else Resource<Issue>()
+            resource(repository, day, contentLocale(), cache = model.issues, attempt = refresh, kept = { repository.keptPack(day) }) { repository.pack(date = day) } else Resource<Issue>()
         val sessionKey = "$kind/$sort/$family"
         val seed = if (sort in listOf("recommended", "random")) rememberSaveable(sessionKey, round) {
             model.session(sessionKey)
@@ -151,8 +159,12 @@ internal fun Home(model: ExploreModel, repository: PrompixRepository, library: L
                 } finally { renewing = false }
             }
         }
-        val uses = metadata.value?.uses.orEmpty().filter { it.count > 0 }
         val wall = model.displayedWall(query)
+        LaunchedEffect(query, wall.ready, wall.kept) {
+            // Once this visit has all it needs, the first page of the next one is fetched, pictures too.
+            if (model.isHome(query) && wall.ready && !wall.kept) { delay(2_500); model.setAside() }
+        }
+        val uses = metadata.value?.uses.orEmpty().filter { it.count > 0 }
         val directoryFinished = metadata.value != null || metadata.failed
         // Until the directory has answered, its row stands there empty: nothing below it moves when it comes.
         val showShortcuts = uses.isNotEmpty() || !directoryFinished || (wall.ready && !wall.bundled && !wall.offline && !wall.failed)

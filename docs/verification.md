@@ -4,7 +4,7 @@
 
 Scroll the wall a little, then record the screen while opening today's issue, a category, a creator and the settings, and while returning from each. Go through the frames one by one: the wall stays whole and still while the new page comes over it, and is there from the first frame of the return. Repeat from Search and Saved, and at a width of 720 dp or more, where the tabs are a rail. [Section changes](../app/src/androidTest/java/ai/prompix/android/discover/SectionChangeTest.kt)
 
-Before this was repaired, both pages dropped by half the height of the bar, 105 px on an API 35 emulator (1080 × 2400), when a daily issue opened, and rose by as much on return. On that emulator, on 24 December 2026, no artwork of the wall moved in the recorded frames of any of these changes. The startup and journey profiles were collected there from the same code: 22,301 startup rules and 31,181 in the combined baseline, 710 of them for the letter.
+Before this was repaired, both pages dropped by half the height of the bar, 105 px on an API 35 emulator (1080 × 2400), when a daily issue opened, and rose by as much on return. On that emulator, on 24 December 2026, no artwork of the wall moved in the recorded frames of any of these changes. The startup and journey profiles were collected there from the same code: 22,785 startup rules and 30,856 in the combined baseline, 710 of them for the letter.
 
 ## Things that must not flash
 

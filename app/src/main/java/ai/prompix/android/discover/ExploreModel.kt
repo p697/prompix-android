@@ -11,8 +11,11 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import ai.prompix.android.data.*
 import coil3.SingletonImageLoader
+import coil3.decode.BlackholeDecoder
+import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import java.io.IOException
+import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
@@ -24,6 +27,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.json.JSONArray
+import java.time.LocalDate
 import java.util.UUID
 
 internal data class Wall(
@@ -56,6 +60,8 @@ internal sealed interface WallExtras {
 
 /** How long the first page may stay in its frame before the works that come with the app are shown. */
 private const val STUDIO_AFTER = 2500L
+/** The most that the first frame of a visit may wait for what is on the disk. */
+private const val OPENING = 350L
 private const val HOME_SESSION = "/recommended/"
 
 internal class ExploreModel(
@@ -152,7 +158,6 @@ internal class ExploreModel(
         jobs[query] = viewModelScope.launch {
             var standIn: Job? = null
             try {
-                var continuing = append
                 if (!old.ready && !append) {
                     val cached = repository.cachedFeed(query)
                     suspend fun showCached() {
@@ -180,7 +185,7 @@ internal class ExploreModel(
                     repository.feed(query, if (append) old.cursor else null, if (append) old.release else null)
                 } catch (expired: SnapshotExpired) {
                     if (!append) throw expired
-                    continuing = false
+                    // The list has been made anew since. What is on the wall stays, and the new one goes on below it.
                     repository.feed(query)
                 }
                 if (checkpoint != null && !append)
@@ -203,7 +208,7 @@ internal class ExploreModel(
                         }
                     }
                 }
-                val items = if (continuing) (old.items + display).distinctBy(Work::id) else display
+                val items = if (append) (old.items + display).distinctBy(Work::id) else display
                 walls[query] = Wall(items, page.nextCursor?.takeUnless { append && it == old.cursor }, page.release,
                     ready = true, offline = page.offline)
             } catch (e: CancellationException) {
@@ -230,10 +235,11 @@ internal class ExploreModel(
 
     /** Has the first pictures of a page decoded before it is shown. They are found again by any cell that is not larger. */
     suspend fun warm(works: List<Work>) = warmCovers(works.mapNotNull(Work::previewUrl))
-    suspend fun warmCovers(urls: List<String>) = coroutineScope {
+    suspend fun warmCovers(urls: List<String>, fromDisk: Boolean = false) = coroutineScope {
         val loader = SingletonImageLoader.get(appContext)
         urls.distinct().take(8).forEach { url ->
-            launch { loader.execute(ImageRequest.Builder(appContext).data(url).size(540, 960).build()) }
+            launch { loader.execute(ImageRequest.Builder(appContext).data(url).size(540, 960)
+                .networkCachePolicy(if (fromDisk) CachePolicy.DISABLED else CachePolicy.ENABLED).build()) }
         }
     }
 
@@ -312,6 +318,76 @@ internal class ExploreModel(
         fetch(query)
         val wall = snapshotFlow { walls[query] }.filterNotNull().first { it.ready || it.failed }
         if (!wall.bundled) warm(wall.items)
+    }
+
+    /** False until all that the last visit left for this one lies ready. It takes a moment, and spares an empty wall. */
+    var opened by mutableStateOf(!tourComplete)
+        private set
+    init {
+        if (!opened) viewModelScope.launch {
+            try {
+                val works = repository.aside()?.let { (query, page) ->
+                    if (page.items.size < 8 || HOME_SESSION in sessions || !query.interests.containsAll(interests.sorted().take(3))) return@let null
+                    sessions[HOME_SESSION] = query.seed!!
+                    prepared = interests to query.interests
+                    order.add(query)
+                    walls[query] = Wall(recommendations.ranked(page.items, interests), page.nextCursor, page.release, ready = true)
+                    walls.getValue(query).items
+                }
+                withTimeoutOrNull(OPENING) { layOut(works.orEmpty()) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // The first page is asked for as if nothing had been set aside.
+            } finally { opened = true }
+        }
+    }
+
+    /** Puts the row of uses, today's issue and the first pictures in place, as far as they are on the disk. */
+    private suspend fun layOut(works: List<Work>) = coroutineScope {
+        val locale = contentLocale()
+        val day = LocalDate.now().toString()
+        val visibility = GalleryVisibility(repository.library.first())
+        val main = async { repository.keptBrowse() }
+        val images = async { repository.keptBrowse("image") }
+        val issue = async { repository.keptPack(day) }
+        launch { warmCovers(works.take(6).mapNotNull(Work::previewUrl), fromDisk = true) }
+        main.await()?.let { directories[listOf(repository, null, visibility, locale)] = Resource(it) }
+        images.await()?.let { found ->
+            directories[listOf(repository, "image", visibility, locale)] = Resource(found)
+            val order = main.await()?.uses.orEmpty().filter { it.count > 0 }.map(Facet::id)
+            val covers = found.uses.associate { it.id to it.coverUrl }
+            launch { warmCovers(order.take(4).mapNotNull(covers::get).map(::coverThumbnail), fromDisk = true) }
+        }
+        issue.await()?.let { found ->
+            issues[listOf(repository, day, locale)] = Resource(found)
+            launch { warmCovers(found.items.take(6).mapNotNull(Work::previewUrl), fromDisk = true) }
+        }
+        Unit
+    }
+
+    fun isHome(query: FeedQuery) = query.sort == "recommended" && query.seed == sessions[HOME_SESSION]
+
+    private var aside: Set<String>? = null
+    /** Fetches the page the next visit will open with, and brings its first pictures to the disk. */
+    suspend fun setAside() {
+        val chosen = interests
+        if (aside == chosen) return
+        try {
+            repository.setAside(FeedQuery(sort = "recommended", interests = newSessionTopics(chosen),
+                seed = UUID.randomUUID().toString().replace("-", ""))) { works ->
+                val loader = SingletonImageLoader.get(appContext)
+                recommendations.ranked(works, chosen).mapNotNull(Work::previewUrl).take(10).forEach { url ->
+                    loader.execute(ImageRequest.Builder(appContext).data(url).memoryCachePolicy(CachePolicy.DISABLED)
+                        .decoderFactory(BlackholeDecoder.Factory()).build())
+                }
+            }
+            aside = chosen
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // The next visit asks for itself.
+        }
     }
 
     private fun readRecent(): List<String> = try {

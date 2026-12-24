@@ -1,12 +1,15 @@
 package ai.prompix.android.reader
 
-import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.customActions
+import ai.prompix.android.LocalGalleryMotionEnabled
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.rememberTransformableState
-import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
@@ -21,24 +24,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.ScaleFactor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -55,6 +52,7 @@ import ai.prompix.android.letter.LocalLetterPage
 import ai.prompix.android.letter.PictureFit
 import coil3.Image
 import coil3.compose.AsyncImage
+import coil3.compose.asPainter
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import kotlinx.coroutines.launch
@@ -118,10 +116,17 @@ internal fun WorkMedia(work: Work, pager: PagerState, filled: Boolean, modifier:
     val pages = pager.pageCount
     val page = LocalLetterPage.current
     var preview by rememberSaveable(work.id) { mutableStateOf(false) }
+    val shown = remember(work.id) { mutableStateMapOf<Int, Image>() }
+    val poster = artworkPlaceholder(work.id, source = false)
+    var frame by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    // How far the picture has come out of its frame here to be looked at closely.
+    val out = remember { Animatable(0f) }
     val movie = !work.videoUrl.isNullOrBlank()
     val action = stringResource(if (movie) R.string.reader_play else R.string.reader_enlarge)
     val scope = rememberCoroutineScope()
-    HorizontalPager(pager, modifier = modifier) { index ->
+    HorizontalPager(pager, modifier = modifier.onGloballyPositioned { frame = it }
+        // The one that has come out is not here as well. In the first moments both lie on each other, whichever window is drawn first.
+        .drawWithContent { if (movie || out.value < .06f) drawContent() }) { index ->
         Box(Modifier.fillMaxSize().clickable(role = Role.Button, onClickLabel = action) { preview = true },
             contentAlignment = Alignment.Center) {
             if (images.isNotEmpty()) {
@@ -129,8 +134,9 @@ internal fun WorkMedia(work: Work, pager: PagerState, filled: Boolean, modifier:
                 ReaderImage(images[index], work.title, if (filled) framing else ContentScale.Fit,
                     alignment = if (filled) BiasAlignment(0f, FramedPicture.BIAS) else Alignment.Center,
                     thumbnail = work.previewUrl.takeIf { images[index] == work.imageUrl },
-                    handoff = if (index == 0) artworkPlaceholder(work.id, source = false) else null,
+                    handoff = if (index == 0) poster else null,
                     onImage = { image ->
+                        shown[index] = image
                         if (page != null) {
                             page.show(index, image, framing)
                             scope.launch { page.read(index, (if (index == 0) work.previewUrl else null) ?: images[index], image) }
@@ -143,21 +149,38 @@ internal fun WorkMedia(work: Work, pager: PagerState, filled: Boolean, modifier:
         }
     }
     if (preview) {
-        Dialog(onDismissRequest = { preview = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            Box(Modifier.fillMaxSize().background(Color.Black)) {
+        val motion = LocalGalleryMotionEnabled.current
+        val context = LocalContext.current
+        var pull by remember { mutableFloatStateOf(0f) }
+        var going by remember { mutableStateOf(false) }
+        fun close() {
+            if (going) return
+            going = true
+            scope.launch {
+                if (motion && !movie) out.animateTo(0f, spring(dampingRatio = 1f, stiffness = 700f, visibilityThreshold = .002f))
+                out.snapTo(0f)
+                preview = false
+            }
+        }
+        LaunchedEffect(Unit) { if (!motion || movie) out.snapTo(1f) else out.animateTo(1f, spring(dampingRatio = 1f, stiffness = 420f, visibilityThreshold = .001f)) }
+        FullPage(::close, lightSigns = true, still = !movie) {
+            Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black, alpha = out.value * (1 - pull * .8f)) }) {
                 if (movie) {
-                    MoviePlayer(work.videoUrl!!)
+                    Box(Modifier.fillMaxSize().safeDrawingPadding()) { MoviePlayer(work.videoUrl!!) }
                 } else {
                     val fullPager = rememberPagerState(initialPage = pager.currentPage) { images.size }
                     var zoomed by remember { mutableStateOf(false) }
                     LaunchedEffect(fullPager.currentPage) { zoomed = false; pager.scrollToPage(fullPager.currentPage) }
                     HorizontalPager(fullPager, modifier = Modifier.fillMaxSize(), userScrollEnabled = !zoomed) { index ->
-                        ZoomImage(images[index], work.title, index == fullPager.currentPage) { zoomed = it }
+                        val origin = PictureOrigin(frame, if (filled) remember(index) { FramedPicture(cover = index == 0) } else null) { out.value }
+                        val handoff = remember(shown[index], poster) { shown[index]?.asPainter(context) ?: poster?.takeIf { index == 0 } }
+                        CloseLook(images[index], work.title, index == fullPager.currentPage, handoff, origin, { zoomed = it }, { pull = it }, ::close)
                     }
-                    if (pages > 1) PictureNumber(fullPager.currentPage, pages, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp))
+                    if (pages > 1) PictureNumber(fullPager.currentPage, pages, Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
+                        .padding(16.dp).graphicsLayer { alpha = out.value * (1 - pull) })
                 }
-                IconButton(onClick = { preview = false }, modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp)
-                    .background(Color.Black.copy(alpha = .65f), CircleShape)) {
+                IconButton(onClick = ::close, modifier = Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(8.dp)
+                    .graphicsLayer { alpha = (out.value * (1 - pull)).coerceAtLeast(.002f) }.background(Color.Black.copy(alpha = .65f), CircleShape)) {
                     Icon(Icons.Default.Close, stringResource(R.string.reader_close), tint = Color.White)
                 }
             }
@@ -196,38 +219,6 @@ internal fun ReaderImage(url: String, title: String, scale: ContentScale, modifi
         }
         if (failed) FilledTonalButton(onClick = { attempt++ },
             modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp)) { Text(stringResource(R.string.reader_retry_image)) }
-    }
-}
-
-@Composable
-private fun ZoomImage(url: String, title: String, current: Boolean, onZoom: (Boolean) -> Unit) {
-    var scale by remember(url) { mutableFloatStateOf(1f) }
-    var offset by remember(url) { mutableStateOf(Offset.Zero) }
-    LaunchedEffect(current) { if (!current) { scale = 1f; offset = Offset.Zero } }
-    BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
-        val width = constraints.maxWidth
-        val height = constraints.maxHeight
-        val state = rememberTransformableState { zoom, pan, _ ->
-            scale = (scale * zoom).coerceIn(1f, 5f)
-            val maxX = width * (scale - 1f) / 2f
-            val maxY = height * (scale - 1f) / 2f
-            offset = Offset((offset.x + pan.x).coerceIn(-maxX, maxX), (offset.y + pan.y).coerceIn(-maxY, maxY))
-            if (current) onZoom(scale > 1.01f)
-        }
-        val zoomLabel = stringResource(if (scale > 1.01f) R.string.reader_zoom_reset else R.string.reader_zoom_in)
-        ReaderImage(url, title, ContentScale.Fit, Modifier.fillMaxSize().semantics {
-            customActions = listOf(CustomAccessibilityAction(zoomLabel) {
-                scale = if (scale > 1.01f) 1f else 2f
-                offset = Offset.Zero
-                onZoom(scale > 1f)
-                true
-            })
-        }.transformable(state = state, canPan = { scale > 1.01f })
-            .pointerInput(url) { detectTapGestures(onDoubleTap = {
-                scale = if (scale > 1f) 1f else 2f
-                offset = Offset.Zero
-                onZoom(scale > 1f)
-            }) }.graphicsLayer { scaleX = scale; scaleY = scale; translationX = offset.x; translationY = offset.y })
     }
 }
 

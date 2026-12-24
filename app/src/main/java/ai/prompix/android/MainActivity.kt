@@ -2,6 +2,11 @@ package ai.prompix.android
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.SystemClock
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewTreeObserver
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.togetherWith
@@ -81,6 +86,16 @@ class MainActivity : ComponentActivity() {
                 it.isSeparating && it.orientation == FoldingFeature.Orientation.VERTICAL
             }?.bounds
         }
+        // The system keeps its opening picture until the first frame is drawn, and that one should be a gallery with works in it.
+        val content = findViewById<View>(android.R.id.content)
+        val latest = SystemClock.uptimeMillis() + 600
+        content.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                if (!opened && SystemClock.uptimeMillis() < latest) return false
+                content.viewTreeObserver.removeOnPreDrawListener(this)
+                return true
+            }
+        })
         setContent {
             val separatingHinge by hinge.collectAsStateWithLifecycle(initialValue = null)
             var appearance by remember { mutableStateOf(getSharedPreferences("explore", MODE_PRIVATE).getString("theme", "system") ?: "system") }
@@ -95,10 +110,29 @@ class MainActivity : ComponentActivity() {
             }
             PrompixTheme(appearance, onDarkChanged = { dark = it }) {
                 Surface(Modifier.fillMaxSize()) {
-                    Gallery(repository, incoming, separatingHinge, { incoming = null }, { appearance = it }, { pageSigns = it })
+                    Gallery(repository, incoming, separatingHinge, { incoming = null }, { appearance = it }, { pageSigns = it }, { opened = true })
                 }
             }
         }
+    }
+
+    private var opened = false
+    /** Asked when a finger comes down: whether the page on top has just made room for the one below. */
+    internal var giveWay: (() -> Boolean)? = null
+    private var held: ArrayList<MotionEvent>? = null
+
+    /** The page below is on top only a frame later, so what the finger does until then is kept for it. */
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        held?.let { it += MotionEvent.obtain(event); return true }
+        if (event.actionMasked != MotionEvent.ACTION_DOWN || giveWay?.invoke() != true) return super.dispatchTouchEvent(event)
+        held = arrayListOf(MotionEvent.obtain(event))
+        val view = window.decorView
+        view.postOnAnimation { view.postOnAnimation {
+            val events = held.orEmpty()
+            held = null
+            events.forEach { super.dispatchTouchEvent(it); it.recycle() }
+        } }
+        return true
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -144,7 +178,7 @@ private class GallerySession(private val repository: PrompixRepository) : ViewMo
 
 @Composable
 private fun Gallery(repository: PrompixRepository, incoming: String?, hinge: android.graphics.Rect?, consume: () -> Unit, onTheme: (String) -> Unit,
-                    onSigns: (Boolean?) -> Unit) {
+                    onSigns: (Boolean?) -> Unit, onOpened: () -> Unit) {
     var stack by rememberSaveable { mutableStateOf<List<String>>(arrayListOf("gallery")) }
     val session = viewModel<GallerySession> { GallerySession(repository) }
     val library = session.library.collectAsStateWithLifecycle().value ?: return
@@ -159,7 +193,8 @@ private fun Gallery(repository: PrompixRepository, incoming: String?, hinge: and
     }
     fun open(work: Work, from: String, version: String? = null) {
         val route = if (version == null) "work/" + work.id else "work/" + work.id + "/" + version
-        if (route == stack.last()) return
+        // Two fingers may come down on two cards at once. Only the page on top opens another.
+        if (route == stack.last() || desk.single && from != stack.last()) return
         if (cards[route]?.revision != work.revision) session.details.remove(route)
         cards[route] = work
         if (version == null) session.askEarly(route, work)
@@ -169,6 +204,12 @@ private fun Gallery(repository: PrompixRepository, incoming: String?, hinge: and
         stack = ArrayList(stack.filter { it != route } + route)
     }
     fun back() = desk.close(stack.last())
+    if (stack.size > 1) SideEffect(onOpened)
+    val touches = LocalActivity.current as? MainActivity
+    DisposableEffect(touches) {
+        touches?.giveWay = { desk.giveWay(stack.last()) }
+        onDispose { touches?.giveWay = null }
+    }
     LaunchedEffect(incoming) {
         if (incoming != null) {
             if (stack.last() != incoming) {
@@ -243,7 +284,7 @@ private fun Gallery(repository: PrompixRepository, incoming: String?, hinge: and
                         val foot = if (wide) 0.dp else WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                         CompositionLocalProvider(LocalPageFoot provides foot) { Box(Modifier.fillMaxSize().then(bounds)) {
                             when {
-                                route == "gallery" -> Explore(repository, library, { open(it, route) }, onTheme) { work, version ->
+                                route == "gallery" -> Explore(repository, library, { open(it, route) }, onTheme, onOpened) { work, version ->
                                     open(work, route, version)
                                 }
                                 route.startsWith("daily/") -> DailyIssueScreen(repository, library, route.substringAfter('/'),

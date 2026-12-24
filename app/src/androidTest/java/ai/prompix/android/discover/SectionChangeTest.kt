@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
@@ -96,6 +97,8 @@ class SectionChangeTest {
                     }
                 }
             }
+            // The gallery first looks for what the last visit left for it.
+            compose.waitUntil(5_000) { compose.onAllNodes(hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
             compose.waitForIdle()
             review(app)
         } finally {

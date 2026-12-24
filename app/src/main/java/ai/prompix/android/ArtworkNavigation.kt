@@ -156,10 +156,10 @@ internal fun galleryPop(motion: Boolean, direction: Int): ContentTransform =
 /** The page underneath stays as it is until the other one covers it. */
 private fun stands(millis: Int) = fadeOut(snap(delayMillis = millis))
 
-/** For pages that have nothing in common: the first is gone before the second comes. */
+/** In and out of the introduction: a slower cover. An empty window between the two would be seen as a blink. */
 internal fun galleryTurn(motion: Boolean): ContentTransform =
     if (!motion) EnterTransition.None togetherWith ExitTransition.None
-    else fadeIn(tween(220, delayMillis = 90)) togetherWith fadeOut(tween(100))
+    else fadeIn(tween(240)) togetherWith stands(240)
 
 /** Pages of equal standing: the new one comes up over the old one. */
 internal fun gallerySwitch(motion: Boolean): ContentTransform =

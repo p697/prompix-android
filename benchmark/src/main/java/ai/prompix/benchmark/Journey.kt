@@ -100,6 +100,8 @@ internal fun MacrobenchmarkScope.openReader() {
     check(device.wait(Until.hasObject(By.desc("Share work")), timeout)) {
         "Reader did not open after tapping ${target.title} at ${target.center} in ${target.visibleArt}."
     }
+    // Asked while the letter lands, the tree may be handed over as it was before, and nothing changes it afterwards.
+    SystemClock.sleep(1_500)
     check(device.wait(Until.hasObject(By.text("Copy prompt")), timeout)) { "Reader did not load the full prompt." }
 }
 

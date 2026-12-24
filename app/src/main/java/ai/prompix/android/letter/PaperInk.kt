@@ -75,7 +75,8 @@ internal class PaperInk(grain: Bitmap, crease: Bitmap, private val density: Floa
     }
 
     /** The picture lies on the words' half and throws a narrow shadow on it. */
-    fun overhang(canvas: Canvas, width: Float, top: Float) = gradient(canvas, overhang, 1f, 0f, top, width, top + 30 * density)
+    fun overhang(canvas: Canvas, strength: Float, left: Float, right: Float, top: Float) =
+        gradient(canvas, overhang, strength, left, top, right, top + 30 * density)
 
     fun dark(canvas: Canvas, strength: Float, left: Float, top: Float, right: Float, bottom: Float) =
         gradient(canvas, dark, strength, left, top, right, bottom)

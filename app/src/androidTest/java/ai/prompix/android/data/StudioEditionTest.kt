@@ -88,6 +88,31 @@ class StudioEditionTest {
         assertEquals(410, runCatching { repo.cachedDetail(removed) }.exceptionOrNull().let { (it as ContentUnavailable).status })
     }
 
+    @Test fun theNextVisitOpensWithThePageThatWasSetAsideUntilAnotherIsReady() = runBlocking {
+        val card = repo.bundledHome(home).first().let { JSONObject(it.raw).put("revision", it.revision) }
+        fun page(release: String) = JSONObject().put("items", JSONArray().put(JSONObject(card.toString()))).put("release", release).put("nextCursor", "next")
+        answer = { 200 to page("feed-" + "a".repeat(64)) }
+        assertNull(repo.aside("en"))
+        repo.setAside(home.copy(seed = "one")) { assertEquals(1, it.size) }
+        answer = { throw IOException("Offline") }
+        val (query, first) = repo.aside("en")!!
+        assertEquals(home.copy(seed = "one"), query)
+        assertEquals("next", first.nextCursor)
+        assertFalse(first.offline)
+        assertEquals("A page restored after the process has gone finds the same works", first.items, repo.cachedFeed(query)!!.items)
+        assertEquals("A short visit leaves it for the next", first, repo.aside("en")!!.second)
+        assertNull("Another language has a page of its own", repo.aside("ja"))
+        assertNull("An old page has missed too much", repo.aside("en", youngerThan = -1))
+
+        answer = { 200 to page("feed-" + "b".repeat(64)) }
+        assertTrue(runCatching { repo.setAside(home.copy(seed = "two")) { throw IOException("Pictures failed") } }.isFailure)
+        assertEquals("one", repo.aside("en")!!.first.seed)
+        repo.setAside(home.copy(seed = "two")) { }
+        assertEquals("two", repo.aside("en")!!.first.seed)
+        repo.dismiss(first.items.single().id, true)
+        assertTrue(repo.aside("en")!!.second.items.isEmpty())
+    }
+
     @Test fun aNewerOnlineRevisionReplacesThePackagedEditionAndCannotReceiveTheOldImage() = runBlocking {
         val old = repo.bundledHome(home).first()
         val newer = "e".repeat(64)
