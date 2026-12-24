@@ -1,5 +1,9 @@
 # Android verification
 
+## Leaving a tab and returning to it
+
+Scroll the wall a little, then record the screen while opening today's issue, a category, a creator and the settings, and while returning from each. Go through the frames one by one: the artworks of the wall stay where they are until they have faded, and are back in the same place from the first frame of the return, while the tab bar fades with them. Repeat from Search and Saved, and at a width of 720 dp or more, where the tabs are a rail. [Section changes](../app/src/androidTest/java/ai/prompix/android/discover/SectionChangeTest.kt)
+
 ## The letter: opening and closing a work
 
 A phone held upright shows a work as a sheet of paper: its picture folds open into its words, and folds back onto its card. Record the screen and look at the frames one by one, since the settled pages look alike whatever happened between them.
