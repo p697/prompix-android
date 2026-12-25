@@ -170,6 +170,8 @@ internal fun WorkMedia(work: Work, pager: PagerState, filled: Boolean, film: Wor
                 if (images.isNotEmpty()) ReaderImage(images[index], work.title, scale, alignment = alignment,
                     thumbnail = work.previewUrl.takeIf { images[index] == work.imageUrl },
                     handoff = if (index == 0) poster else null,
+                    // The film has a button of its own for that.
+                    retries = moves == null,
                     onImage = { image ->
                         shown[index] = image
                         if (page != null) {
@@ -256,7 +258,7 @@ private fun BoxScope.FilmState(film: WorkFilm, url: String?, patience: Long) {
 
 @Composable
 internal fun ReaderImage(url: String, title: String, scale: ContentScale, modifier: Modifier = Modifier,
-                        alignment: Alignment = Alignment.Center, thumbnail: String? = null, handoff: Painter? = null, onImage: (Image) -> Unit = {}) {
+                        alignment: Alignment = Alignment.Center, thumbnail: String? = null, handoff: Painter? = null, retries: Boolean = true, onImage: (Image) -> Unit = {}) {
     var attempt by rememberSaveable(url) { mutableIntStateOf(0) }
     var failed by remember(url, attempt) { mutableStateOf(false) }
     var fullReady by remember(url, attempt) { mutableStateOf(false) }
@@ -283,7 +285,7 @@ internal fun ReaderImage(url: String, title: String, scale: ContentScale, modifi
             AsyncImage(model = request, contentDescription = title, modifier = Modifier.fillMaxSize(), contentScale = scale,
                 alignment = alignment, onError = { failed = true }, onSuccess = { fullReady = true; failed = false; onImage(it.result.image) })
         }
-        if (failed) FilledTonalButton(onClick = { attempt++ },
+        if (failed && retries) FilledTonalButton(onClick = { attempt++ },
             modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp)) { Text(stringResource(R.string.reader_retry_image)) }
     }
 }
@@ -307,7 +309,7 @@ private fun FilmStage(film: WorkFilm, work: Work, cover: String?, handoff: Paint
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         FilmPicture(film, full = true, ContentScale.Fit, Alignment.Center,
             Modifier.fillMaxSize().comingFrom(origin, { if (film.size.isSpecified) film.size else picture })) {
-            if (cover != null) ReaderImage(cover, work.title, ContentScale.Fit, handoff = handoff,
+            if (cover != null) ReaderImage(cover, work.title, ContentScale.Fit, handoff = handoff, retries = false,
                 onImage = { picture = Size(it.width.toFloat(), it.height.toFloat()) })
         }
         val player = film.player

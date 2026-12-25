@@ -64,10 +64,10 @@ import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import ai.prompix.android.LocalGalleryBackEnabled
-import ai.prompix.android.LocalGalleryMotionEnabled
 import ai.prompix.android.R
 import ai.prompix.android.data.Work
 import ai.prompix.android.letter.LocalLetterFlight
+import ai.prompix.android.rememberMotionEnabled
 import java.io.File
 import kotlin.math.ceil
 import kotlin.math.min
@@ -81,7 +81,7 @@ internal object FilmSound { var on by mutableStateOf(false) }
 internal object FilmRules {
     fun wished(reader: Boolean?, auto: Boolean): Boolean = reader ?: auto
     /** Enough of the picture is left on show. A film near the line neither stops nor starts with every small movement. */
-    fun inSight(share: Float, already: Boolean): Boolean = share >= if (already) .45f else .55f
+    fun inSight(share: Float, already: Boolean): Boolean = share >= if (already) .5f else .58f
     fun heard(sound: Boolean, hasSound: Boolean): Boolean = sound && hasSound
 }
 
@@ -246,6 +246,9 @@ private object FilmShelf {
     fun take(id: String): WorkFilm? = films.firstOrNull { it.id == id }?.also { films.remove(it) }
 }
 
+/** Says whether films may start by themselves in place of the phone's own settings. */
+internal val LocalFilmsStart = staticCompositionLocalOf<Boolean?> { null }
+
 /** The film of a work's page, or null for a work without one. @param covered something lies over the whole page */
 @Composable
 internal fun rememberWorkFilm(work: Work, covered: Boolean): WorkFilm? {
@@ -255,7 +258,8 @@ internal fun rememberWorkFilm(work: Work, covered: Boolean): WorkFilm? {
     val context = LocalContext.current.applicationContext
     val activity: Activity? = LocalActivity.current
     val film = remember(work.id) { FilmShelf.take(work.id) ?: WorkFilm(context, work.id, url) }
-    val motion = LocalGalleryMotionEnabled.current
+    // Asked here and not of the page, which keeps the answer it was opened with.
+    val motion = LocalFilmsStart.current ?: rememberMotionEnabled()
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val resumed = lifecycle.isAtLeast(Lifecycle.State.RESUMED)
     val top = LocalGalleryBackEnabled.current
@@ -264,7 +268,8 @@ internal fun rememberWorkFilm(work: Work, covered: Boolean): WorkFilm? {
     // An app that is not in front has no movement either, which says nothing about its films.
     if (resumed) SideEffect { film.auto = motion && !saver }
     LaunchedEffect(film, resumed, top, covered) {
-        var seen = false
+        // Coming back to a page finds its film as it was left.
+        var seen = true
         snapshotFlow {
             val lies = film.full || flight?.up != true && FilmRules.inSight(film.share?.invoke() ?: 0f, seen)
             Pair(lies, film.wished)

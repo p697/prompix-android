@@ -202,6 +202,8 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
     val script = remember(prompt, opening) { Script.of(prompt.ifEmpty { opening }) }
     val saved = library.works.any { it.id == work.id }
     var sheet by rememberSaveable { mutableStateOf<String?>(null) }
+    // All related works lie over the page.
+    var relatedOver by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var languagesOpen by remember { mutableStateOf(false) }
     var expanded by rememberSaveable(selectedId, loadedLocale) { mutableStateOf(false) }
@@ -312,7 +314,7 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
             }
         } else ReaderLayout(artwork, state, Modifier.fillMaxSize().then(if (letter) Modifier else Modifier.padding(insets)).nestedScroll(actionScroll), ready,
             onRetry = if (loadFailure) ({ attempt++ }) else null, page = page.takeIf { letter }, foot = insets.calculateBottomPadding(), hasVersionRow = versions.isNotEmpty(), entranceTitle = openingTitle ?: entrance.title.take(512),
-            covered = sheet == "wall" || sheet == "editor", title = {
+            covered = relatedOver || sheet == "wall" || sheet == "editor", title = {
             Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = TITLE_TOP)) {
                 val model = modelLabel(media.model, media.modelFamily)
                 val generic = if (model == null) genericModelLabel(media.model) else null
@@ -442,7 +444,7 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
                     }
                 }
                 item("related") {
-                    RelatedWorks(media.id, relatedFeedQuery(media, metadata.facets, contentLocale(appLocale)), repo, library, onOpen)
+                    RelatedWorks(media.id, relatedFeedQuery(media, metadata.facets, contentLocale(appLocale)), repo, library, { relatedOver = it }, onOpen)
                 }
             }
         }

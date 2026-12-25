@@ -12,7 +12,6 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
-import ai.prompix.android.LocalGalleryMotionEnabled
 import ai.prompix.android.R
 import ai.prompix.android.data.Work
 import org.junit.Assert.assertEquals
@@ -36,7 +35,7 @@ class FilmTest {
     private fun show(motion: Boolean) {
         val work = Work(id = "film", title = "Salt flat", aspectRatio = .8f, videoUrl = "android.resource://${context.packageName}/${R.raw.tour_salt_flat}")
         compose.setContent {
-            CompositionLocalProvider(LocalGalleryMotionEnabled provides motion) {
+            CompositionLocalProvider(LocalFilmsStart provides motion) {
                 MaterialTheme {
                     Box(Modifier.size(300.dp, 375.dp)) {
                         film = requireNotNull(rememberWorkFilm(work, covered))

@@ -47,7 +47,7 @@ private class RelatedPages : ViewModel() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun RelatedWorks(id: String, query: FeedQuery, repo: PrompixRepository, library: LibraryState, onOpen: (Work) -> Unit) {
+internal fun RelatedWorks(id: String, query: FeedQuery, repo: PrompixRepository, library: LibraryState, onCover: (Boolean) -> Unit = {}, onOpen: (Work) -> Unit) {
     val visit = rememberSaveable(id, query) { UUID.randomUUID().toString() }
     val key = remember(visit, id, query) { RelatedVisit(visit, id, query) }
     val pages = viewModel<RelatedPages> { RelatedPages() }
@@ -70,6 +70,7 @@ internal fun RelatedWorks(id: String, query: FeedQuery, repo: PrompixRepository,
     RelatedSection(visible, loading = opening == null && !failed, failed = failed,
         hasMore = opening?.nextCursor != null, onRetry = { attempt++ }, onAll = { openAll = true }, onOpen = onOpen)
     if (openAll && opening != null) {
+        DisposableEffect(Unit) { onCover(true); onDispose { onCover(false) } }
         // Navigation deactivates the outgoing entry before disposing it. Retain Expanded in
         // the reader entry so Back restores its original sheet without replaying the entrance.
         val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)

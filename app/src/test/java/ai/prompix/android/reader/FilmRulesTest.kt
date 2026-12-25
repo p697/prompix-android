@@ -16,10 +16,10 @@ class FilmRulesTest {
 
     @Test fun aFilmRestsOnceLessThanAboutHalfOfItIsLeft() {
         assertTrue(FilmRules.inSight(1f, already = false))
-        assertFalse(FilmRules.inSight(.3f, already = true))
+        assertFalse(FilmRules.inSight(.47f, already = true))
         // Between the two lines it goes on as it was.
-        assertTrue(FilmRules.inSight(.5f, already = true))
-        assertFalse(FilmRules.inSight(.5f, already = false))
+        assertTrue(FilmRules.inSight(.55f, already = true))
+        assertFalse(FilmRules.inSight(.55f, already = false))
     }
 
     @Test fun aFilmWithoutASoundNeverTakesThePhonesAudio() {
