@@ -1,5 +1,8 @@
 <resources>
   <string name="reader_play">Reproduzir vídeo</string>
+  <string name="reader_sound_on">Ativar som</string>
+  <string name="reader_sound_off">Desativar som</string>
+  <string name="reader_full_screen">Tela cheia</string>
   <string name="reader_enlarge">Ampliar imagem</string>
   <string name="reader_close">Fechar</string>
   <string name="reader_retry_image">Recarregar imagem</string>

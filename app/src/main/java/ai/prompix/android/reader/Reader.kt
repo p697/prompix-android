@@ -202,6 +202,8 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
     val script = remember(prompt, opening) { Script.of(prompt.ifEmpty { opening }) }
     val saved = library.works.any { it.id == work.id }
     var sheet by rememberSaveable { mutableStateOf<String?>(null) }
+    // All related works lie over the page.
+    var relatedOver by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var languagesOpen by remember { mutableStateOf(false) }
     var expanded by rememberSaveable(selectedId, loadedLocale) { mutableStateOf(false) }
@@ -311,7 +313,8 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
                 else CircularProgressIndicator()
             }
         } else ReaderLayout(artwork, state, Modifier.fillMaxSize().then(if (letter) Modifier else Modifier.padding(insets)).nestedScroll(actionScroll), ready,
-            onRetry = if (loadFailure) ({ attempt++ }) else null, page = page.takeIf { letter }, foot = insets.calculateBottomPadding(), hasVersionRow = versions.isNotEmpty(), entranceTitle = openingTitle ?: entrance.title.take(512), title = {
+            onRetry = if (loadFailure) ({ attempt++ }) else null, page = page.takeIf { letter }, foot = insets.calculateBottomPadding(), hasVersionRow = versions.isNotEmpty(), entranceTitle = openingTitle ?: entrance.title.take(512),
+            covered = relatedOver || sheet == "wall" || sheet == "editor", title = {
             Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = TITLE_TOP)) {
                 val model = modelLabel(media.model, media.modelFamily)
                 val generic = if (model == null) genericModelLabel(media.model) else null
@@ -441,7 +444,7 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
                     }
                 }
                 item("related") {
-                    RelatedWorks(media.id, relatedFeedQuery(media, metadata.facets, contentLocale(appLocale)), repo, library, onOpen)
+                    RelatedWorks(media.id, relatedFeedQuery(media, metadata.facets, contentLocale(appLocale)), repo, library, { relatedOver = it }, onOpen)
                 }
             }
         }
@@ -498,8 +501,10 @@ internal val TITLE_TOP = 8.dp
 
 @Composable
 internal fun ReaderLayout(work: Work, state: LazyListState, modifier: Modifier, detailReady: Boolean,
-                          onRetry: (() -> Unit)?, page: LetterPage? = null, foot: Dp = 0.dp, hasVersionRow: Boolean = false, entranceTitle: String = work.title, title: @Composable () -> Unit, content: LazyListScope.() -> Unit) {
+                          onRetry: (() -> Unit)?, page: LetterPage? = null, foot: Dp = 0.dp, hasVersionRow: Boolean = false, entranceTitle: String = work.title, covered: Boolean = false, title: @Composable () -> Unit, content: LazyListScope.() -> Unit) {
     val hasMedia = work.hasArtwork
+    val film = rememberWorkFilm(work, covered)
+    SideEffect { page?.film = film }
     val restoringPosition = remember(state) { state.firstVisibleItemIndex != 0 || state.firstVisibleItemScrollOffset != 0 }
     // A one-row loading list would clamp a restored position before the real rows exist.
     if (!detailReady && (restoringPosition || (work.title.isBlank() && !hasMedia))) {
@@ -510,7 +515,7 @@ internal fun ReaderLayout(work: Work, state: LazyListState, modifier: Modifier, 
         return
     }
     if (page != null) {
-        ReaderSheet(work, page, state, modifier, foot, entranceTitle, title, content)
+        ReaderSheet(work, page, state, modifier, foot, entranceTitle, film, title, content)
         return
     }
     BoxWithConstraints(modifier) {
@@ -520,7 +525,7 @@ internal fun ReaderLayout(work: Work, state: LazyListState, modifier: Modifier, 
             val width = minOf(maxWidth * .4f, viewportHeight * work.mediaRatio)
             Row(Modifier.fillMaxSize()) {
                 Box(Modifier.width(width).padding(start = 16.dp, top = 12.dp, bottom = 12.dp)) {
-                    PictureFrame(work, viewportHeight - 24.dp)
+                    PictureFrame(work, viewportHeight - 24.dp, film = film)
                 }
                 LazyColumn(state = state, modifier = Modifier.weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {
                     item("heading") { title() }
@@ -549,7 +554,7 @@ internal fun ReaderLayout(work: Work, state: LazyListState, modifier: Modifier, 
                 // The first key is stable when a card gains artwork from its detail response.
                 item("heading") {
                     Column {
-                        if (hasMedia) PictureFrame(work, if (compactPortrait) portraitLimit else coverHeight, fillPortrait = compactPortrait)
+                        if (hasMedia) PictureFrame(work, if (compactPortrait) portraitLimit else coverHeight, fillPortrait = compactPortrait, film = film)
                         title()
                     }
                 }

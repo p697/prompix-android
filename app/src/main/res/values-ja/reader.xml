@@ -1,5 +1,8 @@
 <resources>
   <string name="reader_play">動画を再生</string>
+  <string name="reader_sound_on">音声をオンにする</string>
+  <string name="reader_sound_off">音声をオフにする</string>
+  <string name="reader_full_screen">全画面</string>
   <string name="reader_enlarge">画像を拡大</string>
   <string name="reader_close">閉じる</string>
   <string name="reader_retry_image">画像を再読み込み</string>

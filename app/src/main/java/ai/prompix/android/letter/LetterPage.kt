@@ -39,10 +39,12 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import coil3.Image
+import coil3.asImage
 import ai.prompix.android.ArtworkPlaces
 import ai.prompix.android.data.PaletteColor
 import ai.prompix.android.data.Work
 import ai.prompix.android.reader.FramedPicture
+import ai.prompix.android.reader.WorkFilm
 import kotlin.math.abs
 import kotlin.math.min
 import kotlinx.coroutines.flow.first
@@ -121,9 +123,14 @@ internal class LetterPage(val flight: LetterFlight, val wordFlight: WordFlight, 
         val list = list ?: return 0f
         return if (list.firstVisibleItemIndex > 0) travel else min(list.firstVisibleItemScrollOffset.toFloat(), travel)
     }
-    override val picture: Image? get() = pictures[pager?.currentPage ?: 0]?.first
+    override val picture: Image? get() = moving?.takeIf { filmed } ?: pictures[pager?.currentPage ?: 0]?.first
+    /** The film on the page, whose last picture goes with a sheet that is picked up. */
+    var film: WorkFilm? = null
+    private var moving by mutableStateOf<Image?>(null)
+    private val filmed: Boolean get() = (pager?.currentPage ?: 0) == 0
     override val fit: PictureFit get() {
         val m = measure ?: return PictureFit(1f, 0f)
+        moving?.takeIf { filmed }?.let { return FramedPicture(cover = true).fit(Size(it.width.toFloat(), it.height.toFloat()), Size(m.width, m.picture)) }
         val (image, framing) = pictures[pager?.currentPage ?: 0] ?: flight.poster?.let { it to FramedPicture(cover = true) } ?: return PictureFit(1f, 0f)
         return framing.fit(Size(image.width.toFloat(), image.height.toFloat()), Size(m.width, m.picture))
     }
@@ -153,7 +160,10 @@ internal class LetterPage(val flight: LetterFlight, val wordFlight: WordFlight, 
     /** Laid out as a picture over its words. */
     var upright by mutableStateOf(false)
     override val foldable: Boolean get() = upright && measure != null
-    override fun lift() = wordFlight.finish()
+    override fun lift() {
+        wordFlight.finish()
+        if (!flight.up) moving = film?.capture()?.asImage()
+    }
 
     // ---------- the sheet itself
     /** The grain moves with the words, and the crease lies where the page was folded. */

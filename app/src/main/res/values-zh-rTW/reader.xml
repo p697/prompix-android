@@ -1,5 +1,8 @@
 <resources>
   <string name="reader_play">播放影片</string>
+  <string name="reader_sound_on">開啟聲音</string>
+  <string name="reader_sound_off">靜音</string>
+  <string name="reader_full_screen">全螢幕</string>
   <string name="reader_enlarge">檢視大圖</string>
   <string name="reader_close">關閉</string>
   <string name="reader_retry_image">重新載入圖片</string>
