@@ -181,7 +181,8 @@ private fun Gallery(repository: PrompixRepository, incoming: String?, hinge: and
                     onSigns: (Boolean?) -> Unit, onOpened: () -> Unit) {
     var stack by rememberSaveable { mutableStateOf<List<String>>(arrayListOf("gallery")) }
     val session = viewModel<GallerySession> { GallerySession(repository) }
-    val library = session.library.collectAsStateWithLifecycle().value ?: return
+    val held = session.library.collectAsStateWithLifecycle()
+    if (held.value == null) return
     val cards = session.cards
     val origins = session.origins
     val wallMemory = rememberSaveable(saver = GalleryWallMemory.Saver) { GalleryWallMemory() }
@@ -240,6 +241,9 @@ private fun Gallery(repository: PrompixRepository, incoming: String?, hinge: and
         SideEffect { desk.single = !wide; desk.folds = motion && !wide && upright }
         val signs = if (wide) null else desk.lightSigns(stack)
         LaunchedEffect(signs) { onSigns(signs) }
+        // A page is made once for as long as the stack stands, so what changes under it is read inside it.
+        val nowMotion by rememberUpdatedState(motion)
+        val nowWide by rememberUpdatedState(wide)
         // Pages on the desk move themselves, and the panes of a wide window animate inside their scene.
         val still = EnterTransition.None togetherWith ExitTransition.None
         NavDisplay(
@@ -252,6 +256,9 @@ private fun Gallery(repository: PrompixRepository, incoming: String?, hinge: and
             predictivePopTransitionSpec = { still },
             entryProvider = { route ->
                 NavEntry(route) {
+                    val library = held.value ?: return@NavEntry
+                    val motion = nowMotion
+                    val wide = nowWide
                     DisposableEffect(route) {
                         onDispose {
                             if (route !in stack) {

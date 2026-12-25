@@ -1,5 +1,8 @@
 package ai.prompix.android.reader
 
+import androidx.compose.ui.graphics.RectangleShape
+import ai.prompix.android.discover.GallerySpacing
+import ai.prompix.android.discover.WordChip
 import android.content.ContentResolver
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -125,14 +128,13 @@ fun FeedbackSheet(work: Work? = null, onDismiss: () -> Unit) {
             if (sent) {
                 Text(stringResource(R.string.reader_feedback_received), style = MaterialTheme.typography.headlineSmall)
                 if (kind == "takedown") Text(stringResource(R.string.reader_takedown_time))
-                Button(onClick = onDismiss) { Text(stringResource(R.string.reader_done)) }
+                Button(onClick = onDismiss, shape = RectangleShape) { Text(stringResource(R.string.reader_done)) }
             } else {
                 Text(work?.title ?: stringResource(R.string.reader_feedback), style = MaterialTheme.typography.titleLarge)
                 val options = if (work == null) listOf("bug" to R.string.reader_bug, "suggestion" to R.string.reader_suggestion)
                     else listOf("content" to R.string.reader_content_issue, "takedown" to R.string.reader_takedown)
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    options.forEach { (key, title) -> FilterChip(selected = kind == key, enabled = !busy,
-                        onClick = { kind = key; edited() }, label = { Text(stringResource(title)) }) }
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(GallerySpacing.gap)) {
+                    options.forEach { (key, title) -> WordChip(stringResource(title), kind == key, enabled = !busy) { kind = key; edited() } }
                 }
                 OutlinedTextField(message, { if (it.length <= 5000) { message = it; edited() } }, Modifier.fillMaxWidth(),
                     enabled = !busy, minLines = 3, maxLines = 7,
@@ -144,7 +146,7 @@ fun FeedbackSheet(work: Work? = null, onDismiss: () -> Unit) {
                     images.forEachIndexed { index, value ->
                         Box(Modifier.size(68.dp)) {
                             AsyncImage(value, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                            FilledIconButton(enabled = !busy, onClick = { images = images - value; edited() },
+                            FilledIconButton(shape = RectangleShape, enabled = !busy, onClick = { images = images - value; edited() },
                                 modifier = Modifier.align(Alignment.TopEnd).size(48.dp)) {
                                 Icon(Icons.Default.Close, stringResource(R.string.reader_remove_attachment, index + 1))
                             }
@@ -157,7 +159,7 @@ fun FeedbackSheet(work: Work? = null, onDismiss: () -> Unit) {
                     TextButton(enabled = !busy && images.size < 5, onClick = {
                         picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                     }) { Text(stringResource(R.string.reader_photos)) }
-                    Button(enabled = !busy && message.isNotBlank(), onClick = {
+                    Button(shape = RectangleShape, enabled = !busy && message.isNotBlank(), onClick = {
                         val email = contact.trim()
                         if (email.isNotEmpty() && !Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
                             error = R.string.reader_bad_email

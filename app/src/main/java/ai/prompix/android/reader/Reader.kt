@@ -1,5 +1,6 @@
 package ai.prompix.android.reader
 
+import androidx.compose.ui.graphics.RectangleShape
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -394,7 +395,7 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
                             ReaderPromptPlaceholder(if (contentLocale(appLocale).substringBefore('-') in listOf("zh", "ja", "ko")) Script.Han else Script.Latin)
                     } else {
                         if (template != null)
-                            OutlinedButton(onClick = { sheet = "blank" }, modifier = Modifier.pagePiece(grows = true)) { Text(stringResource(R.string.reader_fill)) }
+                            OutlinedButton(onClick = { sheet = "blank" }, shape = RectangleShape, modifier = Modifier.pagePiece(grows = true)) { Text(stringResource(R.string.reader_fill)) }
                         val taggedFacets = metadata.facets.isNotEmpty()
                         val tags = if (taggedFacets) metadata.facets else media.tags.filter(String::isNotBlank).distinct().take(4)
                         if (tags.isNotEmpty()) LazyRow(horizontalArrangement = Arrangement.spacedBy(20.dp)) {

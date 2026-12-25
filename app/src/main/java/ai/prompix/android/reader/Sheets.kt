@@ -1,14 +1,13 @@
 package ai.prompix.android.reader
 
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -62,7 +61,7 @@ internal fun DeckSheet(work: Work, library: LibraryState, saved: Boolean, busy: 
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 work.previewUrl?.let { url ->
-                    AsyncImage(url, null, Modifier.size(52.dp).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop)
+                    AsyncImage(url, null, Modifier.size(52.dp), contentScale = ContentScale.Crop)
                 }
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.reader_collections), Modifier.semantics { heading() },
@@ -84,10 +83,10 @@ internal fun DeckSheet(work: Work, library: LibraryState, saved: Boolean, busy: 
             }
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 TextButton(enabled = !busy, onClick = { creating = true }) { Text(stringResource(R.string.reader_new_collection)) }
-                if (saved) OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = {
+                if (saved) OutlinedButton(shape = RectangleShape, modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = {
                     change { repo.unsave(work.id); learning.record(work, LocalAction.UNSAVED); dismiss() }
                 }) { Text(stringResource(R.string.reader_unsave)) }
-                else Button(modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = {
+                else Button(shape = RectangleShape, modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = {
                     change { repo.save(work); learning.record(work, LocalAction.SAVED); dismiss() }
                 }) { Text(stringResource(R.string.reader_save)) }
             }
@@ -117,7 +116,7 @@ internal fun FillSheet(template: FilledTemplate, editing: Boolean, busy: Boolean
             }
             val fallback = stringResource(R.string.reader_version)
             val values = vars.mapIndexed { index, variable -> variable.key to fills[index].value.trim() }.toMap().filterValues(String::isNotBlank)
-            Button(enabled = !busy && values != template.values, onClick = {
+            Button(shape = RectangleShape, enabled = !busy && values != template.values, onClick = {
                 val name = values.values.map(String::trim).filter(String::isNotEmpty).take(2).joinToString(" · ") { it.take(20) }
                 save(template.copy(values = values), name.ifBlank { fallback })
             }) { Text(stringResource(if (editing) R.string.reader_save else R.string.reader_save_version)) }
@@ -193,7 +192,7 @@ internal fun FilteredWorks(title: String, query: FeedQuery, repo: PrompixReposit
             items(visible, key = { it.id }) { work ->
                 ListItem(headlineContent = { Text(work.title, maxLines = 3, overflow = TextOverflow.Ellipsis) },
                     colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-                    leadingContent = work.previewUrl?.let { image -> { AsyncImage(image, null, Modifier.size(56.dp).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop) } },
+                    leadingContent = work.previewUrl?.let { image -> { AsyncImage(image, null, Modifier.size(56.dp), contentScale = ContentScale.Crop) } },
                     modifier = Modifier.clickable { onOpen(work) })
             }
             item { footer() }

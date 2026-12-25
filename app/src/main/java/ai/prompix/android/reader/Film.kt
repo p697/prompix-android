@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
@@ -360,11 +359,11 @@ internal fun SoundButton(sound: Boolean, onSound: () -> Unit) = PictureButton(
     if (sound) Icons.AutoMirrored.Default.VolumeUp else Icons.AutoMirrored.Default.VolumeOff,
     stringResource(if (sound) R.string.reader_sound_off else R.string.reader_sound_on), onSound)
 
-/** A small dark disc that a finger finds on all of 48 dp. */
+/** A small dark block that a finger finds on all of 48 dp. */
 @Composable
 internal fun PictureButton(icon: ImageVector, label: String, onClick: () -> Unit) {
     IconButton(onClick, Modifier.size(48.dp)) {
-        Box(Modifier.size(36.dp).background(Color.Black.copy(alpha = .65f), CircleShape), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(36.dp).background(Color.Black.copy(alpha = .65f)), contentAlignment = Alignment.Center) {
             Icon(icon, label, Modifier.size(20.dp), tint = Color.White)
         }
     }

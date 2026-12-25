@@ -1,5 +1,6 @@
 package ai.prompix.android.reader
 
+import androidx.compose.ui.graphics.RectangleShape
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Job
 import androidx.compose.foundation.layout.*
@@ -11,7 +12,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -147,7 +147,7 @@ internal fun Writer(work: Work, repo: PrompixRepository, versionId: String?, nam
                 if (openFailed) TextButton(onClick = { attempt++ }) { Text(stringResource(R.string.reader_retry_load)) }
                 TextField(writer.text, writer::change,
                     Modifier.widthIn(max = 680.dp).fillMaxWidth().weight(1f).padding(horizontal = 16.dp),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RectangleShape,
                     colors = TextFieldDefaults.colors(
                         focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                         unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,

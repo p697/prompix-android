@@ -33,6 +33,11 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.semantics.Role
+import ai.prompix.android.letter.Grounds
+import ai.prompix.android.letter.PLAIN_GROUND
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -170,9 +175,7 @@ fun Explore(repository: PrompixRepository, library: LibraryState, onOpen: (Work)
                 enter = tabsEnter, exit = tabsExit) {
                 NavigationRail(containerColor = MaterialTheme.colorScheme.surface) {
                     Spacer(Modifier.height(20.dp))
-                    for (place in galleryPlaces) NavigationRailItem(selected = tab == place.id,
-                        onClick = { pick(place.id) }, icon = { Icon(if (tab == place.id) place.chosen else place.icon, null) },
-                        label = { Text(stringResource(place.title)) })
+                    for (place in galleryPlaces) RailPlace(place, tab == place.id) { pick(place.id) }
                 }
             }
             AnimatedContent(destination, modifier = Modifier.fillMaxSize().nestedScroll(barScroll),
@@ -218,33 +221,7 @@ fun Explore(repository: PrompixRepository, library: LibraryState, onOpen: (Work)
                                     route == "deck" -> CollectionPage(repository, library, subject, ::back,
                                         ::open, { work -> action(work) })
                                     route.substringBefore('/') in listOf("facet", "model", "creator") -> {
-                                        Column {
-                                            Heading(if (route.substringBefore('/') == "facet") facetName(subject, title) else title, back = ::back)
-                                            if (route == "creator") {
-                                                val creator = library.creators.firstOrNull { it.id == subject } ?: model.creator(subject) ?: Creator(subject, title)
-                                                val isSaved = library.creators.any { it.id == subject }
-                                                var confirmHide by remember { mutableStateOf(false) }
-                                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                                TextButton(onClick = { action { repository.saveCreator(creator, !isSaved) } },
-                                                    modifier = Modifier.padding(horizontal = 12.dp)) {
-                                                    Icon(if (isSaved) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder, null)
-                                                    Spacer(Modifier.width(6.dp))
-                                                    Text(stringResource(if (isSaved) R.string.reader_unsave_creator else R.string.reader_save_creator))
-                                                }
-                                                IconButton(onClick = { confirmHide = true }) { Icon(Icons.Outlined.VisibilityOff, stringResource(R.string.discover_hide_creator)) }
-                                                }
-                                                if (confirmHide) AlertDialog(onDismissRequest = { confirmHide = false },
-                                                    title = { Text(stringResource(R.string.discover_hide_creator)) }, text = { Text(creator.name) },
-                                                    confirmButton = { TextButton(onClick = {
-                                                        confirmHide = false; action { repository.hideCreator(creator, true); back() }
-                                                    }) { Text(stringResource(R.string.discover_hide_creator)) } },
-                                                    dismissButton = { TextButton(onClick = { confirmHide = false }) { Text(stringResource(R.string.discover_cancel)) } })
-                                            }
-                                            val category = route.substringAfter('/', "").ifBlank { null }
-                                            val query = FeedQuery(kind = category, facet = subject.takeIf { route.substringBefore('/') == "facet" },
-                                                modelFamily = subject.takeIf { route.substringBefore('/') == "model" }, creator = subject.takeIf { route == "creator" })
-                                            RemoteWall(model, repository, query, library, ::open, { block -> action(block) })
-                                        }
+                                        NamedWall(model, repository, library, route, subject, title, ::back, ::open, { block -> action(block) })
                                     }
                                     page.tab == "home" -> Home(model, repository, library, { navigate("settings", "", "") }, ::navigate, ::open, { block -> action(block) })
                                     page.tab == "search" -> Search(model, repository, library, ::navigate, ::open, { block -> action(block) })
@@ -262,12 +239,77 @@ fun Explore(repository: PrompixRepository, library: LibraryState, onOpen: (Work)
     if (feedback) FeedbackSheet(onDismiss = { feedback = false })
 }
 
+/** Everything under one word, by one model or by one person. The name is the first piece of the wall and holds what can be done with it. */
+@Composable
+private fun NamedWall(model: ExploreModel, repository: PrompixRepository, library: LibraryState, route: String, subject: String, title: String,
+                      back: () -> Unit, open: (Work) -> Unit, action: Action) {
+    val type = route.substringBefore('/')
+    val category = route.substringAfter('/', "").ifBlank { null }
+    var sort by rememberSaveable { mutableStateOf("heat") }
+    var kind by rememberSaveable { mutableStateOf("") }
+    val query = FeedQuery(kind = category ?: kind.ifBlank { null }, facet = subject.takeIf { type == "facet" }, modelFamily = subject.takeIf { type == "model" },
+        creator = subject.takeIf { type == "creator" }, sort = sort.takeIf { type != "creator" })
+    val creator = if (type != "creator") null else
+        library.creators.firstOrNull { it.id == subject } ?: model.creator(subject) ?: Creator(subject, title)
+    val facet = if (type == "creator") null else knownFacet(model, repository, library, category, type, subject)
+    val name = if (type == "facet") facetName(subject, title) else title
+    val place = remember { NamePlace() }
+    var confirmHide by remember { mutableStateOf(false) }
+    // The colour the name was tapped in, or that of the first work here. Once found it stays.
+    val tapped = Grounds.known(facet?.coverUrl ?: creator?.previewUrl)?.ground
+    val works = model.displayedWall(query).items
+    val first = works.firstOrNull(library::visible)
+    // The kinds a person has works of, from the first look at all of them.
+    var kinds by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    LaunchedEffect(works) {
+        if (type == "creator" && kind.isEmpty() && works.isNotEmpty()) kinds = kindLabels.keys.filter { id -> id.isEmpty() || works.any { it.kind == id } }
+    }
+    var kept by rememberSaveable { mutableStateOf(tapped) }
+    val found = groundOf(first)
+    LaunchedEffect(found) { if (kept == null) kept = found }
+    Column {
+        WallBar(name, back, place) {
+            if (creator != null) IconButton(onClick = { confirmHide = true }) {
+                Icon(Icons.Outlined.VisibilityOff, stringResource(R.string.discover_hide_creator))
+            }
+        }
+        CompositionLocalProvider(LocalNamePlace provides place) {
+            RemoteWall(model, repository, query, library, open, action) {
+                NameSheet(name, kept ?: found ?: PLAIN_GROUND, count = (facet?.count ?: creator?.count)?.takeIf { it > 0 },
+                    lead = creator?.let { { CreatorFace(it, 60.dp) } }) {
+                    if (creator != null) {
+                        val saved = library.creators.any { it.id == subject }
+                        val shade = MaterialTheme.colorScheme
+                        Row(Modifier.padding(horizontal = 14.dp, vertical = 6.dp).fillMaxWidth().heightIn(min = 48.dp)
+                            .background(if (saved) shade.surfaceContainerHigh else shade.inverseSurface)
+                            .clickable(role = Role.Button) { action { repository.saveCreator(creator, !saved) } }.padding(horizontal = 12.dp),
+                            Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+                            val ink = if (saved) shade.onSurface else shade.inverseOnSurface
+                            Icon(if (saved) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder, null, Modifier.size(20.dp), tint = ink)
+                            Text(stringResource(if (saved) R.string.reader_unsave_creator else R.string.reader_save_creator), color = ink,
+                                style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                    if (type != "creator") Chips(listOf("heat", "latest"), sort, { stringResource(sortLabels.getValue(it)) }, inset = 2.dp) { sort = it }
+                    else if (kinds.size > 2) Chips(kinds, kind, { stringResource(kindLabels.getValue(it)) }, inset = 2.dp) { kind = it }
+                }
+            }
+        }
+    }
+    if (confirmHide && creator != null) AlertDialog(onDismissRequest = { confirmHide = false },
+        title = { Text(stringResource(R.string.discover_hide_creator)) }, text = { Text(creator.name) },
+        confirmButton = { TextButton(onClick = {
+            confirmHide = false; action { repository.hideCreator(creator, true); back() }
+        }) { Text(stringResource(R.string.discover_hide_creator)) } },
+        dismissButton = { TextButton(onClick = { confirmHide = false }) { Text(stringResource(R.string.discover_cancel)) } })
+}
+
 @Composable
 internal fun EmptyState(message: String, modifier: Modifier = Modifier, retry: (() -> Unit)? = null) {
     Column(modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (retry != null) OutlinedButton(onClick = retry) { Text(stringResource(R.string.discover_retry)) }
+        if (retry != null) OutlinedButton(onClick = retry, shape = RectangleShape) { Text(stringResource(R.string.discover_retry)) }
     }
 }
 
@@ -277,7 +319,7 @@ internal fun LazyItemScope.EmptyPlace(message: String, action: String? = null, o
     Column(Modifier.fillParentMaxSize().padding(horizontal = 40.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(20.dp, BiasAlignment.Vertical(-.16f))) {
         Text(message, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-        if (action != null) Button(onClick = onAction) { Text(action) }
+        if (action != null) Button(onClick = onAction, shape = RectangleShape) { Text(action) }
     }
 }
 

@@ -6,7 +6,6 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.staggeredgrid.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -14,8 +13,6 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -27,7 +24,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import ai.prompix.android.LocalArtworkNavigation
 import ai.prompix.android.R
 import ai.prompix.android.artworkPlaceholder
@@ -173,7 +169,7 @@ internal fun RemoteWall(model: ExploreModel, repository: PrompixRepository, quer
     operations?.let { work ->
         val saved = library.works.any { it.id == work.id }
         ModalBottomSheet(onDismissRequest = { operations = null }) {
-            Text(work.title, Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.titleMedium)
+            Text(work.title, Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.titleMedium)
             SheetRow(stringResource(if (saved) R.string.discover_unsave else R.string.discover_save)) {
                 operations = null
                 action {
@@ -209,13 +205,13 @@ internal fun LazyStaggeredGridScope.wallPlaceholders() {
     val ratios = listOf(.75f, 1f, .8f, .67f, .56f)
     items(10, key = { "placeholder-$it" }, contentType = { "placeholder" }) { index ->
         Spacer(Modifier.fillMaxWidth().aspectRatio(ratios[index % ratios.size])
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(GallerySpacing.corner)))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh))
     }
 }
 
 @Composable
 internal fun SheetRow(label: String, onClick: () -> Unit) {
-    ListItem(headlineContent = { Text(label) }, modifier = Modifier.fillMaxWidth().clickable(onClick = onClick))
+    ListItem(colors = ListItemDefaults.colors(containerColor = Color.Transparent), headlineContent = { Text(label) }, modifier = Modifier.fillMaxWidth().clickable(onClick = onClick))
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -227,11 +223,10 @@ internal fun ArtworkCard(work: Work, onOpen: () -> Unit, onLongClick: (() -> Uni
     val returning = artworkPlaceholder(work.id, source = true)
     var copied by remember(work.id) { mutableStateOf(false) }
     LaunchedEffect(copied) { if (copied) { delay(1500); copied = false } }
-    val shape = RoundedCornerShape(GallerySpacing.corner)
     val waiting = waitingColor(work)
     val touch = remember { MutableInteractionSource() }
     val navigation = LocalArtworkNavigation.current
-    Column(Modifier.fillMaxWidth().gives(touch) { navigation?.expect(work) }.clip(shape).background(waiting)
+    Column(Modifier.fillMaxWidth().gives(touch) { navigation?.expect(work) }.background(waiting)
         .combinedClickable(touch, null, role = Role.Button, onClick = artworkOpen(work.id, decoded, onOpen),
             onLongClickLabel = stringResource(R.string.discover_actions), onLongClick = onLongClick)) {
         val ratio = work.aspectRatio.takeIf { it.isFinite() && it > 0f }?.coerceIn(.55f, 2.15f) ?: .82f
@@ -245,7 +240,7 @@ internal fun ArtworkCard(work: Work, onOpen: () -> Unit, onLongClick: (() -> Uni
             if (!loaded && work.previewUrl != null) { delay(1600); late = true }
         }
         val frame = if (fillFrame) Modifier.fillMaxSize() else Modifier.fillMaxWidth().aspectRatio(ratio)
-        Box(frame.then(if (work.previewUrl != null) Modifier.workArtworkSource(work.id, decoded) else Modifier)) {
+        Box(frame.paperEdge().then(if (work.previewUrl != null) Modifier.workArtworkSource(work.id, decoded) else Modifier)) {
             if (!loaded && returning != null) {
                 androidx.compose.foundation.Image(returning, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             } else if (!loaded && (late || failed || work.previewUrl == null)) {
@@ -274,48 +269,40 @@ internal fun ArtworkCard(work: Work, onOpen: () -> Unit, onLongClick: (() -> Uni
                     Icon(Icons.Outlined.Refresh, stringResource(R.string.discover_retry), Modifier.size(19.dp))
                 }
             }
-            if (work.kind == "video" || work.kind == "game") Surface(Modifier.align(Alignment.BottomStart).padding(6.dp),
-                color = Color.Black.copy(alpha = .64f), shape = RoundedCornerShape(14.dp)) {
+            if (work.kind == "video" || work.kind == "game") Box(Modifier.align(Alignment.BottomStart).background(LabelBlack).padding(4.dp)) {
                 Icon(if (work.kind == "video") Icons.Outlined.PlayArrow else Icons.Outlined.SportsEsports,
-                    stringResource(kindLabels.getValue(work.kind)), Modifier.padding(4.dp).size(17.dp), tint = Color.White)
+                    stringResource(kindLabels.getValue(work.kind)), Modifier.size(16.dp), tint = Color.White)
             }
         }
-        if (leaf) {
-            Column(Modifier.fillMaxWidth().background(leafPaper(work)).padding(start = 12.dp, end = 9.dp, top = 10.dp)) {
-                val promptLabel = stringResource(R.string.reader_prompt)
-                val model = modelLabel(work.model, work.modelFamily)
-                Text(if (model != null) "$promptLabel ▸ $model" else promptLabel, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall)
-                Spacer(Modifier.height(4.dp))
-                Text(work.excerpt, maxLines = 4, overflow = TextOverflow.Ellipsis, fontFamily = FontFamily.Serif,
+        // The opening of the prompt, printed on the colour the work's own page has.
+        if (leaf) Printed(groundOf(work, decoded), Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 11.dp, bottom = 4.dp)) {
+                Text(work.excerpt, maxLines = 5, overflow = TextOverflow.Ellipsis, fontFamily = FontFamily.Serif,
                     style = MaterialTheme.typography.bodyMedium)
-                Box(Modifier.align(Alignment.End).heightIn(min = 48.dp).clickable(role = Role.Button) {
+                Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) {
                     action { onCopy(); copied = true }
-                }, contentAlignment = Alignment.Center) {
-                    Row(Modifier.border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .45f), RoundedCornerShape(50))
-                        .padding(horizontal = 9.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(if (copied) Icons.Outlined.Check else Icons.Outlined.ContentCopy, null, Modifier.size(13.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(stringResource(if (copied) R.string.discover_copied else R.string.discover_copy),
-                            style = MaterialTheme.typography.labelSmall)
-                    }
-                }
+                }, contentAlignment = Alignment.CenterStart) { CopyBlock(copied) }
             }
         }
     }
 }
 
-/** The paper of a card that shows the opening of its prompt. */
+/** The one solid block on a sheet of words: it copies them. */
 @Composable
-private fun leafPaper(work: Work): Color {
-    val paper = MaterialTheme.colorScheme.surface
-    val swatch = work.palette.firstOrNull()?.hex?.removePrefix("#")?.takeIf { it.length == 6 }?.toIntOrNull(16)
-    return if (swatch == null) lerp(paper, MaterialTheme.colorScheme.onSurface, .06f) else lerp(paper, Color(swatch or (0xFF shl 24)), .17f)
+internal fun CopyBlock(copied: Boolean, paper: Color = MaterialTheme.colorScheme.inverseSurface, ink: Color = MaterialTheme.colorScheme.inverseOnSurface) {
+    Row(Modifier.background(paper).heightIn(min = 32.dp).padding(horizontal = 11.dp, vertical = 5.dp),
+        Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+        Icon(if (copied) Icons.Outlined.Check else Icons.Outlined.ContentCopy, null, Modifier.size(14.dp), tint = ink)
+        Text(stringResource(if (copied) R.string.discover_copied else R.string.discover_copy), color = ink,
+            style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+    }
 }
 
 @Composable
-internal fun PlainGrid(id: String, works: List<Work>, onOpen: (Work) -> Unit, message: String) = WallViewport("deck/$id") { grid, retain ->
+internal fun PlainGrid(id: String, works: List<Work>, onOpen: (Work) -> Unit, message: String,
+                       header: @Composable () -> Unit) = WallViewport("deck/$id") { grid, retain ->
     ArtworkGrid(grid) {
+        item(key = "header", span = StaggeredGridItemSpan.FullLine) { header() }
         if (works.isEmpty()) item(key = "empty", span = StaggeredGridItemSpan.FullLine) { EmptyState(message) }
         items(works.size, key = { works[it].id }) { index -> ArtworkCard(works[index], { retain(); onOpen(works[index]) }) }
     }
@@ -328,10 +315,12 @@ internal fun IssueContactSheet(issue: Issue?, library: LibraryState, open: () ->
     val label = stringResource(R.string.discover_today)
     val touch = remember { MutableInteractionSource() }
     val cell = MaterialTheme.colorScheme.surfaceContainerHigh
-    Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).testTag("daily-issue").gives(touch).clip(RoundedCornerShape(GallerySpacing.corner))
+    var first by remember(works.firstOrNull()?.id) { mutableStateOf<coil3.Image?>(null) }
+    val ground = groundOf(works.firstOrNull(), first)
+    Column(Modifier.fillMaxWidth().testTag("daily-issue").gives(touch)
         .then(if (issue == null) Modifier else Modifier.clickable(touch, null, role = Role.Button, onClick = open)
             .semantics { contentDescription = label + " · " + issue.title })) {
-        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.fillMaxWidth().aspectRatio(.76f).paperEdge(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             repeat(3) { row ->
                 Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     repeat(2) { column ->
@@ -339,14 +328,17 @@ internal fun IssueContactSheet(issue: Issue?, library: LibraryState, open: () ->
                         val reveal = rememberReveal(work?.previewUrl)
                         Box(Modifier.weight(1f).fillMaxHeight().background(if (work == null) cell else waitingColor(work))) {
                             if (work != null) AsyncImage(work.previewUrl, null, Modifier.fillMaxSize().reveals(reveal), contentScale = ContentScale.Crop,
-                                onSuccess = reveal::show)
+                                onSuccess = { if (row + column == 0) first = it.result.image; reveal.show(it) })
                         }
                     }
                 }
             }
         }
-        if (issue != null) Text(label, Modifier.align(Alignment.BottomStart).padding(7.dp)
-            .background(Color.Black.copy(alpha = .68f), RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 3.dp),
-            color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Slip(ground, height = 56.dp) {
+            if (issue != null) Column(Modifier.weight(1f).clearAndSetSemantics { }) {
+                Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                Text(issue.title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
     }
 }

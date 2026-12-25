@@ -6,7 +6,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.progressSemantics
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -75,7 +74,7 @@ internal fun ReaderPromptPlaceholder(script: Script) {
         repeat(8) { line ->
             Box(Modifier.fillMaxWidth().height(lineHeight), contentAlignment = Alignment.CenterStart) {
                 Spacer(Modifier.fillMaxWidth(when (line) { 7 -> .58f; 2, 5 -> .93f; else -> 1f })
-                    .height(lineHeight * .4f).background(color, RoundedCornerShape(3.dp)))
+                    .height(lineHeight * .4f).background(color))
             }
         }
     }

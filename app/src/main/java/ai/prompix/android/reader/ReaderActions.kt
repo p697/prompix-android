@@ -1,16 +1,14 @@
 package ai.prompix.android.reader
 
+import androidx.compose.ui.graphics.RectangleShape
+import ai.prompix.android.discover.gives
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ContentCopy
@@ -22,7 +20,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
@@ -132,25 +129,22 @@ internal fun ReaderActions(editingVersion: Boolean, copied: Boolean, editEnabled
                     val ink = MaterialTheme.colorScheme.onSurface
                     IconButton(onClick = onEdit, enabled = editEnabled, modifier = Modifier.size(diameter).drawBehind {
                         // Drawn as a mix with the ground, so that words passing below cannot shine through.
-                        drawRoundRect(if (page == null) fill else opaque(mix(page.ground, 0xFFFFFF, .17f)), cornerRadius = CornerRadius(16.dp.toPx()))
-                    }, shape = RoundedCornerShape(16.dp), colors = IconButtonDefaults.iconButtonColors(
+                        drawRect(if (page == null) fill else opaque(mix(page.ground, 0xFFFFFF, .17f)))
+                    }, shape = RectangleShape, colors = IconButtonDefaults.iconButtonColors(
                         contentColor = ink, disabledContentColor = ink.copy(alpha = .5f))) {
                         Icon(Icons.Outlined.Edit, editLabel, Modifier.size(21.dp))
                     }
                 }
                 val touch = remember { MutableInteractionSource() }
-                val pressed by touch.collectIsPressedAsState()
-                val corner by animateDpAsState(if (pressed) 14.dp else height / 2, if (motion) spring(dampingRatio = .7f, stiffness = 800f) else snap(),
-                    label = "Copy button corner")
                 val fill = MaterialTheme.colorScheme.primary
                 val ink = MaterialTheme.colorScheme.onPrimary
                 Button(onClick = onCopy, enabled = copyEnabled, interactionSource = touch,
                     colors = ButtonDefaults.buttonColors(containerColor = fill, contentColor = ink,
                         disabledContainerColor = fill, disabledContentColor = ink.copy(alpha = .45f)),
-                    modifier = Modifier.width(lerp(diameter, expandedWidth, expanded)).height(height).semantics {
+                    modifier = Modifier.width(lerp(diameter, expandedWidth, expanded)).height(height).gives(touch).semantics {
                         if (folded) contentDescription = label
                         if (copied) liveRegion = LiveRegionMode.Polite
-                    }, shape = RoundedCornerShape(corner), contentPadding = PaddingValues(0.dp)) {
+                    }, shape = RectangleShape, contentPadding = PaddingValues(0.dp)) {
                     Icon(if (copied) Icons.Outlined.Check else Icons.Outlined.ContentCopy, null, Modifier.size(20.dp))
                     if (expanded > 0f) {
                         Spacer(Modifier.width(8.dp * expanded))

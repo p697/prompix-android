@@ -4,7 +4,6 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.lazy.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -16,20 +15,21 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ai.prompix.android.R
 import ai.prompix.android.data.*
-import coil3.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import java.time.LocalDate
@@ -91,6 +91,35 @@ private fun directory(model: ExploreModel, repository: PrompixRepository, kind: 
     }
 }
 
+/** Asks for the directories of the other kinds while one is being read, so that a change of kind finds them there. */
+@Composable
+private fun OtherKinds(model: ExploreModel, repository: PrompixRepository, kind: String, retry: Int, library: LibraryState) {
+    val visibility = GalleryVisibility(library)
+    val locale = contentLocale()
+    LaunchedEffect(repository, kind, visibility, locale, retry) {
+        for (id in kindLabels.keys) if (id != kind) try {
+            val category = id.ifBlank { null }
+            val place = listOf(repository, category, visibility, locale)
+            val found = model.directories[place]?.value ?: repository.browse(category).also { model.directories[place] = Resource(it) }
+            val people = listOf(repository, id, library.removed, library.hiddenCreators, retry)
+            if (model.creatorRails[people]?.value == null) model.creatorRails[people] = Resource(suggestedCreators(repository, category))
+            model.warmCovers(found.uses.filter { it.count > 0 }.mapNotNull(Facet::coverUrl).take(6).map(::coverThumbnail))
+        } catch (e: CancellationException) { throw e } catch (_: Exception) {
+            // It is asked for again when it is chosen.
+        }
+    }
+}
+
+/** Only the sorted directory comes with a work of each. */
+private suspend fun suggestedCreators(repository: PrompixRepository, kind: String?) = repository.creators(sort = "recommended", kind = kind).items.take(10)
+
+/** The word as the directory has it, with its count and the cover it was tapped on. */
+@Composable
+internal fun knownFacet(model: ExploreModel, repository: PrompixRepository, library: LibraryState, kind: String?, type: String, id: String): Facet? {
+    val directory = directory(model, repository, kind, 0, library).value ?: return null
+    return (if (type == "model") directory.models else directory.uses + directory.styles + directory.subjects).firstOrNull { it.id == id }
+}
+
 internal fun List<Facet>.displayModels(): List<Facet> = mapNotNull { facet ->
     modelFamilyLabel(facet.id)?.takeIf { facet.count > 0 }?.let { facet.copy(name = it) }
 }
@@ -106,7 +135,7 @@ internal fun AwaitHome(model: ExploreModel, repository: PrompixRepository, libra
     LaunchedEffect(uses) { model.warmCovers(uses.filter { it.count > 0 }.take(4).mapNotNull(Facet::coverUrl).map(::coverThumbnail)) }
 }
 
-private val sortLabels = linkedMapOf("recommended" to R.string.discover_recommended, "latest" to R.string.discover_latest,
+internal val sortLabels = linkedMapOf("recommended" to R.string.discover_recommended, "latest" to R.string.discover_latest,
     "heat" to R.string.discover_heat, "random" to R.string.discover_random)
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -164,6 +193,9 @@ internal fun Home(model: ExploreModel, repository: PrompixRepository, library: L
             // Once this visit has all it needs, the first page of the next one is fetched, pictures too.
             if (model.isHome(query) && wall.ready && !wall.kept) { delay(2_500); model.setAside() }
         }
+        LaunchedEffect(query, wall.ready, wall.offline) {
+            if (model.isHome(query) && wall.ready && !wall.offline) { delay(1_000); model.lookAhead() }
+        }
         val uses = metadata.value?.uses.orEmpty().filter { it.count > 0 }
         val directoryFinished = metadata.value != null || metadata.failed
         // Until the directory has answered, its row stands there empty: nothing below it moves when it comes.
@@ -215,7 +247,7 @@ internal fun Home(model: ExploreModel, repository: PrompixRepository, library: L
                 if (models.isNotEmpty()) {
                     SectionTitle(stringResource(R.string.discover_models))
                     val every = stringResource(R.string.discover_all)
-                    FlowRow(Modifier.padding(horizontal = GallerySpacing.page).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(Modifier.padding(horizontal = GallerySpacing.page).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(GallerySpacing.gap)) {
                         WordChip(every, family.isEmpty()) { family = ""; showFilters = false }
                         models.forEach { facet -> WordChip(facet.name, family == facet.id) { family = facet.id; showFilters = false } }
                     }
@@ -237,7 +269,7 @@ internal fun DiscoverHeader(kind: String, position: State<Float>, filtered: Bool
                 Box {
                     Icon(Icons.Outlined.Tune, stringResource(R.string.discover_filters))
                     if (filtered) Spacer(Modifier.align(Alignment.TopEnd).size(6.dp)
-                        .background(MaterialTheme.colorScheme.onSurface, CircleShape))
+                        .background(MaterialTheme.colorScheme.onSurface))
                 }
             }
             IconButton(onClick = settings) { Icon(Icons.Outlined.Settings, stringResource(R.string.discover_settings)) }
@@ -248,9 +280,9 @@ internal fun DiscoverHeader(kind: String, position: State<Float>, filtered: Bool
 }
 
 @Composable
-internal fun Chips(ids: List<String>, selection: String, label: @Composable (String) -> String, pick: (String) -> Unit) {
-    LazyRow(contentPadding = PaddingValues(horizontal = GallerySpacing.page), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(ids, key = { it }) { id -> WordChip(label(id), selection == id) { pick(id) } }
+internal fun Chips(ids: List<String>, selection: String, label: @Composable (String) -> String, inset: Dp = GallerySpacing.page - 12.dp, pick: (String) -> Unit) {
+    LazyRow(contentPadding = PaddingValues(horizontal = inset)) {
+        items(ids, key = { it }) { id -> WordChip(label(id), selection == id, quiet = true) { pick(id) } }
     }
 }
 
@@ -270,11 +302,11 @@ internal fun Search(model: ExploreModel, repository: PrompixRepository, library:
     }
     Column(Modifier.fillMaxSize()) {
         Heading(stringResource(R.string.discover_search))
-        SearchInput(raw, { raw = it }) {
+        SearchInput(raw, { raw = it }, inset = GallerySpacing.wall) {
             if (valid && query.isNotEmpty()) { model.rememberSearch(query); committed = query; focus.clearFocus() }
         }
         GalleryTabs(kindLabels.keys.toList(), kind, { stringResource(kindLabels.getValue(it)) },
-            modifier = Modifier.padding(horizontal = GallerySpacing.page)) { kind = it }
+            modifier = Modifier.padding(horizontal = GallerySpacing.wall)) { kind = it }
         when {
             !valid -> EmptyState(stringResource(R.string.discover_search_limit))
             // What is there stays until the next words are asked for.
@@ -299,18 +331,18 @@ internal fun Search(model: ExploreModel, repository: PrompixRepository, library:
                         Column {
                             SectionTitle(stringResource(R.string.discover_creators), inset = GallerySpacing.page - GallerySpacing.wall)
                             LazyRow(contentPadding = PaddingValues(horizontal = GallerySpacing.page - GallerySpacing.wall),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                horizontalArrangement = Arrangement.spacedBy(GallerySpacing.gap)) {
                                 items(matches, key = Creator::id) { creator ->
-                                    AssistChip(onClick = {
-                                        model.rememberSearch(committed)
-                                        focus.clearFocus()
-                                        navigate("creator", creator.id, creator.name)
-                                    }, label = { Text(creator.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                        leadingIcon = {
-                                            if (creator.avatarUrl != null) AsyncImage(creator.avatarUrl, null,
-                                                Modifier.size(24.dp).clip(CircleShape), contentScale = ContentScale.Crop)
-                                            else Icon(Icons.Outlined.Person, null)
-                                        })
+                                    Row(Modifier.heightIn(min = 48.dp).widthIn(max = 240.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                        .clickable(role = Role.Button) {
+                                            model.rememberSearch(committed)
+                                            focus.clearFocus()
+                                            navigate("creator", creator.id, creator.name)
+                                        }.padding(end = 12.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                                        CreatorFace(creator, 48.dp)
+                                        Text(creator.name, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                            style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                                    }
                                 }
                             }
                         }
@@ -319,21 +351,17 @@ internal fun Search(model: ExploreModel, repository: PrompixRepository, library:
             }
             else -> {
                 val browse = directory(model, repository, kind.ifBlank { null }, retry, library)
-                val creatorPreviews = resource(repository, kind, library.removed, library.hiddenCreators, retry) {
-                    repository.creators(kind = kind.ifBlank { null }).items.filter { it.avatarUrl != null }.take(3)
-                }.value.orEmpty()
+                val people = resource(repository, kind, library.removed, library.hiddenCreators, retry, cache = model.creatorRails) { suggestedCreators(repository, kind.ifBlank { null }) }
                 val creatorsTitle = stringResource(R.string.discover_creators)
+                if (browse.value != null) OtherKinds(model, repository, kind, retry, library)
                 LazyColumn(contentPadding = PaddingValues(bottom = 16.dp + LocalPageFoot.current)) {
                     if (model.recent.isNotEmpty()) {
                         item {
                             SectionTitle(stringResource(R.string.discover_recent), action = stringResource(R.string.discover_clear), onAction = model::clearRecent)
-                            LazyRow(contentPadding = PaddingValues(horizontal = GallerySpacing.page), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            LazyRow(contentPadding = PaddingValues(horizontal = GallerySpacing.wall), horizontalArrangement = Arrangement.spacedBy(GallerySpacing.gap)) {
                                 items(model.recent, key = { it }) { term -> WordChip(term) { raw = term } }
                             }
                         }
-                    }
-                    item {
-                        CreatorDirectoryRow(creatorPreviews) { navigate("creators", "", creatorsTitle) }
                     }
                     if (browse.failed) item { EmptyState(stringResource(R.string.discover_load_error)) { retry++ } }
                     else if (browse.value == null) item { DirectoryLoading() }
@@ -343,9 +371,16 @@ internal fun Search(model: ExploreModel, repository: PrompixRepository, library:
                         groups.forEach { (heading, entries) ->
                             val available = entries.filter { it.count > 0 }
                             if (available.isNotEmpty()) item(key = "$kind/$heading") {
-                                DirectoryGroup(stringResource(heading), available, images = heading == R.string.discover_uses) { facet, name ->
+                                // The uses of games have no pictures and are words like everything else.
+                                DirectoryGroup(stringResource(heading), available, images = heading == R.string.discover_uses &&
+                                    (kind.isEmpty() || available.any { it.coverUrl != null })) { facet, name ->
                                     navigate(if (heading == R.string.discover_models) "model/$kind" else "facet/$kind", facet.id, name)
                                 }
+                            }
+                            // The people behind the works follow the uses, as on the website.
+                            if (heading == R.string.discover_uses && !people.failed) item(key = "$kind/creators") {
+                                CreatorRail(people.value?.filterNot { person -> library.hiddenCreators.any { it.id == person.id } }, library.removed,
+                                    { navigate("creators", "", creatorsTitle) }) { model.retain(it); navigate("creator", it.id, it.name) }
                             }
                         }
                     }
@@ -358,13 +393,13 @@ internal fun Search(model: ExploreModel, repository: PrompixRepository, library:
 
 @Composable
 internal fun SearchInput(value: String, onChange: (String) -> Unit, hint: String = stringResource(R.string.discover_search_hint),
-                         limit: Int = 140, submit: () -> Unit) {
+                         limit: Int = 140, inset: Dp = GallerySpacing.page, paper: Color? = null, submit: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    BasicTextField(value, { onChange(it.take(limit)) }, Modifier.fillMaxWidth().padding(horizontal = GallerySpacing.page)
+    BasicTextField(value, { onChange(it.take(limit)) }, Modifier.fillMaxWidth().padding(horizontal = inset)
         .semantics { contentDescription = hint }, singleLine = true,
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface), cursorBrush = SolidColor(colors.onSurface),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { submit() })) { field ->
-        Row(Modifier.heightIn(min = 48.dp).background(colors.surfaceContainerHigh, CircleShape).padding(start = 15.dp),
+        Row(Modifier.heightIn(min = 48.dp).background(paper ?: colors.surfaceContainerHigh).padding(start = 13.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.Search, null, Modifier.size(21.dp), tint = colors.onSurfaceVariant)
             Spacer(Modifier.width(10.dp))

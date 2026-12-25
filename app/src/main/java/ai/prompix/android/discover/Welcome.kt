@@ -1,5 +1,9 @@
 package ai.prompix.android.discover
 
+import androidx.compose.ui.graphics.RectangleShape
+import ai.prompix.android.letter.Swatch
+import ai.prompix.android.letter.groundOf
+import ai.prompix.android.letter.opaque
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -9,8 +13,6 @@ import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
@@ -26,7 +28,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -114,7 +115,7 @@ private fun JourneyControls(step: Int, count: Int, saving: Boolean, failed: Bool
         val strength by animateFloatAsState(if (ready) 1f else 0f, if (motion) tween(200) else snap(), label = "Ready")
         val container = lerp(colors.onSurface.copy(alpha = .12f).compositeOver(colors.background), colors.primary, strength)
         val content = lerp(colors.onSurface.copy(alpha = .38f).compositeOver(colors.background), colors.onPrimary, strength)
-        Button(enabled = !saving && ready, onClick = proceed,
+        Button(shape = RectangleShape, enabled = !saving && ready, onClick = proceed,
             // Saving takes a moment at most: the button keeps its look and only stops answering.
             colors = ButtonDefaults.buttonColors(container, content, container, content),
             modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp).semantics { if (step == 1) stateDescription = countLabel }) {
@@ -134,7 +135,7 @@ private fun JourneyControls(step: Int, count: Int, saving: Boolean, failed: Bool
             repeat(2) { index ->
                 val here by animateFloatAsState(if (index == step) 1f else 0f, if (motion) spring(dampingRatio = .86f, stiffness = 380f) else snap(), label = "Step")
                 Spacer(Modifier.size(6.dp + 18.dp * here.coerceAtLeast(0f), 5.dp)
-                    .background(lerp(colors.outlineVariant, colors.onSurface, here.coerceIn(0f, 1f)), CircleShape))
+                    .background(lerp(colors.outlineVariant, colors.onSurface, here.coerceIn(0f, 1f))))
             }
         }
     }
@@ -247,8 +248,6 @@ private fun WorkFan(works: List<OnboardingArtwork>, front: Int, setFront: (Int) 
                 scaleX = 1f / (1f + .076f * distance * fan)
                 scaleY = scaleX
                 alpha = androidx.compose.ui.util.lerp((works.size * .5f - distance).coerceIn(0f, 1f), deal.strength[interest], way)
-                val foot = (12f * maxOf((distance * 3f).coerceAtMost(1f), way)).dp
-                shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp, bottomStart = foot, bottomEnd = foot)
                 clip = true
                 shadowElevation = 7.dp.toPx() * fan
             }.background(ground)) {
@@ -269,7 +268,7 @@ private fun WorkFan(works: List<OnboardingArtwork>, front: Int, setFront: (Int) 
         if (motion) {
             Box(Modifier.size(width, height).zIndex(12f).graphicsLayer { alpha = deal.leaving }, contentAlignment = Alignment.TopEnd) {
                 IconButton(onClick = { paused = !paused }, modifier = Modifier.size(48.dp)) {
-                    Box(Modifier.size(26.dp).background(Color.Black.copy(alpha = .56f), CircleShape), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(26.dp).background(Color.Black.copy(alpha = .56f)), contentAlignment = Alignment.Center) {
                         Icon(if (paused) Icons.Outlined.PlayArrow else Icons.Outlined.Pause,
                             stringResource(if (paused) R.string.welcome_play else R.string.welcome_pause), Modifier.size(16.dp), tint = Color.White)
                     }
@@ -277,16 +276,14 @@ private fun WorkFan(works: List<OnboardingArtwork>, front: Int, setFront: (Int) 
             }
         }
     }
-    val shape = RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp)
+    val grounds = remember(works) { works.map { groundOf(listOf(Swatch((it.swatch shr 16 and 255).toDouble(), (it.swatch shr 8 and 255).toDouble(), (it.swatch and 255).toDouble(), 1.0))) }.map(::opaque) }
     val left by remember { derivedStateOf { kotlin.math.floor(position).toInt() } }
-    val container = MaterialTheme.colorScheme.surfaceContainer
     fun paper(): Color {
         val at = kotlin.math.floor(position).toInt()
-        return lerp(container, lerp(Color(works[Math.floorMod(at, works.size)].swatch),
-            Color(works[Math.floorMod(at + 1, works.size)].swatch), position - at), .13f)
+        return lerp(grounds[Math.floorMod(at, works.size)], grounds[Math.floorMod(at + 1, works.size)], position - at)
     }
     Column(Modifier.width(width).graphicsLayer {
-        alpha = deal.leaving; shadowElevation = 9.dp.toPx() * deal.leaving; this.shape = shape; clip = true
+        alpha = deal.leaving; shadowElevation = 9.dp.toPx() * deal.leaving; clip = true
     }.drawBehind { drawRect(paper()) }
         .padding(start = 14.dp, end = 10.dp, top = 11.dp, bottom = 2.dp)) {
         val large = LocalDensity.current.fontScale > 1.5f
@@ -298,11 +295,8 @@ private fun WorkFan(works: List<OnboardingArtwork>, front: Int, setFront: (Int) 
                 key(Math.floorMod(page, works.size)) {
                     val pageWork = works[Math.floorMod(page, works.size)]
                     Column(Modifier.fillMaxWidth().graphicsLayer { translationX = pageWidth.toPx() * (page - position) }) {
-                        Text(stringResource(R.string.reader_prompt) + " · " + pageWork.model, style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Spacer(Modifier.height(5.dp))
                         Box {
-                            Text(stringResource(pageWork.prompt), fontFamily = FontFamily.Serif, fontSize = 14.sp, lineHeight = 19.sp,
+                            Text(stringResource(pageWork.prompt), color = Color.White, fontFamily = FontFamily.Serif, fontSize = 14.sp, lineHeight = 19.sp,
                                 minLines = if (large) 2 else 3, maxLines = if (large) 2 else 3, overflow = TextOverflow.Clip)
                             if (!large) Spacer(Modifier.matchParentSize().drawBehind {
                                 drawRect(Brush.verticalGradient(.48f to Color.Transparent, 1f to paper().copy(alpha = .78f)))
@@ -312,16 +306,12 @@ private fun WorkFan(works: List<OnboardingArtwork>, front: Int, setFront: (Int) 
                 }
             }
         }
-        Box(Modifier.align(Alignment.End).heightIn(min = 48.dp).clickable(role = Role.Button) {
+        Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) {
             context.copyPrompt(prompt); haptics.performHapticFeedback(HapticFeedbackType.Confirm)
             lastInteraction++; copied = true
         }.semantics { liveRegion = LiveRegionMode.Polite }, contentAlignment = Alignment.Center) {
-            Row(Modifier.border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .6f), CircleShape)
-                .padding(horizontal = 9.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(if (copied) Icons.Outlined.Check else Icons.Outlined.ContentCopy, null, Modifier.size(14.dp))
-                Spacer(Modifier.width(5.dp))
-                Text(stringResource(if (copied) R.string.discover_copied else R.string.discover_copy), style = MaterialTheme.typography.labelMedium)
-            }
+            // Printed on a work's ground, so the block is white on every wall.
+            CopyBlock(copied, paper = Color.White, ink = Color.Black)
         }
     }
 }
@@ -356,7 +346,6 @@ private fun Interests(selected: List<String>, onChange: (List<String>) -> Unit, 
                     topics.forEachIndexed { column, (id, label) ->
                         val chosen = id in selected
                         val enabled = !saving && (chosen || selected.size < 3)
-                        val shape = RoundedCornerShape(12.dp)
                         val scale by animateFloatAsState(if (chosen) .956f else 1f,
                             animationSpec = if (motion) spring(stiffness = 560f) else snap(), label = "Selection")
                         val strength by animateFloatAsState(if (enabled || saving) 1f else .48f,
@@ -367,24 +356,24 @@ private fun Interests(selected: List<String>, onChange: (List<String>) -> Unit, 
                         val line = MaterialTheme.colorScheme.onSurface
                         // The card that arrives here is underneath; this one takes over from it once it lies still.
                         Box(Modifier.weight(1f).heightIn(min = height)
-                            .testTag("interest-$id").gives(touch, corner = 12.dp).toggleable(chosen, touch, null, enabled = enabled, role = Role.Checkbox) {
+                            .testTag("interest-$id").gives(touch).toggleable(chosen, touch, null, enabled = enabled, role = Role.Checkbox) {
                                 haptics.performHapticFeedback(if (chosen) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
                                 onChange(if (chosen) selected - id else selected + id)
                             }.drawBehind {
                                 val width = 2.dp.toPx()
                                 val shown = ((1f - scale) / .044f).coerceIn(0f, 1f) * deal.arriving
-                                if (shown > 0f) drawRoundRect(line.copy(alpha = shown), Offset(width / 2, width / 2),
-                                    Size(size.width - width, size.height - width), CornerRadius(12.dp.toPx() - width / 2), Stroke(width))
+                                if (shown > 0f) drawRect(line.copy(alpha = shown), Offset(width / 2, width / 2),
+                                    Size(size.width - width, size.height - width), style = Stroke(width))
                             }
                             .graphicsLayer { scaleX = scale; scaleY = scale; alpha = strength }
                             .onGloballyPositioned { deal.place(index, it) }
-                            .clip(shape), contentAlignment = Alignment.BottomStart) {
+                            .clipToBounds(), contentAlignment = Alignment.BottomStart) {
                             InterestCover(id, Modifier.graphicsLayer { alpha = if (deal.dealt) 1f else 0f })
                             Box(Modifier.matchParentSize().graphicsLayer { alpha = deal.arriving }.background(Brush.verticalGradient(
                                 0f to Color.Transparent, .4f to Color.Transparent, 1f to Color.Black.copy(alpha = .82f))))
                             Box(Modifier.align(Alignment.TopEnd).graphicsLayer { alpha = deal.arriving }.padding(9.dp).size(25.dp)
-                                .background(if (chosen) Color.White else Color.Black.copy(alpha = .27f), CircleShape)
-                                .border(1.5.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
+                                .background(if (chosen) Color.White else Color.Black.copy(alpha = .27f))
+                                .border(1.5.dp, Color.White), contentAlignment = Alignment.Center) {
                                 if (chosen) Icon(Icons.Outlined.Check, null, Modifier.size(17.dp), tint = Color.Black)
                             }
                             Text(stringResource(label), Modifier.graphicsLayer { alpha = deal.arriving }.padding(start = 12.dp, end = 10.dp, bottom = 11.dp, top = 37.dp),

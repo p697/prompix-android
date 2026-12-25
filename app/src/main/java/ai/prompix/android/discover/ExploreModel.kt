@@ -74,6 +74,7 @@ internal class ExploreModel(
     val directories = ResourceMemory<Browse>()
     val issues = ResourceMemory<Issue>()
     val creatorResults = ResourceMemory<List<Creator>>()
+    val creatorRails = ResourceMemory<List<Creator>>()
     private data class Return(val query: FeedQuery, val wall: Wall, val extras: WallExtras?)
     private var returning by mutableStateOf<Return?>(null)
 
@@ -367,6 +368,17 @@ internal class ExploreModel(
     }
 
     fun isHome(query: FeedQuery) = query.sort == "recommended" && query.seed == sessions[HOME_SESSION]
+
+    /** Asks for the pictures and the videos while the first page is being looked at, so that a change of kind finds them there. */
+    suspend fun lookAhead() {
+        val topics = preparedTopics() ?: newSessionTopics()
+        for (kind in listOf("image", "video")) {
+            val query = FeedQuery(kind = kind, sort = "recommended", interests = topics, seed = session("$kind/recommended/"))
+            fetch(query)
+            val wall = snapshotFlow { walls[query] }.first { it == null || !it.loading }
+            if (wall?.ready == true && !wall.bundled) warmCovers(wall.items.mapNotNull(Work::previewUrl).take(6))
+        }
+    }
 
     private var aside: Set<String>? = null
     /** Fetches the page the next visit will open with, and brings its first pictures to the disk. */
