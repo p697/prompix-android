@@ -58,8 +58,8 @@ class ReaderAnchorTest {
         show()
         compose.onNodeWithText("Paragraph 0").assertDoesNotExist()
         compose.runOnIdle { work.value = full }
-        val play = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.reader_play)
-        compose.onNodeWithContentDescription(play, useUnmergedTree = true).assertIsDisplayed()
+        val whole = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.reader_full_screen)
+        compose.onNodeWithContentDescription(whole, useUnmergedTree = true).assertIsDisplayed()
         compose.runOnIdle {
             assertEquals(0, list.firstVisibleItemIndex)
             assertEquals(0, list.firstVisibleItemScrollOffset)
@@ -94,7 +94,7 @@ class ReaderAnchorTest {
             }
         }
         val viewport = compose.onNodeWithTag("viewport").getUnclippedBoundsInRoot()
-        val cover = compose.onNode(hasClickAction()).getUnclippedBoundsInRoot()
+        val cover = compose.onAllNodes(hasClickAction())[0].getUnclippedBoundsInRoot()
         val prompt = compose.onNodeWithTag("prompt").getUnclippedBoundsInRoot()
         assertTrue(cover.bottom - cover.top <= (viewport.bottom - viewport.top) * .48f + 1.dp)
         assertTrue(prompt.bottom <= viewport.bottom + 1.dp)

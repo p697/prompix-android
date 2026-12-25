@@ -1,5 +1,8 @@
 <resources>
   <string name="reader_play">동영상 재생</string>
+  <string name="reader_sound_on">소리 켜기</string>
+  <string name="reader_sound_off">소리 끄기</string>
+  <string name="reader_full_screen">전체 화면</string>
   <string name="reader_enlarge">이미지 확대</string>
   <string name="reader_close">닫기</string>
   <string name="reader_retry_image">이미지 다시 불러오기</string>

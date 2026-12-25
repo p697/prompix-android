@@ -19,6 +19,19 @@ Record these and go through the frames one by one. Nothing that is on screen may
 7. Fling the wall ten times in a row. The next page is there before the end of the last one is reached.
 8. Tap two cards at once, a card while the last work is still closing, and go back at any moment while one opens. One page opens or closes each time, and none is left empty.
 
+## The film of a work
+
+Use real works: a tall, a wide and a nearly square one, and one whose file has no sound.
+
+1. Open each. The sheet unfolds with the cover, then the film appears over it without a jump, silent and repeating. A silent file has no sound button.
+2. Play music in another app and open a work. The music goes on until the sound is turned on, and may continue after it is turned off. The next work keeps the choice; a new process starts silent.
+3. Tap the picture, or the button in its corner. The film grows out of its frame without stopping. Pause and seek there, close, and find it at the same place on the page. Turn the phone in the whole window.
+4. Scroll until less than half of the picture is left, and back. Open a related work and return. Leave the app and return. A film the reader paused stays paused.
+5. Go back while the film plays. The folding sheet carries the picture that was on show.
+6. Repeat with system animations off, with Battery Saver, and with Data Saver on a metered network: the cover waits with a play button. Without a connection the cover offers a retry.
+
+[Rules](../app/src/test/java/ai/prompix/android/reader/FilmRulesTest.kt) · [Player and buttons](../app/src/androidTest/java/ai/prompix/android/reader/FilmTest.kt)
+
 ## The letter: opening and closing a work
 
 A phone held upright shows a work as a sheet of paper: its picture folds open into its words, and folds back onto its card. Record the screen and look at the frames one by one, since the settled pages look alike whatever happened between them.

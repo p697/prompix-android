@@ -1,17 +1,18 @@
 package ai.prompix.android.reader
 
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.animateFloatAsState
+import android.view.LayoutInflater
 import android.view.View
+import android.widget.FrameLayout
 import ai.prompix.android.LocalGalleryMotionEnabled
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.draw.drawWithContent
@@ -43,17 +44,9 @@ import androidx.compose.ui.layout.ScaleFactor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.media3.common.MediaItem
-import androidx.media3.common.PlaybackException
-import androidx.media3.common.Player
-import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import ai.prompix.android.R
 import ai.prompix.android.artworkPlaceholder
@@ -67,6 +60,7 @@ import coil3.compose.asPainter
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 internal val Work.hasArtwork: Boolean
     get() = imageUrl != null || images.isNotEmpty() || videoUrl != null
@@ -108,21 +102,45 @@ internal fun rememberPicturePager(work: Work): PagerState {
 
 /** The pictures above or beside the words, in the work's own proportion as far as `heightLimit` allows. */
 @Composable
-internal fun PictureFrame(work: Work, heightLimit: Dp, fillPortrait: Boolean = false) {
+internal fun PictureFrame(work: Work, heightLimit: Dp, fillPortrait: Boolean = false, film: WorkFilm? = null) {
     if (work.pictures.isEmpty() && work.videoUrl.isNullOrBlank()) return
     val pager = rememberPicturePager(work)
+    var share by remember { mutableFloatStateOf(0f) }
+    if (film != null) FilmShare(film, pager) { share }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val height = minOf(maxWidth / work.mediaRatio, heightLimit.coerceAtLeast(1.dp))
-        Box(Modifier.fillMaxWidth().height(height).background(MaterialTheme.colorScheme.surfaceVariant)) {
-            WorkMedia(work, pager, filled = fillPortrait && work.videoUrl.isNullOrBlank() && work.mediaRatio <= .8f, Modifier.fillMaxSize())
-            if (pager.pageCount > 1) PictureNumber(pager.currentPage, pager.pageCount, Modifier.align(Alignment.BottomEnd).padding(12.dp))
+        Box(Modifier.fillMaxWidth().height(height).background(MaterialTheme.colorScheme.surfaceVariant)
+            .onGloballyPositioned { if (it.size.height > 0) share = it.boundsInWindow().height / it.size.height }) {
+            WorkMedia(work, pager, filled = fillPortrait && work.videoUrl.isNullOrBlank() && work.mediaRatio <= .8f, film, Modifier.fillMaxSize())
+            PictureSigns(pager, film, Modifier.align(Alignment.BottomEnd))
         }
+    }
+}
+
+/** Tells the film how much of its picture is left on show, for as long as this place shows it. */
+@Composable
+internal fun FilmShare(film: WorkFilm, pager: PagerState, share: () -> Float) {
+    DisposableEffect(film, pager) {
+        // It lies on the first of several pictures.
+        val here = { if (pager.currentPage == 0) share() else 0f }
+        film.share = here
+        onDispose { if (film.share === here) film.share = null }
+    }
+}
+
+/** What stands in the lower corner of a picture: which of several it is, and the buttons of a film. */
+@Composable
+internal fun PictureSigns(pager: PagerState, film: WorkFilm?, modifier: Modifier, number: Modifier = Modifier) {
+    Row(modifier.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (pager.pageCount > 1) PictureNumber(pager.currentPage, pager.pageCount, number.padding(6.dp))
+        if (film != null && pager.currentPage == 0)
+            FilmButtons(film.hasSound, FilmSound.on, { FilmSound.on = !FilmSound.on }, film::fill)
     }
 }
 
 /** @param filled the pictures fill the frame given by `modifier`; otherwise they are shown whole in it */
 @Composable
-internal fun WorkMedia(work: Work, pager: PagerState, filled: Boolean, modifier: Modifier = Modifier) {
+internal fun WorkMedia(work: Work, pager: PagerState, filled: Boolean, film: WorkFilm?, modifier: Modifier = Modifier) {
     val images = remember(work.images, work.imageUrl) { work.pictures }
     val pages = pager.pageCount
     val page = LocalLetterPage.current
@@ -130,20 +148,26 @@ internal fun WorkMedia(work: Work, pager: PagerState, filled: Boolean, modifier:
     val shown = remember(work.id) { mutableStateMapOf<Int, Image>() }
     val poster = artworkPlaceholder(work.id, source = false)
     var frame by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    // How far the picture has come out of its frame here to be looked at closely.
-    val out = remember { Animatable(0f) }
-    val movie = !work.videoUrl.isNullOrBlank()
-    val action = stringResource(if (movie) R.string.reader_play else R.string.reader_enlarge)
+    // How far the picture has come out of its frame here to be looked at closely. A film stays out when the phone is turned.
+    val out = remember { Animatable(if (film?.full == true) 1f else 0f) }
     val scope = rememberCoroutineScope()
     HorizontalPager(pager, modifier = modifier.onGloballyPositioned { frame = it }
         // The one that has come out is not here as well. In the first moments both lie on each other, whichever window is drawn first.
         .drawWithContent { if (out.value < .06f) drawContent() }) { index ->
-        Box(Modifier.fillMaxSize().clickable(role = Role.Button, onClickLabel = action) { preview = true },
-            contentAlignment = Alignment.Center) {
-            if (images.isNotEmpty()) {
-                val framing = remember(index) { FramedPicture(cover = index == 0) }
-                ReaderImage(images[index], work.title, if (filled) framing else ContentScale.Fit,
-                    alignment = if (filled) BiasAlignment(0f, FramedPicture.BIAS) else Alignment.Center,
+        val moves = film?.takeIf { index == 0 }
+        val label = stringResource(if (moves == null) R.string.reader_enlarge else if (moves.failed) R.string.reader_retry_video
+            else if (moves.wished) R.string.reader_full_screen else R.string.reader_play)
+        Box(Modifier.fillMaxSize().clickable(role = Role.Button, onClickLabel = label) {
+            if (moves == null) preview = true
+            else if (moves.failed) moves.again(work.videoUrl)
+            else if (moves.wished) moves.fill()
+            else moves.start()
+        }, contentAlignment = Alignment.Center) {
+            val framing = remember(index) { FramedPicture(cover = index == 0) }
+            val scale = if (filled) framing else ContentScale.Fit
+            val alignment = if (filled) BiasAlignment(0f, FramedPicture.BIAS) else Alignment.Center
+            val picture = @Composable {
+                if (images.isNotEmpty()) ReaderImage(images[index], work.title, scale, alignment = alignment,
                     thumbnail = work.previewUrl.takeIf { images[index] == work.imageUrl },
                     handoff = if (index == 0) poster else null,
                     onImage = { image ->
@@ -154,14 +178,21 @@ internal fun WorkMedia(work: Work, pager: PagerState, filled: Boolean, modifier:
                         }
                     })
             }
-            if (movie) Surface(shape = CircleShape, color = Color.Black.copy(alpha = 0.62f)) {
-                Icon(Icons.Default.PlayArrow, action, Modifier.padding(12.dp).size(32.dp), tint = Color.White)
+            if (moves == null) picture()
+            else {
+                FilmPicture(moves, full = false, scale, alignment, Modifier.fillMaxSize(), picture)
+                if (!moves.full) FilmState(moves, work.videoUrl, patience = 1500)
+                if (!moves.wished && !moves.failed) Surface(shape = CircleShape, color = Color.Black.copy(alpha = 0.62f)) {
+                    Icon(Icons.Default.PlayArrow, label, Modifier.padding(12.dp).size(32.dp), tint = Color.White)
+                }
             }
         }
     }
-    if (preview) {
+    if (preview || film?.full == true) {
         val motion = LocalGalleryMotionEnabled.current
         val context = LocalContext.current
+        // What the window opened with stays in it until the window has gone.
+        val moves = remember { film?.takeIf { it.full } }
         var pull by remember { mutableFloatStateOf(0f) }
         var going by remember { mutableStateOf(false) }
         fun close() {
@@ -170,6 +201,14 @@ internal fun WorkMedia(work: Work, pager: PagerState, filled: Boolean, modifier:
             scope.launch {
                 if (motion) out.animateTo(0f, spring(dampingRatio = 1f, stiffness = 700f, visibilityThreshold = .002f))
                 out.snapTo(0f)
+                if (film?.full == true) {
+                    // The page has the film again before this window goes, and nobody sees which of them shows it.
+                    preview = true
+                    val here = film.holder
+                    film.unfill()
+                    withTimeoutOrNull(400) { snapshotFlow { film.texture == null || film.holder.let { it != null && it !== here } }.first { it } }
+                    delay(50)
+                }
                 preview = false
             }
         }
@@ -177,8 +216,8 @@ internal fun WorkMedia(work: Work, pager: PagerState, filled: Boolean, modifier:
         FullPage(::close, lightSigns = true, still = true) {
             Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black, alpha = out.value * (1 - pull * .8f)) }) {
                 val framing = if (filled) remember { FramedPicture(cover = true) } else null
-                if (movie) {
-                    Movie(work, images.firstOrNull(), remember(shown[0], poster) { shown[0]?.asPainter(context) ?: poster },
+                if (moves != null) {
+                    FilmStage(moves, work, images.firstOrNull(), remember(shown[0], poster) { shown[0]?.asPainter(context) ?: poster },
                         PictureOrigin(frame, framing) { out.value }, going)
                 } else {
                     val fullPager = rememberPagerState(initialPage = pager.currentPage) { images.size }
@@ -192,13 +231,27 @@ internal fun WorkMedia(work: Work, pager: PagerState, filled: Boolean, modifier:
                     if (pages > 1) PictureNumber(fullPager.currentPage, pages, Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
                         .padding(16.dp).graphicsLayer { alpha = out.value * (1 - pull) })
                 }
-                IconButton(onClick = ::close, modifier = Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(8.dp)
-                    .graphicsLayer { alpha = (out.value * (1 - pull)).coerceAtLeast(.002f) }.background(Color.Black.copy(alpha = .65f), CircleShape)) {
-                    Icon(Icons.Default.Close, stringResource(R.string.reader_close), tint = Color.White)
+                Row(Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(8.dp)
+                    .graphicsLayer { alpha = (out.value * (1 - pull)).coerceAtLeast(.002f) }) {
+                    if (moves?.hasSound == true) SoundButton(FilmSound.on) { FilmSound.on = !FilmSound.on }
+                    PictureButton(Icons.Default.Close, stringResource(R.string.reader_close), ::close)
                 }
             }
         }
     }
+}
+
+/** What the reader has to know of a film that does not move: that it is on its way, or that it has to be asked for again. */
+@Composable
+private fun BoxScope.FilmState(film: WorkFilm, url: String?, patience: Long) {
+    if (film.failed) {
+        FilledTonalButton(onClick = { film.again(url) }, Modifier.align(Alignment.Center)) { Text(stringResource(R.string.reader_retry_video)) }
+        return
+    }
+    val waits = film.wished && film.player != null && (film.waits || !film.showing)
+    var late by remember { mutableStateOf(false) }
+    LaunchedEffect(waits) { late = false; if (waits) { delay(patience); late = true } }
+    if (waits && late) CircularProgressIndicator(Modifier.align(Alignment.Center).size(32.dp), color = Color.White, strokeWidth = 2.dp)
 }
 
 @Composable
@@ -243,66 +296,36 @@ internal fun PictureNumber(index: Int, count: Int, modifier: Modifier) {
     }
 }
 
-/** The film behind its own cover, which comes out of the page and stands until the first of the film is there. */
-@Composable
-private fun Movie(work: Work, cover: String?, handoff: Painter?, origin: PictureOrigin, going: Boolean) {
-    var playing by remember { mutableStateOf(false) }
-    var late by remember { mutableStateOf(false) }
-    var retry by remember { mutableStateOf<(() -> Unit)?>(null) }
-    var picture by remember { mutableStateOf(handoff?.intrinsicSize?.takeIf { it.isSpecified } ?: Size.Zero) }
-    val covers by animateFloatAsState(if (playing && !going) 0f else 1f, if (going) snap() else tween(200), label = "cover")
-    LaunchedEffect(Unit) { delay(800); late = true }
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        if (!going) MoviePlayer(work.videoUrl!!, onFirstFrame = { playing = true }, onFailure = { retry = it })
-        if (cover != null && covers > 0f) ReaderImage(cover, work.title, ContentScale.Fit,
-            Modifier.graphicsLayer { alpha = covers }.comingFrom(origin, { picture }), handoff = handoff,
-            onImage = { picture = Size(it.width.toFloat(), it.height.toFloat()) })
-        val again = retry
-        if (again != null) FilledTonalButton(onClick = { retry = null; again() }) { Text(stringResource(R.string.reader_retry_video)) }
-        else if (late && !playing && !going) CircularProgressIndicator(Modifier.size(32.dp), color = Color.White, strokeWidth = 2.dp)
-    }
-}
-
+/** The film in the whole window. It grows out of its place on the page while it plays, and its controls come when it is there. */
 @Composable
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-private fun MoviePlayer(url: String, onFirstFrame: () -> Unit, onFailure: (retry: () -> Unit) -> Unit) {
-    val context = LocalContext.current
-    val owner = LocalLifecycleOwner.current
+private fun FilmStage(film: WorkFilm, work: Work, cover: String?, handoff: Painter?, origin: PictureOrigin, going: Boolean) {
+    var picture by remember { mutableStateOf(handoff?.intrinsicSize?.takeIf { it.isSpecified } ?: Size.Zero) }
     val clear = WindowInsets.safeDrawing
     val density = LocalDensity.current
     val direction = LocalLayoutDirection.current
-    var position by rememberSaveable(url) { mutableLongStateOf(0L) }
-    val player = remember(url, owner) { ExoPlayer.Builder(context.applicationContext).build() }
-    DisposableEffect(player, owner) {
-        val events = object : Player.Listener {
-            override fun onPlayerError(error: PlaybackException) = onFailure { player.prepare(); player.play() }
-            override fun onRenderedFirstFrame() = onFirstFrame()
-        }
-        val lifecycle = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_PAUSE) { position = player.currentPosition; player.pause() }
-        }
-        owner.lifecycle.addObserver(lifecycle)
-        player.addListener(events)
-        player.setMediaItem(MediaItem.fromUri(url), position)
-        player.prepare()
-        player.playWhenReady = true
-        onDispose {
-            owner.lifecycle.removeObserver(lifecycle)
-            player.removeListener(events)
-            position = player.currentPosition
-            player.release()
-        }
-    }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        AndroidView(factory = {
-            PlayerView(it).apply {
+        FilmPicture(film, full = true, ContentScale.Fit, Alignment.Center,
+            Modifier.fillMaxSize().comingFrom(origin, { if (film.size.isSpecified) film.size else picture })) {
+            if (cover != null) ReaderImage(cover, work.title, ContentScale.Fit, handoff = handoff,
+                onImage = { picture = Size(it.width.toFloat(), it.height.toFloat()) })
+        }
+        val player = film.player
+        if (player != null && !going && !film.failed) AndroidView(factory = { context ->
+            // Controls without a picture: the film keeps the one it has.
+            (LayoutInflater.from(context).inflate(R.layout.film_controls, FrameLayout(context), false) as PlayerView).apply {
                 controllerAutoShow = false
-                this.player = player
+                setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
             }
         }, modifier = Modifier.fillMaxSize(), update = { view ->
+            if (view.player !== player) {
+                view.player = player
+                if (!film.wished) view.showController()
+            }
             // The film has the whole window, the controls keep clear of the system's signs.
             view.findViewById<View>(androidx.media3.ui.R.id.exo_controller)?.setPadding(
                 clear.getLeft(density, direction), clear.getTop(density), clear.getRight(density, direction), clear.getBottom(density))
-        })
+        }, onRelease = { it.player = null })
+        if (!going) FilmState(film, work.videoUrl, patience = 800)
     }
 }

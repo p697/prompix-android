@@ -8,7 +8,9 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -43,7 +45,7 @@ import kotlin.math.roundToInt
 /** An upright page: the picture over its words, both on one sheet of paper that can be folded between them. */
 @Composable
 internal fun ReaderSheet(work: Work, page: LetterPage, state: LazyListState, modifier: Modifier, foot: Dp, title: String,
-                         heading: @Composable () -> Unit, content: LazyListScope.() -> Unit) {
+                         film: WorkFilm?, heading: @Composable () -> Unit, content: LazyListScope.() -> Unit) {
     BoxWithConstraints(modifier) {
         val density = LocalDensity.current
         val clock = WindowInsets.safeDrawing.only(WindowInsetsSides.Top).asPaddingValues().calculateTopPadding()
@@ -83,7 +85,7 @@ internal fun ReaderSheet(work: Work, page: LetterPage, state: LazyListState, mod
             }
             content()
         }
-        ReaderPicture(work, page, state, measure)
+        ReaderPicture(work, page, state, measure, film)
         Spacer(Modifier.matchParentSize().flightOf(page))
         Spacer(Modifier.matchParentSize().wordsOf(page))
     }
@@ -94,12 +96,14 @@ internal fun ReaderSheet(work: Work, page: LetterPage, state: LazyListState, mod
  * until a band of it is left. Reading positions therefore belong to the words alone.
  */
 @Composable
-private fun ReaderPicture(work: Work, page: LetterPage, state: LazyListState, measure: PageMeasure) {
+private fun ReaderPicture(work: Work, page: LetterPage, state: LazyListState, measure: PageMeasure, film: WorkFilm?) {
     val density = LocalDensity.current
     val pager = rememberPicturePager(work)
     val height = with(density) { measure.picture.toDp() }
     val sign = with(density) { 46.dp.toPx() }
     val clock = WindowInsets.statusBars.getTop(density) * 1.8f
+    val laid by rememberUpdatedState(measure)
+    if (film != null) FilmShare(film, pager) { 1 - page.scrolled / laid.picture.coerceAtLeast(1f) }
     Box(Modifier.fillMaxWidth().height(height)
         .offset { IntOffset(0, (measure.strip - page.scrolled).roundToInt()) }
         .drawWithContent {
@@ -117,10 +121,10 @@ private fun ReaderPicture(work: Work, page: LetterPage, state: LazyListState, me
         // A finger that starts on the picture still turns the page under it.
         .scrollable(state, Orientation.Vertical, enabled = !page.flight.folding, reverseDirection = true)) {
         Box(Modifier.fillMaxSize().clipToBounds()) {
-            WorkMedia(work, pager, filled = true, Modifier.fillMaxSize().graphicsLayer { translationY = (page.scrolled * PARALLAX).roundToInt().toFloat() })
+            WorkMedia(work, pager, filled = true, film, Modifier.fillMaxSize().graphicsLayer { translationY = (page.scrolled * PARALLAX).roundToInt().toFloat() })
         }
-        if (pager.pageCount > 1) PictureNumber(pager.currentPage, pager.pageCount,
-            Modifier.align(Alignment.BottomEnd).padding(12.dp).graphicsLayer { alpha = if (measure.travel - page.scrolled < sign) 0f else 1f })
+        if (pager.pageCount > 1 || film != null) PictureSigns(pager, film, Modifier.align(Alignment.BottomEnd),
+            number = Modifier.graphicsLayer { alpha = if (measure.travel - page.scrolled < sign) 0f else 1f })
     }
     if (measure.strip > 0f) Spacer(Modifier.fillMaxWidth().height(with(density) { measure.strip.toDp() })
         .graphicsLayer { alpha = page.leaving() }.drawBehind { drawRect(opaque(page.ground)) })

@@ -10,7 +10,7 @@ The client applies content-removal updates when it can reach the catalogue. Remo
 
 ## When you browse
 
-The app uses HTTPS to request catalogue pages, artwork, videos and deletion updates. A request can include the chosen language, search text, content filters, a work or creator identifier, and up to three interest categories for recommendations. A temporary feed seed keeps a paging session consistent. Network providers receive the information needed to deliver a request, including its IP address.
+The app uses HTTPS to request catalogue pages, artwork, videos and deletion updates. A request can include the chosen language, search text, content filters, a work or creator identifier, and up to three interest categories for recommendations. Opening a video work requests its video, unless Data Saver is on for a metered network. A temporary feed seed keeps a paging session consistent. Network providers receive the information needed to deliver a request, including its IP address.
 
 Personal versions stay local. Copying writes the chosen text to the system clipboard. Sharing through Android sends the public work link to the app you select. This Android client does not include advertising, a product analytics SDK or session recording.
 
