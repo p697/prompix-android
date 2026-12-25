@@ -2,7 +2,6 @@ package ai.prompix.android.reader
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.*
@@ -95,7 +94,7 @@ internal fun RelatedSection(works: List<Work>, loading: Boolean, failed: Boolean
             when {
                 failed -> TextButton(onClick = onRetry) { PageText(stringResource(R.string.reader_retry)) }
                 loading -> Spacer(Modifier.padding(end = 12.dp).size(width = 48.dp, height = 9.dp)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(5.dp)))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh))
                 works.isNotEmpty() || hasMore -> TextButton(onClick = onAll,
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)) {
                     PageText(stringResource(R.string.gallery_show_all))

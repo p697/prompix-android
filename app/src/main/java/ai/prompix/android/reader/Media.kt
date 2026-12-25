@@ -1,5 +1,6 @@
 package ai.prompix.android.reader
 
+import androidx.compose.ui.graphics.RectangleShape
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -26,7 +27,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
@@ -184,7 +184,7 @@ internal fun WorkMedia(work: Work, pager: PagerState, filled: Boolean, film: Wor
             else {
                 FilmPicture(moves, full = false, scale, alignment, Modifier.fillMaxSize(), picture)
                 if (!moves.full) FilmState(moves, work.videoUrl, patience = 1500)
-                if (!moves.wished && !moves.failed) Surface(shape = CircleShape, color = Color.Black.copy(alpha = 0.62f)) {
+                if (!moves.wished && !moves.failed) Surface(color = Color.Black.copy(alpha = 0.62f)) {
                     Icon(Icons.Default.PlayArrow, label, Modifier.padding(12.dp).size(32.dp), tint = Color.White)
                 }
             }
@@ -247,7 +247,7 @@ internal fun WorkMedia(work: Work, pager: PagerState, filled: Boolean, film: Wor
 @Composable
 private fun BoxScope.FilmState(film: WorkFilm, url: String?, patience: Long) {
     if (film.failed) {
-        FilledTonalButton(onClick = { film.again(url) }, Modifier.align(Alignment.Center)) { Text(stringResource(R.string.reader_retry_video)) }
+        FilledTonalButton(onClick = { film.again(url) }, Modifier.align(Alignment.Center), shape = RectangleShape) { Text(stringResource(R.string.reader_retry_video)) }
         return
     }
     val waits = film.wished && film.player != null && (film.waits || !film.showing)
@@ -285,14 +285,14 @@ internal fun ReaderImage(url: String, title: String, scale: ContentScale, modifi
             AsyncImage(model = request, contentDescription = title, modifier = Modifier.fillMaxSize(), contentScale = scale,
                 alignment = alignment, onError = { failed = true }, onSuccess = { fullReady = true; failed = false; onImage(it.result.image) })
         }
-        if (failed && retries) FilledTonalButton(onClick = { attempt++ },
+        if (failed && retries) FilledTonalButton(onClick = { attempt++ }, shape = RectangleShape,
             modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp)) { Text(stringResource(R.string.reader_retry_image)) }
     }
 }
 
 @Composable
 internal fun PictureNumber(index: Int, count: Int, modifier: Modifier) {
-    Surface(modifier, shape = CircleShape, color = Color.Black.copy(alpha = .65f)) {
+    Surface(modifier, color = Color.Black.copy(alpha = .65f)) {
         Text(stringResource(R.string.reader_page_count, index + 1, count), Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
             style = MaterialTheme.typography.labelSmall, color = Color.White)
     }

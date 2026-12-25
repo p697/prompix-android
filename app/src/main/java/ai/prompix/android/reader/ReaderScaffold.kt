@@ -18,7 +18,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -107,22 +106,22 @@ internal val SheetBar = 56.dp
 private fun SheetButtons(page: LetterPage, onBack: () -> Unit, actions: @Composable RowScope.(IconButtonColors) -> Unit) {
     val ink = MaterialTheme.colorScheme.onSurface
     val buttons = IconButtonDefaults.iconButtonColors(contentColor = ink, disabledContentColor = ink.copy(alpha = .5f))
-    val capsule = Modifier.drawBehind {
+    val block = Modifier.drawBehind {
         val inset = 2.dp.toPx()
         val bounds = Size(size.width - 2 * inset, size.height - 2 * inset)
-        drawRoundRect(opaque(page.deep), Offset(inset, inset), bounds, CornerRadius(bounds.height / 2))
+        drawRect(opaque(page.deep), Offset(inset, inset), bounds)
     }
     // Never quite nothing: a layer without any opacity is taken out of the accessibility tree, and coming back through its
     // opacity alone does not put it there again.
     Row(Modifier.fillMaxWidth().graphicsLayer { alpha = page.leaving().coerceAtLeast(.002f) }
         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
         .padding(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        Box(capsule) {
+        Box(block) {
             IconButton(onClick = onBack, colors = buttons) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.reader_back), Modifier.size(22.dp))
             }
         }
-        Row(capsule, verticalAlignment = Alignment.CenterVertically) { actions(buttons) }
+        Row(block, verticalAlignment = Alignment.CenterVertically) { actions(buttons) }
     }
 }
 

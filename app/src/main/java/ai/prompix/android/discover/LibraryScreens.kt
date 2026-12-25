@@ -3,13 +3,14 @@ package ai.prompix.android.discover
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
@@ -18,8 +19,14 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -28,12 +35,14 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.input.ImeAction
 import ai.prompix.android.DarkroomBackground
 import ai.prompix.android.GraphiteBackground
 import ai.prompix.android.PaperBackground
 import ai.prompix.android.R
 import ai.prompix.android.data.*
+import ai.prompix.android.letter.Grounds
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -46,41 +55,41 @@ internal fun Saved(repository: PrompixRepository, library: LibraryState, navigat
     val sections = mapOf("decks" to R.string.discover_collections, "creators" to R.string.discover_creators,
         "drafts" to R.string.discover_versions)
     val allTitle = stringResource(R.string.discover_all_saved)
-    val foot = PaddingValues(bottom = 12.dp + LocalPageFoot.current)
     val savedById = remember(library.works) { library.works.associateBy(Work::id) }
+    val counts = mapOf("decks" to library.decks.size, "creators" to library.creators.size, "drafts" to library.versions.size)
     Column {
         Heading(stringResource(R.string.discover_saved)) {
             if (section == "decks") IconButton(onClick = { create = true }) {
                 Icon(Icons.Outlined.CreateNewFolder, stringResource(R.string.discover_add_collection))
             }
         }
-        GalleryTabs(sections.keys.toList(), section, { stringResource(sections.getValue(it)) },
-            modifier = Modifier.padding(horizontal = GallerySpacing.page)) { section = it }
+        GalleryTabs(sections.keys.toList(), section, {
+            val count = counts.getValue(it)
+            stringResource(sections.getValue(it)) + if (count > 0) "  " + counted(count) else ""
+        }, modifier = Modifier.padding(horizontal = GallerySpacing.wall)) { section = it }
         when (section) {
-            "decks" -> LazyColumn(contentPadding = foot) {
-                if (library.works.isNotEmpty() || library.decks.isNotEmpty())
-                    item { FolderRow(allTitle, library.works, library.works.size) { navigate("deck", "", allTitle) } }
-                items(library.decks, key = Deck::id) { deck ->
-                    FolderRow(deck.name, deck.workIds.take(4).mapNotNull(savedById::get), deck.workIds.size) {
+            "decks" -> if (library.works.isEmpty() && library.decks.isEmpty()) LazyColumn {
+                item { EmptyPlace(stringResource(R.string.discover_saved_empty), stringResource(R.string.discover_discover), discover) }
+            } else ArtworkGrid {
+                item(key = "all") { DeckPiece(allTitle, library.works, library.works.size) { navigate("deck", "", allTitle) } }
+                items(library.decks.size, key = { library.decks[it].id }) { index ->
+                    val deck = library.decks[index]
+                    DeckPiece(deck.name, deck.workIds.take(4).mapNotNull(savedById::get), deck.workIds.size) {
                         navigate("deck", deck.id, deck.name)
                     }
                 }
-                if (library.works.isEmpty() && library.decks.isEmpty()) item {
-                    EmptyPlace(stringResource(R.string.discover_saved_empty), stringResource(R.string.discover_discover), discover)
+            }
+            "creators" -> if (library.creators.isEmpty()) LazyColumn { item { EmptyPlace(stringResource(R.string.discover_creators_empty)) } }
+            else ArtworkGrid {
+                items(library.creators.size, key = { library.creators[it].id }) { index ->
+                    val creator = library.creators[index]
+                    CreatorPiece(creator, library.removed) { navigate("creator", creator.id, creator.name) }
                 }
             }
-            "creators" -> LazyColumn(contentPadding = foot) {
-                if (library.creators.isEmpty()) item { EmptyPlace(stringResource(R.string.discover_creators_empty)) }
-                items(library.creators, key = Creator::id) { creator -> CreatorRow(creator, library.removed) { navigate("creator", creator.id, creator.name) } }
-            }
-            else -> LazyColumn(contentPadding = foot) {
-                if (library.versions.isEmpty()) item { EmptyPlace(stringResource(R.string.discover_versions_empty)) }
-                items(library.versions, key = Version::id) { version ->
-                    ListItem(headlineContent = { Text(version.name.ifBlank { stringResource(R.string.discover_untitled) }) },
-                        overlineContent = { Text(version.work.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        supportingContent = { Text(version.text, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                        modifier = Modifier.clickable { onVersion(version.work, version.id) })
-                }
+            else -> if (library.versions.isEmpty()) LazyColumn { item { EmptyPlace(stringResource(R.string.discover_versions_empty)) } }
+            else LazyColumn(contentPadding = PaddingValues(start = GallerySpacing.wall, end = GallerySpacing.wall, top = 4.dp, bottom = 12.dp + LocalPageFoot.current),
+                verticalArrangement = Arrangement.spacedBy(GallerySpacing.gap)) {
+                items(library.versions, key = Version::id) { version -> VersionLetter(version) { onVersion(version.work, version.id) } }
             }
         }
     }
@@ -89,31 +98,54 @@ internal fun Saved(repository: PrompixRepository, library: LibraryState, navigat
     }
 }
 
+/** A collection as up to four of its works, over a slip with its name in the colour of the first. */
 @Composable
-private fun FolderRow(name: String, works: List<Work>, count: Int, onClick: () -> Unit) {
-    ListItem(headlineContent = { Text(name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-        trailingContent = {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(count.toString(), style = MaterialTheme.typography.labelLarge)
-                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(18.dp))
+private fun DeckPiece(name: String, works: List<Work>, count: Int, open: () -> Unit) {
+    val shown = works.filter { it.previewUrl != null }.take(4)
+    var first by remember(shown.firstOrNull()?.id) { mutableStateOf<coil3.Image?>(null) }
+    val ground = groundOf(shown.firstOrNull(), first)
+    val touch = remember { MutableInteractionSource() }
+    Column(Modifier.fillMaxWidth().gives(touch).clickable(touch, null, role = Role.Button, onClick = open)) {
+        Row(Modifier.fillMaxWidth().aspectRatio(1f).paperEdge(), Arrangement.spacedBy(2.dp)) {
+            if (shown.isEmpty()) Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
+                Icon(Icons.Outlined.FolderOpen, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-        }, leadingContent = {
-            val covers = works.mapNotNull(Work::previewUrl).take(4)
-            Box(Modifier.size(60.dp).clip(RoundedCornerShape(GallerySpacing.corner))
-                .background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-                if (covers.isEmpty()) Icon(Icons.Outlined.FolderOpen, null)
-                else Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    val columns = if (covers.size < 3) covers.map { listOf(it) } else covers.chunked(2)
-                    columns.forEach { column ->
-                        Column(Modifier.fillMaxHeight().weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            column.forEach { url ->
-                                AsyncImage(url, null, Modifier.fillMaxWidth().weight(1f), contentScale = ContentScale.Crop)
-                            }
+            val columns = if (shown.size < 3) shown.map { listOf(it) } else shown.withIndex().groupBy({ it.index % 2 }, { it.value }).values.toList()
+            columns.forEach { column ->
+                Column(Modifier.fillMaxHeight().weight(1f), Arrangement.spacedBy(2.dp)) {
+                    column.forEach { work ->
+                        val reveal = rememberReveal(work.previewUrl)
+                        Box(Modifier.fillMaxWidth().weight(1f).background(waitingColor(work))) {
+                            AsyncImage(work.previewUrl, null, Modifier.fillMaxSize().reveals(reveal), contentScale = ContentScale.Crop,
+                                onSuccess = { if (work === shown.first()) first = it.result.image; reveal.show(it) })
                         }
                     }
                 }
             }
-        }, modifier = Modifier.clickable(onClick = onClick))
+        }
+        Slip(ground, height = 38.dp) { SlipName(name); Small(counted(count)) }
+    }
+}
+
+/** One's own version of a prompt, as the page it was written on: the work's colour, and the words. */
+@Composable
+private fun VersionLetter(version: Version, open: () -> Unit) {
+    val touch = remember { MutableInteractionSource() }
+    var picture by remember(version.work.id) { mutableStateOf<coil3.Image?>(null) }
+    Printed(groundOf(version.work, picture), Modifier.fillMaxWidth().gives(touch).clickable(touch, null, role = Role.Button, onClick = open)) {
+        Row(Modifier.padding(12.dp), Arrangement.spacedBy(14.dp)) {
+            Column(Modifier.weight(1f), Arrangement.spacedBy(6.dp)) {
+                Text(version.name.ifBlank { stringResource(R.string.discover_untitled) }, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                Text(version.text, maxLines = 4, overflow = TextOverflow.Ellipsis, fontFamily = FontFamily.Serif, style = MaterialTheme.typography.bodyMedium)
+            }
+            if (version.work.previewUrl != null) {
+                val reveal = rememberReveal(version.work.previewUrl)
+                AsyncImage(version.work.previewUrl, null, Modifier.width(64.dp).aspectRatio(.8f).reveals(reveal), contentScale = ContentScale.Crop,
+                    onSuccess = { picture = it.result.image; reveal.show(it) })
+            }
+        }
+    }
 }
 
 @Composable
@@ -126,8 +158,10 @@ internal fun CollectionPage(repository: PrompixRepository, library: LibraryState
         val byId = remember(library.works) { library.works.associateBy(Work::id) }
         deck?.workIds.orEmpty().mapNotNull(byId::get)
     }
+    val name = deck?.name ?: stringResource(R.string.discover_all_saved)
+    val place = remember { NamePlace() }
     Column {
-        Heading(deck?.name ?: stringResource(R.string.discover_all_saved), back = back) {
+        WallBar(name, back, place) {
             if (deck != null) Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.discover_actions)) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -136,7 +170,11 @@ internal fun CollectionPage(repository: PrompixRepository, library: LibraryState
                 }
             }
         }
-        PlainGrid(id, works, onOpen, stringResource(R.string.discover_saved_empty))
+        CompositionLocalProvider(LocalNamePlace provides place) {
+            PlainGrid(id, works, onOpen, stringResource(R.string.discover_saved_empty)) {
+                NameSheet(name, groundOf(works.firstOrNull()), count = works.size)
+            }
+        }
     }
     if (edit == "rename" && deck != null) NameDialog(stringResource(R.string.discover_rename), deck.name, { edit = "" }) {
         repository.renameDeck(id, it); edit = ""
@@ -173,32 +211,17 @@ private fun NameDialog(title: String, initial: String, dismiss: () -> Unit, save
 }
 
 @Composable
-private fun CreatorRow(creator: Creator, removed: Set<String>, onClick: () -> Unit) {
-    ListItem(headlineContent = { Text(creator.name) }, leadingContent = {
-        Box(Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
-            contentAlignment = Alignment.Center) {
-            if (creator.avatarUrl != null) AsyncImage(creator.avatarUrl, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            else Text(creator.name.take(1))
-        }
-    }, trailingContent = {
-        if (creator.previewUrl != null && creator.previewWorkId !in removed)
-            AsyncImage(creator.previewUrl, null, Modifier.size(62.dp, 52.dp).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop)
-        else Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null)
-    }, modifier = Modifier.clickable(onClick = onClick))
-}
-
-@Composable
 internal fun CreatorDirectory(repository: PrompixRepository, library: LibraryState, back: () -> Unit, open: (Creator) -> Unit) {
     var sort by rememberSaveable { mutableStateOf("recommended") }
     var kind by rememberSaveable { mutableStateOf("") }
-    var filters by rememberSaveable { mutableStateOf(false) }
     val orders = mapOf("recommended" to R.string.discover_recommended, "latest" to R.string.discover_recently_active,
         "count" to R.string.discover_work_count, "name" to R.string.discover_name)
     var text by rememberSaveable { mutableStateOf("") }
     var query by rememberSaveable { mutableStateOf("") }
     var retry by remember { mutableIntStateOf(0) }
     var page by remember(query, sort, kind) { mutableStateOf<Page<Creator>?>(null) }
-    var items by remember(query, sort, kind) { mutableStateOf(emptyList<Creator>()) }
+    // Those on the wall stay until the next ones are here.
+    var items by remember { mutableStateOf(emptyList<Creator>()) }
     var append by remember(query, sort, kind) { mutableIntStateOf(0) }
     var failed by remember(query, sort, kind) { mutableStateOf(false) }
     var loading by remember(query, sort, kind) { mutableStateOf(true) }
@@ -214,31 +237,43 @@ internal fun CreatorDirectory(repository: PrompixRepository, library: LibrarySta
                 items = emptyList()
                 first
             }
-            items = (items + next.items).distinctBy(Creator::id)
+            items = ((if (page == null) emptyList() else items) + next.items).distinctBy(Creator::id)
             page = next; failed = false
-        } catch (e: CancellationException) { throw e } catch (_: Exception) { failed = true }
+        } catch (e: CancellationException) { throw e } catch (_: Exception) { if (page == null) items = emptyList(); failed = true }
         finally { loading = false }
     }
+    val title = stringResource(R.string.discover_creators)
+    val place = remember { NamePlace() }
+    val visible = items.filterNot { creator -> library.hiddenCreators.any { it.id == creator.id } }
+    val focus = LocalFocusManager.current
     Column {
-        Heading(stringResource(R.string.discover_creators), back = back) {
-            IconButton(onClick = { filters = !filters }) { Icon(Icons.Outlined.Tune, stringResource(R.string.discover_filters)) }
-        }
-        if (filters) {
-            Chips(kindLabels.keys.toList(), kind, { stringResource(kindLabels.getValue(it)) }) { kind = it }
-            Chips(orders.keys.toList(), sort, { stringResource(orders.getValue(it)) }) { sort = it }
-        }
-        val focus = LocalFocusManager.current
-        SearchInput(text, { text = it }, stringResource(R.string.discover_search_creators), limit = 120) { focus.clearFocus() }
-        Spacer(Modifier.height(6.dp))
-        LazyColumn(contentPadding = PaddingValues(bottom = 12.dp + LocalPageFoot.current)) {
-            val visible = items.filterNot { creator -> library.hiddenCreators.any { it.id == creator.id } }
-            items(visible, key = Creator::id) { creator -> CreatorRow(creator, library.removed) { open(creator) } }
-            item {
-                when {
-                    loading -> LoadingRows(if (items.isEmpty()) 8 else 1)
-                    failed -> EmptyState(stringResource(R.string.discover_load_error)) { retry++ }
-                    page?.nextCursor != null -> TextButton(onClick = { append++ }) { Text(stringResource(R.string.discover_more)) }
-                    visible.isEmpty() -> EmptyState(stringResource(R.string.discover_empty))
+        WallBar(title, back, place)
+        CompositionLocalProvider(LocalNamePlace provides place) {
+            ArtworkGrid {
+                item(key = "name", span = StaggeredGridItemSpan.FullLine) {
+                    NameSheet(title, null) {
+                        Box(Modifier.padding(bottom = 4.dp)) {
+                            SearchInput(text, { text = it }, stringResource(R.string.discover_search_creators), limit = 120, inset = 14.dp, paper = MaterialTheme.colorScheme.surfaceBright) { focus.clearFocus() }
+                        }
+                        Chips(kindLabels.keys.toList(), kind, { stringResource(kindLabels.getValue(it)) }, inset = 2.dp) { kind = it }
+                        Chips(orders.keys.toList(), sort, { stringResource(orders.getValue(it)) }, inset = 2.dp) { sort = it }
+                    }
+                }
+                items(visible.size, key = { visible[it].id }) { index ->
+                    CreatorPiece(visible[index], library.removed) { open(visible[index]) }
+                }
+                if (loading) items(if (items.isEmpty()) 6 else 2) { CreatorPiece(null, library.removed) }
+                item(key = "end", span = StaggeredGridItemSpan.FullLine) {
+                    when {
+                        loading -> Unit
+                        failed -> EmptyState(stringResource(R.string.discover_load_error)) { retry++ }
+                        page?.nextCursor != null -> {
+                            // The next ones are asked for as the end comes into sight.
+                            LaunchedEffect(page) { append++ }
+                            Spacer(Modifier.height(48.dp))
+                        }
+                        visible.isEmpty() -> EmptyState(stringResource(R.string.discover_empty))
+                    }
                 }
             }
         }
@@ -256,14 +291,18 @@ internal fun Settings(model: ExploreModel, repository: PrompixRepository, librar
         item { Heading(stringResource(R.string.discover_settings), back = back) }
         item {
             SectionTitle(stringResource(R.string.discover_appearance))
-            FlowRow(Modifier.padding(horizontal = GallerySpacing.page).selectableGroup(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                themes.forEach { (id, label) ->
-                    AppearanceOption(id, stringResource(label), id == model.theme) { model.setAppearance(id) }
+            val large = LocalDensity.current.fontScale >= 1.5f
+            Column(Modifier.padding(horizontal = GallerySpacing.wall).selectableGroup(), Arrangement.spacedBy(GallerySpacing.gap)) {
+                themes.entries.chunked(if (large) 2 else 4).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(GallerySpacing.gap)) {
+                        row.forEach { (id, label) ->
+                            WallChoice(id, stringResource(label), id == model.theme, Modifier.weight(1f)) { model.setAppearance(id) }
+                        }
+                    }
                 }
             }
             SectionTitle(stringResource(R.string.discover_interests))
-            FlowRow(Modifier.padding(horizontal = GallerySpacing.page), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(Modifier.padding(horizontal = GallerySpacing.wall), horizontalArrangement = Arrangement.spacedBy(GallerySpacing.gap)) {
                 interestLabels.forEach { (id, label) ->
                     WordChip(stringResource(label), id in model.interests) {
                         if (!model.savingInterests) model.updateInterests(if (id in model.interests) model.interests - id else model.interests + id)
@@ -277,63 +316,111 @@ internal fun Settings(model: ExploreModel, repository: PrompixRepository, librar
                         Text(stringResource(R.string.discover_retry))
                     } })
             }
-            ListItem(headlineContent = { Text(stringResource(R.string.discover_learn)) },
-                trailingContent = { Switch(checked = model.learning, onCheckedChange = null) },
-                modifier = Modifier.toggleable(value = model.learning, role = Role.Switch, onValueChange = model::setLearningEnabled))
-            SheetRow(stringResource(R.string.discover_reset_learning), model::clearLearning)
-            if (library.dismissed.isNotEmpty()) SheetRow(stringResource(R.string.discover_reset_hidden)) {
-                action { library.dismissed.forEach { repository.dismiss(it, false) } }
+            Spacer(Modifier.height(14.dp))
+            SheetGroup {
+                SettingsLine(stringResource(R.string.discover_learn),
+                    Modifier.toggleable(value = model.learning, role = Role.Switch, onValueChange = model::setLearningEnabled)) {
+                    Switch(checked = model.learning, onCheckedChange = null)
+                }
+                Crease()
+                SettingsLine(stringResource(R.string.discover_reset_learning), Modifier.clickable(role = Role.Button, onClick = model::clearLearning))
+                if (library.dismissed.isNotEmpty()) {
+                    Crease()
+                    SettingsLine(stringResource(R.string.discover_reset_hidden), Modifier.clickable(role = Role.Button) {
+                        action { library.dismissed.forEach { repository.dismiss(it, false) } }
+                    })
+                }
             }
         }
-        if (library.hiddenCreators.isNotEmpty()) {
-            item { SectionTitle(stringResource(R.string.discover_hidden)) }
-            items(library.hiddenCreators, key = Creator::id) { creator ->
-                ListItem(headlineContent = { Text(creator.name) }, trailingContent = {
-                    TextButton(onClick = { action { repository.hideCreator(creator, false) } }) { Text(stringResource(R.string.discover_restore)) }
-                })
+        if (library.hiddenCreators.isNotEmpty()) item {
+            SectionTitle(stringResource(R.string.discover_hidden))
+            SheetGroup {
+                library.hiddenCreators.forEachIndexed { index, creator ->
+                    if (index > 0) Crease()
+                    SettingsLine(creator.name) {
+                        TextButton(onClick = { action { repository.hideCreator(creator, false) } }) { Text(stringResource(R.string.discover_restore)) }
+                    }
+                }
             }
         }
         item {
-            HorizontalDivider(Modifier.padding(horizontal = GallerySpacing.page, vertical = 8.dp))
-            SettingsLink(stringResource(R.string.replay_welcome), onClick = replayWelcome)
-            SettingsLink(stringResource(R.string.discover_feedback), onClick = feedback)
-            SettingsLink(stringResource(R.string.discover_privacy), external = true) {
-                action { context.openPage("https://github.com/p697/prompix-android/blob/main/docs/privacy.md") }
-            }
-            SettingsLink(stringResource(R.string.discover_source_code), external = true) {
-                action { context.openPage("https://github.com/p697/prompix-android") }
+            Spacer(Modifier.height(8.dp))
+            SheetGroup {
+                SettingsLink(stringResource(R.string.replay_welcome), onClick = replayWelcome)
+                Crease()
+                SettingsLink(stringResource(R.string.discover_feedback), onClick = feedback)
+                Crease()
+                SettingsLink(stringResource(R.string.discover_privacy), external = true) {
+                    action { context.openPage("https://github.com/p697/prompix-android/blob/main/docs/privacy.md") }
+                }
+                Crease()
+                SettingsLink(stringResource(R.string.discover_source_code), external = true) {
+                    action { context.openPage("https://github.com/p697/prompix-android") }
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun Crease() = HorizontalDivider(Modifier.padding(start = 14.dp), color = MaterialTheme.colorScheme.outlineVariant)
+
+@Composable
+private fun SettingsLine(label: String, modifier: Modifier = Modifier, trailing: @Composable () -> Unit = {}) {
+    Row(modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 14.dp, vertical = 6.dp),
+        Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        trailing()
     }
 }
 
 @Composable
 private fun SettingsLink(label: String, external: Boolean = false, onClick: () -> Unit) {
-    ListItem(headlineContent = { Text(label) }, trailingContent = {
+    SettingsLine(label, Modifier.clickable(role = Role.Button, onClick = onClick)) {
         Icon(if (external) Icons.Outlined.OpenInNew else Icons.AutoMirrored.Outlined.KeyboardArrowRight,
             null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-    }, modifier = Modifier.clickable(onClick = onClick))
-}
-
-@Composable
-private fun AppearanceOption(id: String, label: String, selected: Boolean, pick: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(12.dp)
-    Column(Modifier.widthIn(min = 64.dp).clip(shape)
-        .background(if (selected) colors.surfaceVariant else colors.surface)
-        .border(if (selected) 2.dp else 1.dp, if (selected) colors.onSurface else colors.outlineVariant, shape)
-        .selectable(selected, role = Role.RadioButton, onClick = pick)
-        .padding(horizontal = 10.dp, vertical = 9.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        val sample = when (id) {
-            "graphite" -> GraphiteBackground
-            "darkroom" -> DarkroomBackground
-            else -> PaperBackground
-        }
-        Canvas(Modifier.size(20.dp).clip(CircleShape).background(sample)
-            .border(1.dp, colors.outlineVariant, CircleShape)) {
-            if (id == "system") drawArc(GraphiteBackground, -90f, 180f, useCenter = true)
-        }
-        Text(label, style = MaterialTheme.typography.labelMedium)
     }
 }
+
+/** One of the walls to choose from, as a small piece of it: a few works on its paper. */
+@Composable
+private fun WallChoice(id: String, label: String, selected: Boolean, modifier: Modifier, pick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val touch = remember { MutableInteractionSource() }
+    Column(modifier.gives(touch).selectable(selected, touch, null, role = Role.RadioButton, onClick = pick)) {
+        val edge = if (selected) colors.onSurface else colors.outlineVariant
+        Canvas(Modifier.fillMaxWidth().aspectRatio(.82f).border(if (selected) 2.dp else 1.dp, edge)) {
+            fun wall(ground: Color) {
+                drawRect(ground)
+                val gap = size.width * .07f
+                val column = (size.width - gap * 3) / 2
+                // The wall goes on past the foot of the picture.
+                val heights = listOf(listOf(.5f, .6f), listOf(.68f, .6f))
+                heights.forEachIndexed { side, prints ->
+                    var top = gap
+                    prints.forEachIndexed { index, share ->
+                        val height = size.height * share
+                        drawRect(sampleInks[side * 2 + index], Offset(gap + side * (column + gap), top), Size(column, height))
+                        top += height + gap
+                    }
+                }
+            }
+            clipRect {
+                when (id) {
+                    "graphite" -> wall(GraphiteBackground)
+                    "darkroom" -> wall(DarkroomBackground)
+                    else -> wall(PaperBackground)
+                }
+            }
+            if (id == "system") clipRect(left = size.width / 2) { wall(GraphiteBackground) }
+        }
+        Row(Modifier.fillMaxWidth().background(if (selected) colors.onSurface else Color.Transparent).heightIn(min = 32.dp).padding(horizontal = 4.dp),
+            Arrangement.Center, Alignment.CenterVertically) {
+            val type = MaterialTheme.typography.labelMedium
+            Text(label, style = type, fontWeight = FontWeight.SemiBold, maxLines = 1, color = if (selected) colors.surface else colors.onSurface,
+                autoSize = TextAutoSize.StepBased(minFontSize = type.fontSize * .7f, maxFontSize = type.fontSize, stepSize = .5.sp))
+        }
+    }
+}
+
+private val sampleInks = listOf(Color(0xFF2F5570), Color(0xFF7A3B2E), Color(0xFF3F5B3A), Color(0xFF5B4677))

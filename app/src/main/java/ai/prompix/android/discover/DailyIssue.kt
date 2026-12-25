@@ -5,25 +5,25 @@ import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.staggeredgrid.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.ViewModel
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import ai.prompix.android.letter.PLAIN_GROUND
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -49,6 +49,33 @@ internal fun Issue.homeEligible(library: LibraryState, today: LocalDate = LocalD
 private fun displayDate(date: String): String = runCatching {
     LocalDate.parse(date).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.getDefault()))
 }.getOrDefault(date)
+
+/** "NO.048  12.25", as on the edge of a film. */
+private fun editionLine(issue: Issue): String = listOfNotNull(issue.number?.let { String.format(Locale.ROOT, "NO.%03d", it) },
+    runCatching { LocalDate.parse(issue.date).format(DateTimeFormatter.ofPattern("MM.dd", Locale.ROOT)) }.getOrDefault(issue.date)).joinToString("  ")
+
+/** An earlier issue: a strip of four of its frames, its number and day, and its title. */
+@Composable
+private fun Edition(issue: Issue, library: LibraryState, seen: Boolean, open: () -> Unit) {
+    val touch = remember { MutableInteractionSource() }
+    val unread = stringResource(R.string.discover_unread_issue, displayDate(issue.date))
+    Column(Modifier.fillMaxWidth().gives(touch).clickable(touch, null, role = Role.Button, onClick = open), Arrangement.spacedBy(7.dp)) {
+        Row(Modifier.fillMaxWidth().aspectRatio(2.6f).paperEdge(), Arrangement.spacedBy(2.dp)) {
+            val works = issue.items.filter(library::visible).take(4)
+            works.forEach { work ->
+                val reveal = rememberReveal(work.previewUrl)
+                Box(Modifier.weight(1f).fillMaxHeight().background(waitingColor(work))) {
+                    AsyncImage(work.previewUrl, null, Modifier.fillMaxSize().reveals(reveal), contentScale = ContentScale.Crop, onSuccess = reveal::show)
+                }
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            if (!seen) Spacer(Modifier.size(6.dp).background(MaterialTheme.colorScheme.onSurface).semantics { contentDescription = unread })
+            Small(editionLine(issue))
+        }
+        Text(issue.title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
 
 /** One open edition and its two-week archive. Screen and scroll state stay with their navigation entry. */
 private class IssueVisit(val today: LocalDate) {
@@ -123,26 +150,22 @@ fun DailyIssueScreen(repository: PrompixRepository, library: LibraryState, date:
         if (screen == "archive") {
             Column {
                 Heading(stringResource(R.string.discover_past_issues), back = ::back)
-                LazyColumn(contentPadding = PaddingValues(bottom = 8.dp + LocalPageFoot.current)) {
-                    items(found.filter { it.items.any(library::visible) }, key = Issue::date) { entry ->
-                        ListItem(headlineContent = { Text(entry.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                            overlineContent = {
-                                val day = displayDate(entry.date)
-                                Text(if (entry.date in seen) day else stringResource(R.string.discover_unread_issue, day))
-                            }, trailingContent = {
-                                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    entry.items.filter(library::visible).take(3).forEach {
-                                        AsyncImage(it.previewUrl, null, Modifier.size(30.dp, 40.dp).clip(RoundedCornerShape(3.dp)),
-                                            contentScale = ContentScale.Crop)
-                                    }
-                                }
-                            }, modifier = Modifier.clickable { selectedDate = entry.date; screen = "past-issue" })
+                val editions = found.filter { it.items.any(library::visible) }
+                LazyVerticalStaggeredGrid(StaggeredGridCells.Adaptive(150.dp), contentPadding = PaddingValues(start = GallerySpacing.wall, end = GallerySpacing.wall,
+                    top = 4.dp, bottom = 8.dp + LocalPageFoot.current), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalItemSpacing = 20.dp) {
+                    items(editions.size, key = { editions[it].date }) { index ->
+                        val entry = editions[index]
+                        Edition(entry, library, entry.date in seen) { selectedDate = entry.date; screen = "past-issue" }
                     }
-                    item {
+                    if (loading) items(if (found.isEmpty()) 8 else 2) {
+                        Spacer(Modifier.fillMaxWidth().aspectRatio(2.6f).background(MaterialTheme.colorScheme.surfaceContainerHigh))
+                    }
+                    item(span = StaggeredGridItemSpan.FullLine) {
                         when {
-                            loading -> LoadingRows(if (found.isEmpty()) 6 else 1)
+                            loading -> Unit
                             visit.failed -> EmptyState(stringResource(R.string.discover_load_error)) { visit.request++ }
-                            !visit.oldestReached -> TextButton(onClick = { visit.request++ }) { Text(stringResource(R.string.discover_more)) }
+                            // Earlier ones come by themselves as the end of the list is reached.
+                            !visit.oldestReached -> LaunchedEffect(visit.completed) { visit.request++ }
                             found.isEmpty() -> EmptyState(stringResource(R.string.discover_empty))
                         }
                     }
@@ -176,6 +199,7 @@ fun DailyIssueScreen(repository: PrompixRepository, library: LibraryState, date:
                 }
             }
             val shown = issue
+            val place = remember(target) { NamePlace() }
             LaunchedEffect(shown?.date) {
                 if (shown != null && shown.date !in seen) {
                     seen = (seen + shown.date).sorted().takeLast(60).toSet()
@@ -183,29 +207,22 @@ fun DailyIssueScreen(repository: PrompixRepository, library: LibraryState, date:
                 }
             }
             Column {
-                Heading(stringResource(R.string.discover_today), back = ::back) {
-                    shown?.number?.let {
-                        Text(String.format(Locale.ROOT, "NO.%03d", it), Modifier.padding(end = 12.dp),
-                            fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelMedium)
-                    }
-                }
+                WallBar(shown?.title ?: stringResource(R.string.discover_today), ::back, place)
                 when {
                     failed && shown == null -> EmptyState(stringResource(R.string.discover_load_error)) { retry++ }
                     shown == null -> LazyVerticalStaggeredGrid(columns = StaggeredGridCells.Adaptive(145.dp), userScrollEnabled = false,
-                        contentPadding = PaddingValues(horizontal = GallerySpacing.page, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(GallerySpacing.gap), verticalItemSpacing = 16.dp) {
-                        item(span = StaggeredGridItemSpan.FullLine) { Spacer(Modifier.height(64.dp)) }
-                        items(6) { Spacer(Modifier.fillMaxWidth().aspectRatio(.8f)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(GallerySpacing.corner))) }
+                        contentPadding = PaddingValues(horizontal = GallerySpacing.wall, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(GallerySpacing.gap), verticalItemSpacing = GallerySpacing.gap) {
+                        item(span = StaggeredGridItemSpan.FullLine) { NameSheet("", PLAIN_GROUND, note = " ") }
+                        items(6) { Spacer(Modifier.fillMaxWidth().aspectRatio(.8f).background(MaterialTheme.colorScheme.surfaceContainerHigh)) }
                     }
                     else -> {
                         val works = shown.items.filter(library::visible)
-                        LazyVerticalStaggeredGrid(columns = StaggeredGridCells.Adaptive(145.dp), contentPadding = PaddingValues(start = GallerySpacing.page, end = GallerySpacing.page, top = 8.dp, bottom = 8.dp + LocalPageFoot.current),
-                            horizontalArrangement = Arrangement.spacedBy(GallerySpacing.gap), verticalItemSpacing = 16.dp) {
+                        LazyVerticalStaggeredGrid(columns = StaggeredGridCells.Adaptive(145.dp), contentPadding = PaddingValues(start = GallerySpacing.wall, end = GallerySpacing.wall, top = 4.dp, bottom = 8.dp + LocalPageFoot.current),
+                            horizontalArrangement = Arrangement.spacedBy(GallerySpacing.gap), verticalItemSpacing = GallerySpacing.gap) {
                             item(span = StaggeredGridItemSpan.FullLine) {
-                                Column {
-                                    Text(displayDate(shown.date), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text(shown.title, Modifier.padding(top = 4.dp).semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
+                                CompositionLocalProvider(LocalNamePlace provides place) {
+                                    NameSheet(shown.title, groundOf(works.firstOrNull()) ?: PLAIN_GROUND, note = editionLine(shown))
                                 }
                             }
                             items(works.size, key = { works[it].id }) { index ->
@@ -213,7 +230,7 @@ fun DailyIssueScreen(repository: PrompixRepository, library: LibraryState, date:
                                 Column {
                                     ArtworkCard(work, { onOpen(work) })
                                     Text(String.format(Locale.ROOT, "%02d", index + 1) + modelLabel(work.model, work.modelFamily)?.let { "  ·  $it" }.orEmpty(),
-                                        Modifier.padding(top = 4.dp), fontFamily = FontFamily.Monospace,
+                                        Modifier.padding(top = 4.dp, bottom = 10.dp), fontFamily = FontFamily.Monospace,
                                         style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }

@@ -12,7 +12,6 @@ import androidx.compose.foundation.lazy.staggeredgrid.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.*
@@ -21,15 +20,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import ai.prompix.android.LocalGalleryMotionEnabled
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.animation.core.snap
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.RoundRect
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.geometry.Offset
@@ -56,7 +50,8 @@ internal object GallerySpacing {
     val page = 16.dp
     val wall = 8.dp
     val gap = 6.dp
-    val corner = 6.dp
+    /** Prints are cut straight. */
+    val corner = 0.dp
 }
 
 /** A single long word at a large font is set smaller where it does not fit, never broken in the middle. */
@@ -83,20 +78,21 @@ internal fun Heading(text: String, back: (() -> Unit)? = null, brand: Boolean = 
 }
 
 /**
- * One word that can be tapped, the same wherever it stands: grey paper, and ink once it is chosen. It is drawn lower than
- * the 48dp it answers to, so rows of them need no space between them. `selected` is null where nothing can be chosen.
+ * One word that can be tapped, the same wherever it stands: grey paper, and a solid block once it is chosen. A `quiet` one
+ * has no paper of its own until then. It is drawn lower than the 48dp it answers to, so rows of them need no space between
+ * them. `selected` is null where nothing can be chosen.
  */
 @Composable
-internal fun WordChip(text: String, selected: Boolean? = null, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+internal fun WordChip(text: String, selected: Boolean? = null, modifier: Modifier = Modifier, enabled: Boolean = true, quiet: Boolean = false, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val touch = remember { MutableInteractionSource() }
     val on by animateFloatAsState(if (selected == true) 1f else 0f, if (LocalGalleryMotionEnabled.current) tween(160) else snap(), label = "Chosen")
     val answers = if (selected == null) Modifier.clickable(touch, null, enabled, role = Role.Button, onClick = onClick)
         else Modifier.selectable(selected, touch, null, enabled, Role.Checkbox, onClick)
-    Box(modifier.then(answers).padding(vertical = 5.dp).gives(touch, corner = 10.dp)
-        .background(lerp(colors.surfaceContainerHigh, colors.onSurface, on), RoundedCornerShape(10.dp))
-        .heightIn(min = 38.dp).padding(horizontal = 13.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
-        Text(text, style = MaterialTheme.typography.labelLarge, color = lerp(colors.onSurface, colors.surface, on),
+    Box(modifier.then(answers).padding(vertical = 5.dp).gives(touch)
+        .background(if (quiet) colors.onSurface.copy(alpha = on) else lerp(colors.surfaceContainerHigh, colors.onSurface, on))
+        .heightIn(min = 38.dp).padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+        Text(text, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = lerp(colors.onSurface, colors.surface, on),
             maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -108,7 +104,7 @@ internal fun SectionTitle(text: String, inset: Dp = GallerySpacing.page, action:
         bottom = if (action == null) 8.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(text, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
             maxLines = if (' ' in text) 3 else 1, autoSize = fitting(text, MaterialTheme.typography.titleMedium))
-        if (action != null) Box(Modifier.heightIn(min = 48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onAction)
+        if (action != null) Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onAction)
             .padding(start = 16.dp), contentAlignment = Alignment.CenterEnd) {
             Text(action, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -144,28 +140,22 @@ internal fun GalleryTabs(ids: List<String>, selection: String, label: @Composabl
         }
         Box(Modifier.fillMaxWidth().horizontalScroll(scroll)) {
             Box(Modifier.width(cell * ids.size).align(Alignment.Center).heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
-                val pillHeight = with(density) { type.lineHeight.toDp() } + 15.dp
-                Spacer(Modifier.width(cell * ids.size).height(pillHeight).background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape))
+                val blockHeight = with(density) { type.lineHeight.toDp() } + 16.dp
                 Spacer(Modifier.offset { IntOffset((cell.toPx() * position.value).roundToInt(), 0) }
-                    .width(cell).height(pillHeight).background(MaterialTheme.colorScheme.onSurface, CircleShape))
+                    .width(cell).height(blockHeight).background(MaterialTheme.colorScheme.onSurface))
                 Row(Modifier.selectableGroup()) {
                     ids.forEachIndexed { index, id ->
                         val selected = id == selection
-                        Box(Modifier.width(cell).heightIn(min = maxOf(48.dp, pillHeight)).testTag("gallery-tab-$id").clip(CircleShape)
+                        Box(Modifier.width(cell).heightIn(min = maxOf(48.dp, blockHeight)).testTag("gallery-tab-$id")
                             .selectable(selected, role = Role.Tab, onClick = { onSelect(id) }),
                             contentAlignment = Alignment.Center) {
-                            Text(labels[index], style = type, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            // Repaint only the glyphs under the moving pill, including its rounded leading edge.
+                            Text(labels[index], style = type, maxLines = 1, color = MaterialTheme.colorScheme.onSurface)
+                            // Repaint only the glyphs under the moving block.
                             Box(Modifier.matchParentSize().clearAndSetSemantics {}.drawWithContent {
                                 val direction = if (layoutDirection == LayoutDirection.Ltr) 1f else -1f
                                 val left = (position.value - index) * size.width * direction
                                 if (left < size.width && left + size.width > 0f) {
-                                    val radius = pillHeight.toPx() / 2f
-                                    val path = Path().apply {
-                                        addRoundRect(RoundRect(left, center.y - radius, left + size.width,
-                                            center.y + radius, CornerRadius(radius)))
-                                    }
-                                    clipPath(path) { this@drawWithContent.drawContent() }
+                                    clipRect(left, 0f, left + size.width, size.height) { this@drawWithContent.drawContent() }
                                 }
                             }, contentAlignment = Alignment.Center) {
                                 Text(labels[index], style = type, maxLines = 1, color = MaterialTheme.colorScheme.surface)
