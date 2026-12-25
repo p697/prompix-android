@@ -30,6 +30,8 @@ Use real works: a tall, a wide and a nearly square one, and one whose file has n
 5. Go back while the film plays. The folding sheet carries the picture that was on show.
 6. Repeat with system animations off, with Battery Saver, and with Data Saver on a metered network: the cover waits with a play button. Without a connection the cover offers a retry.
 
+On a Samsung phone at 120 Hz (25 December 2026) four openings and returns of a video work, back after a second, had 1.9% late frames and a 99th percentile of 26 ms; a picture had 2.2% and 24 ms. While a film plays the page draws one frame for each of the film's; under the editor and the sheet of related works it draws none.
+
 [Rules](../app/src/test/java/ai/prompix/android/reader/FilmRulesTest.kt) · [Player and buttons](../app/src/androidTest/java/ai/prompix/android/reader/FilmTest.kt)
 
 ## The letter: opening and closing a work
