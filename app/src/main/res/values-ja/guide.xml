@@ -1,0 +1,26 @@
+<resources>
+    <string name="guide_matched">「%1$s」の検索結果</string>
+    <string name="guide_exact">元の語で検索</string>
+    <string name="guide_resume">続きを作る</string>
+    <string name="guide_required">必要な素材 · %1$s</string>
+    <string name="guide_optional">任意の素材 · %1$s</string>
+    <string name="guide_face">人物写真</string>
+    <string name="guide_product">商品画像</string>
+    <string name="guide_reference">参考画像</string>
+    <string name="guide_frame">参考フレーム</string>
+    <string name="guide_video">参考動画</string>
+    <string name="guide_logo">ロゴ</string>
+    <string name="guide_other">参考素材</string>
+    <string name="guide_subject">被写体</string>
+    <string name="guide_scene">シーン</string>
+    <string name="guide_background">背景</string>
+    <string name="guide_color">配色</string>
+    <string name="guide_style">画風</string>
+    <string name="guide_light">光</string>
+    <string name="guide_weather">天気</string>
+    <string name="guide_time">時間帯</string>
+    <string name="guide_edit">%1$sを変更</string>
+    <string name="guide_same_style">同じ画風</string>
+    <string name="guide_same_subject">同じ題材</string>
+    <string name="guide_same_technique">同じ技法</string>
+</resources>

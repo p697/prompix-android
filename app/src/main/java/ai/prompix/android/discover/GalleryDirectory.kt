@@ -26,16 +26,25 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import ai.prompix.android.reader.allows
 import ai.prompix.android.R
 import ai.prompix.android.letter.PLAIN_GROUND
 import ai.prompix.android.data.*
 import coil3.compose.AsyncImage
 
+/** The library is newest-first. Never show a private title or text on the public-facing wall. */
+internal fun LibraryState.resumable(synced: Boolean): Version? = if (!synced) null else versions.firstOrNull {
+    val work = it.work
+    work.general && work.previewUrl != null && it.workId == work.id && allows(work)
+}
+
 /** Home already lives inside ArtworkGrid's margin. Its rail begins directly above the first wall column. */
 @Composable
-internal fun HomeUses(uses: List<Facet>, open: (Facet, String) -> Unit, tool: () -> Unit, waiting: Boolean = false) {
+internal fun HomeUses(uses: List<Facet>, open: (Facet, String) -> Unit, tool: () -> Unit, waiting: Boolean = false,
+                      resume: Version? = null, onResume: (Version) -> Unit = {}) {
     val scale = LocalDensity.current.fontScale
     val state = rememberLazyListState()
+    LaunchedEffect(resume?.id) { if (resume != null && state.firstVisibleItemIndex <= 1) state.scrollToItem(0) }
     BoxWithConstraints(Modifier.fillMaxWidth().testTag("home-uses")) {
         val gap = GallerySpacing.gap
         val minimum = if (scale >= 1.5f) 154.dp else 96.dp
@@ -45,6 +54,10 @@ internal fun HomeUses(uses: List<Facet>, open: (Facet, String) -> Unit, tool: ()
         val aspect = if (scale >= 1.5f) 1.3f else 1.5f
         LazyRow(Modifier.fillMaxWidth(), state = state, flingBehavior = rememberSnapFlingBehavior(state, SnapPosition.Start),
             horizontalArrangement = Arrangement.spacedBy(gap)) {
+            if (resume != null) item(key = "resume") {
+                val label = stringResource(R.string.guide_resume)
+                UseTile(label, Facet("resume", label, 1, resume.work.previewUrl), tile.testTag("resume"), aspect) { onResume(resume) }
+            }
             items(uses.take(9), key = Facet::id) { facet ->
                 val name = facetName(facet.id, facet.name)
                 UseTile(name, facet, tile.testTag("use-${facet.id}"), aspect) { open(facet, name) }

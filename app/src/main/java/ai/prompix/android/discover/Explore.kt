@@ -91,7 +91,8 @@ internal val LocalPageAgain = compositionLocalOf { 0 }
 
 @Composable
 fun Explore(repository: PrompixRepository, library: LibraryState, onOpen: (Work) -> Unit, onTheme: (String) -> Unit,
-            onOpened: () -> Unit = {}, onOpenVersion: (Work, String) -> Unit = { work, _ -> onOpen(work) }) {
+            onOpened: () -> Unit = {}, onHome: (Work) -> Unit = onOpen,
+            onOpenVersion: (Work, String) -> Unit = { work, _ -> onOpen(work) }) {
     val context = LocalContext.current
     val model: ExploreModel = viewModel(factory = remember(repository, context) { ExploreModel.factory(repository, context) })
     if (!model.opened) return
@@ -223,7 +224,8 @@ fun Explore(repository: PrompixRepository, library: LibraryState, onOpen: (Work)
                                     route.substringBefore('/') in listOf("facet", "model", "creator") -> {
                                         NamedWall(model, repository, library, route, subject, title, ::back, ::open, { block -> action(block) })
                                     }
-                                    page.tab == "home" -> Home(model, repository, library, { navigate("settings", "", "") }, ::navigate, ::open, { block -> action(block) })
+                                    page.tab == "home" -> Home(model, repository, library, { navigate("settings", "", "") }, ::navigate, ::open, { block -> action(block) },
+                                        onHome, onOpenVersion)
                                     page.tab == "search" -> Search(model, repository, library, ::navigate, ::open, { block -> action(block) })
                                     else -> Saved(repository, library, ::navigate, { tab = "home" }, ::open, onOpenVersion, { block -> action(block) })
                                 }

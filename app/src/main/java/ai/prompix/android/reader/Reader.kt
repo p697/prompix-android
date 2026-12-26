@@ -97,14 +97,14 @@ internal class EarlyDetail(val revision: String?, val locale: String, val answer
 @Composable
 internal fun Reader(work: Work, repository: PrompixRepository, library: LibraryState, onBack: () -> Unit, onOpen: (Work) -> Unit,
            initialVersionId: String? = null, initialDetail: ReaderSnapshot? = null, onResolved: (ReaderSnapshot?) -> Unit = {},
-           early: () -> EarlyDetail? = { null }) {
-    key(work.id) { WorkReader(work, repository, library, onBack, onOpen, initialVersionId, initialDetail, onResolved, early) }
+           fromHome: Boolean = false, early: () -> EarlyDetail? = { null }) {
+    key(work.id) { WorkReader(work, repository, library, onBack, onOpen, initialVersionId, initialDetail, onResolved, fromHome, early) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryState, onBack: () -> Unit, onOpen: (Work) -> Unit, initialVersionId: String?,
-                       initialDetail: ReaderSnapshot?, onResolved: (ReaderSnapshot?) -> Unit, early: () -> EarlyDetail?) {
+                       initialDetail: ReaderSnapshot?, onResolved: (ReaderSnapshot?) -> Unit, fromHome: Boolean, early: () -> EarlyDetail?) {
     val context = LocalContext.current
     val activity = LocalActivity.current as? ComponentActivity
     val scope = rememberCoroutineScope()
@@ -198,7 +198,8 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
         selected?.template ?: if (selected == null) {
             val variables = media.variables.filter { it.key.isNotEmpty() && prompt.contains(it.key) }
                 .distinctBy(Variable::key).sortedBy { prompt.indexOf(it.key) }.take(16)
-            if (variables.isEmpty()) null else FilledTemplate(prompt, variables, emptyMap())
+            val fields = variables.ifEmpty { media.guide.edits }
+            if (fields.isEmpty()) null else FilledTemplate(prompt, fields, emptyMap())
         } else null
     }
     val script = remember(prompt, opening) { Script.of(prompt.ifEmpty { opening }) }
@@ -222,6 +223,7 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
         filterType = type; filterValue = value; filterTitle = title; sheet = "wall"
     }
     var writingNew by rememberSaveable { mutableStateOf(false) }
+    var quickField by rememberSaveable { mutableIntStateOf(-1) }
     var busy by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val failedMessage = stringResource(R.string.reader_save_failed)
@@ -235,18 +237,16 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
             finally { busy = false }
         }
     }
-    fun editor(new: Boolean) {
+    fun editor(new: Boolean, field: Int = -1) {
+        quickField = field
         writingNew = new
         editorId = if (new) null else selected?.id
         writeToken = UUID.randomUUID().toString()
         sheet = "editor"
     }
-    val reading = activePage() && ready && !loadFailure && sheet == null && !menu && !languagesOpen && !relatedOver
-    LaunchedEffect(work.id, reading) {
-        if (reading) {
-            delay(6_000)
-            LocalRecommendations.get(context).record(media, LocalAction.READ)
-        }
+    val reading = fromHome && selectedId == null && activePage() && ready && !loadFailure && sheet == null && !menu && !languagesOpen && !relatedOver
+    ReaderAttention(work.id, reading) { action ->
+        LocalRecommendations.get(context).record(if (action == LocalAction.OPENED) work else media, action)
     }
     // The buttons look and answer the same from the first frame. What needs the whole work is done as soon as it is here.
     var queued by remember { mutableStateOf<String?>(null) }
@@ -371,6 +371,7 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
                             } }
                         } else TextButton(onClick = { sheet = "version-actions" }) { PageText(stringResource(R.string.reader_manage)) }
                     }
+                    if (ready) MaterialRequirement(media.guide)
                     if (versions.isNotEmpty()) LazyRow(Modifier.pagePiece(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         item { FilterChip(selected == null, { selectedId = null }, { Text(stringResource(R.string.reader_original)) }) }
                         items(versions, key = { it.id }) { version ->
@@ -402,7 +403,9 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
                         else if (prompt.isEmpty() && opening.isEmpty())
                             ReaderPromptPlaceholder(if (contentLocale(appLocale).substringBefore('-') in listOf("zh", "ja", "ko")) Script.Han else Script.Latin)
                     } else {
-                        if (template != null)
+                        if (template != null && template.variables.all { it.role != null }) {
+                            if (selected != null || requestedDetailLocale == locale) EditPoints(template) { editor(false, it) }
+                        } else if (template != null)
                             OutlinedButton(onClick = { sheet = "blank" }, shape = RectangleShape, modifier = Modifier.pagePiece(grows = true)) { Text(stringResource(R.string.reader_fill)) }
                         val taggedFacets = metadata.facets.isNotEmpty()
                         val tags = if (taggedFacets) metadata.facets else media.tags.filter(String::isNotBlank).distinct().take(4)
@@ -453,7 +456,7 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
                     }
                 }
                 item("related") {
-                    RelatedWorks(media.id, relatedFeedQuery(media, metadata.facets, contentLocale(appLocale)), repo, library, { relatedOver = it }, onOpen)
+                    RelatedWorks(media.id, relatedFeedQuery(media, metadata.facets, contentLocale(appLocale)), repo, library, { relatedOver = it }, media, onOpen)
                 }
             }
         }
@@ -472,13 +475,19 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
         "editor" -> if (actual != null) {
             val target = versions.firstOrNull { it.id == editorId }
             val name = target?.name ?: stringResource(R.string.reader_version_number, versions.size + 1)
-            Writer(actual, repo, editorId, name, if (writingNew) prompt else target?.text ?: prompt, writeToken) { id ->
+            Writer(actual, repo, editorId, name, if (writingNew) prompt else target?.text ?: prompt, writeToken,
+                fields = template?.takeIf { quickField in it.variables.indices && it.variables.all { v -> v.role != null } },
+                focus = quickField) { id ->
                 if (id != null) selectedId = id
                 sheet = null
             }
         }
         "blank" -> if (actual != null && template != null) FillSheet(template, selected != null, busy, { sheet = null }) { next, name ->
-            change { selectedId = repo.saveFilledVersion(actual, selected?.id, name, next); sheet = null }
+            change {
+                selectedId = repo.saveFilledVersion(actual, selected?.id, name, next)
+                if (selected == null) LocalRecommendations.get(context).record(actual, LocalAction.VERSION)
+                sheet = null
+            }
         }
         "decks" -> if (actual != null) DeckSheet(actual, library, saved, busy, { sheet = null }, { change(it) }, repo)
         "version-actions" -> if (selected != null) ModalBottomSheet(onDismissRequest = { sheet = null }) {
@@ -602,4 +611,24 @@ private fun languageName(code: String): String {
     if (code == "original") return stringResource(R.string.reader_original)
     val locale = Locale.forLanguageTag(code)
     return locale.getDisplayName(locale).ifBlank { code }
+}
+
+
+/** Interruption cancels elapsed time. A visit can credit each signal at most once. */
+@Composable
+internal fun ReaderAttention(id: String, reading: Boolean, onAction: (LocalAction) -> Unit) {
+    val record by rememberUpdatedState(onAction)
+    var opened by rememberSaveable(id) { mutableStateOf(false) }
+    var read by rememberSaveable(id) { mutableStateOf(false) }
+    LaunchedEffect(id, reading) {
+        if (!reading || read) return@LaunchedEffect
+        if (opened) delay(6_000) else {
+            delay(800)
+            opened = true
+            record(LocalAction.OPENED)
+            delay(5_200)
+        }
+        read = true
+        record(LocalAction.READ)
+    }
 }

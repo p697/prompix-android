@@ -23,7 +23,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalDensity
@@ -40,9 +39,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
-import ai.prompix.android.data.LocalAction
 import ai.prompix.android.data.PrompixRepository
-import ai.prompix.android.discover.LocalRecommendations
 import ai.prompix.android.data.Work
 import ai.prompix.android.data.contentLocale
 import ai.prompix.android.discover.GalleryWallMemory
@@ -156,6 +153,7 @@ private class GallerySession(private val repository: PrompixRepository) : ViewMo
     val cards = mutableStateMapOf<String, Work>()
     val details = mutableStateMapOf<String, ReaderSnapshot>()
     val origins = mutableStateMapOf<String, String>()
+    val fromHome = mutableStateMapOf<String, Boolean>()
     private val early = HashMap<String, EarlyDetail>()
 
     /** Asks for a work before its page exists. The page takes the answer once and asks for itself from then on. */
@@ -186,7 +184,6 @@ private fun Gallery(repository: PrompixRepository, incoming: String?, hinge: and
     val session = viewModel<GallerySession> { GallerySession(repository) }
     val held = session.library.collectAsStateWithLifecycle()
     if (held.value == null) return
-    val learning = LocalRecommendations.get(LocalContext.current)
     val cards = session.cards
     val origins = session.origins
     val wallMemory = rememberSaveable(saver = GalleryWallMemory.Saver) { GalleryWallMemory() }
@@ -196,13 +193,13 @@ private fun Gallery(repository: PrompixRepository, incoming: String?, hinge: and
             if (stack.size > 1) stack = ArrayList(stack.dropLast(1))
         }
     }
-    fun open(work: Work, from: String, version: String? = null) {
+    fun open(work: Work, from: String, version: String? = null, home: Boolean = false) {
         val route = if (version == null) "work/" + work.id else "work/" + work.id + "/" + version
         // Two fingers may come down on two cards at once. Only the page on top opens another.
         if (route == stack.last() || desk.single && from != stack.last()) return
         if (cards[route]?.revision != work.revision) session.details.remove(route)
         cards[route] = work
-        if (version == null && work.revision.isNotBlank()) learning.record(work, LocalAction.OPENED)
+        session.fromHome[route] = home && version == null && work.revision.isNotBlank()
         if (version == null) session.askEarly(route, work)
         val anchored = anchor.matches(from, work.id)
         if (anchored) origins[route] = from else origins.remove(route)
@@ -220,6 +217,7 @@ private fun Gallery(repository: PrompixRepository, incoming: String?, hinge: and
         if (incoming != null) {
             if (stack.last() != incoming) {
                 origins.remove(incoming)
+                session.fromHome.remove(incoming)
                 desk.open(incoming, null)
                 stack = ArrayList(stack.filter { it != incoming } + incoming)
             }
@@ -269,6 +267,7 @@ private fun Gallery(repository: PrompixRepository, incoming: String?, hinge: and
                             if (route !in stack) {
                                 cards.remove(route)
                                 session.details.remove(route)
+                                session.fromHome.remove(route)
                                 session.dropEarly(route)
                                 desk.forget(route)
                                 origins.remove(route)?.let { from ->
@@ -296,7 +295,8 @@ private fun Gallery(repository: PrompixRepository, incoming: String?, hinge: and
                         val foot = if (wide) 0.dp else WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                         CompositionLocalProvider(LocalPageFoot provides foot) { Box(Modifier.fillMaxSize().then(bounds)) {
                             when {
-                                route == "gallery" -> Explore(repository, library, { open(it, route) }, onTheme, onOpened) { work, version ->
+                                route == "gallery" -> Explore(repository, library, { open(it, route) }, onTheme, onOpened,
+                                    onHome = { open(it, route, home = true) }) { work, version ->
                                     open(work, route, version)
                                 }
                                 route.startsWith("daily/") -> DailyIssueScreen(repository, library, route.substringAfter('/'),
@@ -305,7 +305,7 @@ private fun Gallery(repository: PrompixRepository, incoming: String?, hinge: and
                                     val id = route.substringAfter('/').substringBefore('/')
                                     Reader(cards[route] ?: Work(id = id), repository, library, ::back,
                                         { open(it, route) }, initialVersionId = route.split('/').getOrNull(2),
-                                        initialDetail = session.details[route],
+                                        initialDetail = session.details[route], fromHome = session.fromHome[route] == true,
                                         onResolved = { snapshot ->
                                             if (snapshot == null) session.details.remove(route)
                                             else if (route in stack) session.details[route] = snapshot

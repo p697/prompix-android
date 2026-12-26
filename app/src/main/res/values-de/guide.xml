@@ -1,0 +1,26 @@
+<resources>
+    <string name="guide_matched">Ergebnisse für „%1$s“</string>
+    <string name="guide_exact">Nur exakte Treffer</string>
+    <string name="guide_resume">Fortsetzen</string>
+    <string name="guide_required">Benötigt · %1$s</string>
+    <string name="guide_optional">Optional · %1$s</string>
+    <string name="guide_face">Porträtfoto</string>
+    <string name="guide_product">Produktbild</string>
+    <string name="guide_reference">Referenzbild</string>
+    <string name="guide_frame">Referenzframe</string>
+    <string name="guide_video">Referenzvideo</string>
+    <string name="guide_logo">Logo</string>
+    <string name="guide_other">Vorlage</string>
+    <string name="guide_subject">Motiv</string>
+    <string name="guide_scene">Szene</string>
+    <string name="guide_background">Hintergrund</string>
+    <string name="guide_color">Farben</string>
+    <string name="guide_style">Stil</string>
+    <string name="guide_light">Licht</string>
+    <string name="guide_weather">Wetter</string>
+    <string name="guide_time">Tageszeit</string>
+    <string name="guide_edit">%1$s ändern</string>
+    <string name="guide_same_style">Gleicher Stil</string>
+    <string name="guide_same_subject">Gleiches Motiv</string>
+    <string name="guide_same_technique">Gleiche Technik</string>
+</resources>

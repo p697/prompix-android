@@ -141,7 +141,10 @@ internal val sortLabels = linkedMapOf("recommended" to R.string.discover_recomme
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun Home(model: ExploreModel, repository: PrompixRepository, library: LibraryState, settings: () -> Unit,
-                  navigate: Navigate, onOpen: (Work) -> Unit, action: Action) {
+                  navigate: Navigate, onOpen: (Work) -> Unit, action: Action,
+                  onHome: (Work) -> Unit, onOpenVersion: (Work, String) -> Unit) {
+    val synced by repository.removalsReady.collectAsState()
+    val resume = remember(synced, library) { library.resumable(synced) }
     var kind by rememberSaveable { mutableStateOf("") }
     val holder = rememberSaveableStateHolder()
     val kinds = kindLabels.keys.toList()
@@ -220,7 +223,8 @@ internal fun Home(model: ExploreModel, repository: PrompixRepository, library: L
                 if (kind.isEmpty() && family.isEmpty() && sort == "recommended" && shown.tools) {
                     Spacer(Modifier.height(4.dp))
                     HomeUses(shown.uses, { facet, name -> navigate("facet/$kind", facet.id, name) },
-                        { action { context.visit("image-to-prompt") } }, waiting = !directoryFinished && shown.uses.isEmpty())
+                        { action { context.visit("image-to-prompt") } }, waiting = !directoryFinished && shown.uses.isEmpty(),
+                        resume = resume, onResume = { onOpenVersion(it.work, it.id) })
                 }
             }
         }
@@ -231,7 +235,8 @@ internal fun Home(model: ExploreModel, repository: PrompixRepository, library: L
                 wallPlaceholders()
             }
         } else key(query) {
-            RemoteWall(model, repository, query, library, onOpen, action, onRefresh = ::refreshAll, renewing = renewing,
+            RemoteWall(model, repository, query, library, if (model.isHome(query) && family.isEmpty()) onHome else onOpen,
+                action, onRefresh = ::refreshAll, renewing = renewing,
                 extras = shown, headerReady = headerReady, lead = if (shown.issue == null && !issueAwaited) null else ({
                     IssueContactSheet(shown.issue, library) { shown.issue?.let { model.openedIssue = it; navigate("issue", it.date, issueLabel) } }
                 }), header = header)
@@ -314,7 +319,9 @@ internal fun Search(model: ExploreModel, repository: PrompixRepository, library:
                 val matchResult = resource(repository, committed, kind, library.hiddenCreators, retry, cache = model.creatorResults) {
                     repository.creators(q = committed, kind = kind.ifBlank { null }).items.take(6)
                 }
-                val workQuery = FeedQuery(kind = kind.ifBlank { null }, q = committed)
+                var exact by rememberSaveable(kind, committed) { mutableStateOf(false) }
+                val workQuery = FeedQuery(kind = kind.ifBlank { null }, q = committed, recoverTopic = !exact)
+                val topic = model.displayedWall(workQuery).matchedTopic
                 val pendingOrigin = LocalGalleryWallMemory.current?.restored
                 val checkpoint = remember(workQuery, pendingOrigin) { pendingOrigin?.takeIf { it.matches(workQuery) } }
                 val liveMatches = if (checkpoint?.creatorRow == false) emptyList() else matchResult.value.orEmpty()
@@ -327,6 +334,14 @@ internal fun Search(model: ExploreModel, repository: PrompixRepository, library:
                     onOpen(work)
                 }, action, extras = WallExtras.Search(matches),
                     headerReady = checkpoint?.creatorRow != true || matchResult.value != null || matchResult.failed, onRefresh = { retry++; model.fetch(workQuery, refresh = true) }) {
+                    if (topic != null) {
+                        Row(Modifier.fillMaxWidth().padding(start = GallerySpacing.page - GallerySpacing.wall),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text(stringResource(R.string.guide_matched, topic), Modifier.weight(1f),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                            TextButton(onClick = { exact = true }) { Text(stringResource(R.string.guide_exact)) }
+                        }
+                    }
                     if (matches.isNotEmpty()) {
                         Column {
                             SectionTitle(stringResource(R.string.discover_creators), inset = GallerySpacing.page - GallerySpacing.wall)

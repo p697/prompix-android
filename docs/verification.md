@@ -1,5 +1,11 @@
 # Android verification
 
+## Search and reuse
+
+[Guide tests](../app/src/test/java/ai/prompix/android/data/WorkGuideTest.kt) cover language boundaries, ambiguous phrases, template precedence, literal search and version visibility. [Related group tests](../app/src/test/java/ai/prompix/android/reader/RelatedGroupsTest.kt) check evidence and duplicates. [Reader attention](../app/src/androidTest/java/ai/prompix/android/reader/ReaderAttentionTest.kt) checks that interruptions cancel a glance and a visit earns each signal at most once. [Library tests](../app/src/androidTest/java/ai/prompix/android/data/OfflineLibraryTest.kt) cover offline search migration, interrupted removal sync and reopening edits after the language changes.
+
+On a dedicated emulator, search for a term with a suggested topic and switch to exact matches. Open a work with suggested phrases, switch languages, edit one phrase and return to the original. Relaunch and choose Continue. Verify that the same version opens, the original stayed intact and the shortcut does not disclose private text. Check a required input, an explicit template, and a related section with and without enough evidence for groups. Repeat with large text and a dark theme.
+
 ## Recommendation checks
 
 [InterestLearningTest](../app/src/test/java/ai/prompix/android/discover/InterestLearningTest.kt) exercises partial visibility, ambiguous pauses, expiry of individual actions, legacy history, rejection, family spacing and similar artwork. Its 500 deterministic synthetic sessions check ranking behaviour under controlled labels. Measuring reader satisfaction requires a separate study.

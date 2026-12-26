@@ -1,0 +1,26 @@
+<resources>
+    <string name="guide_matched">已顯示「%1$s」的結果</string>
+    <string name="guide_exact">只搜原詞</string>
+    <string name="guide_resume">接著做</string>
+    <string name="guide_required">先準備%1$s</string>
+    <string name="guide_optional">選用素材 · %1$s</string>
+    <string name="guide_face">人物照</string>
+    <string name="guide_product">商品圖</string>
+    <string name="guide_reference">參考圖</string>
+    <string name="guide_frame">參考影格</string>
+    <string name="guide_video">參考影片</string>
+    <string name="guide_logo">標誌圖</string>
+    <string name="guide_other">參考素材</string>
+    <string name="guide_subject">主體</string>
+    <string name="guide_scene">場景</string>
+    <string name="guide_background">背景</string>
+    <string name="guide_color">配色</string>
+    <string name="guide_style">畫風</string>
+    <string name="guide_light">光線</string>
+    <string name="guide_weather">天氣</string>
+    <string name="guide_time">時段</string>
+    <string name="guide_edit">改%1$s</string>
+    <string name="guide_same_style">同畫風</string>
+    <string name="guide_same_subject">同題材</string>
+    <string name="guide_same_technique">同手法</string>
+</resources>

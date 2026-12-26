@@ -25,6 +25,7 @@ data class FeedQuery(
     val mode: String? = null,
     val tag: String? = null,
     val model: String? = null,
+    val recoverTopic: Boolean = false,
 ) {
     internal fun parameters(): Map<String, String?> = mapOf(
         "kind" to kind, "q" to q.trim().replace(Regex("\\s+"), " ").ifEmpty { null },
@@ -32,13 +33,13 @@ data class FeedQuery(
         "like" to like, "seed" to seed, "interests" to interests.distinct().take(3).sorted().joinToString(",").ifEmpty { null },
         "locale" to locale, "collection" to collection, "mode" to mode, "model" to model, "tag" to tag,
         "supports" to "game", "limit" to "30",
-    )
+    ).let { values -> if (recoverTopic && q.isNotBlank()) values + ("recover" to "topic") else values }
 }
 
-data class Page<T>(val items: List<T>, val nextCursor: String?, val release: String, val offline: Boolean = false)
+data class Page<T>(val items: List<T>, val nextCursor: String?, val release: String, val offline: Boolean = false, val matchedTopic: String? = null)
 data class Creator(val id: String, val name: String, val avatarUrl: String? = null, val profileUrl: String? = null, val count: Int = 0,
     val previewUrl: String? = null, val previewWorkId: String? = null)
-data class Variable(val key: String, val label: String, val value: String)
+data class Variable(val key: String, val label: String, val value: String, val role: String? = null)
 /** One of the few colors the catalogue keeps for a picture, and how much of it that color takes. */
 data class PaletteColor(val hex: String, val weight: Double)
 data class Shot(val time: String, val text: String)
@@ -71,6 +72,8 @@ data class Work(
     val modelFamily: String? = null,
     val palette: List<PaletteColor> = emptyList(),
     val hints: WorkHints = WorkHints(),
+    val guide: WorkGuide = WorkGuide(),
+    val general: Boolean = false,
 ) {
     /** The hosted 480px cover preserves bandwidth and decode memory on a two-column wall. */
     val previewUrl: String?

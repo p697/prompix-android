@@ -30,6 +30,7 @@ import ai.prompix.android.data.LocalAction
 import ai.prompix.android.R
 import ai.prompix.android.data.PrompixRepository
 import ai.prompix.android.data.Work
+import ai.prompix.android.data.FilledTemplate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -39,6 +40,8 @@ internal class WriterModel(private val state: SavedStateHandle) : ViewModel() {
     var versionName by mutableStateOf("")
         private set
     private var saved = ""
+    var template by mutableStateOf<FilledTemplate?>(null)
+        private set
     private var job: Job? = null
     var session by mutableStateOf<String?>(null)
         private set
@@ -51,7 +54,7 @@ internal class WriterModel(private val state: SavedStateHandle) : ViewModel() {
     var failed by mutableStateOf(false)
         private set
 
-    suspend fun open(token: String, repo: PrompixRepository, item: Work, versionId: String?, name: String, initial: String) {
+    suspend fun open(token: String, repo: PrompixRepository, item: Work, versionId: String?, name: String, initial: String, fields: FilledTemplate? = null, quick: Boolean = false) {
         if (session == token) return
         job?.join()
         val restoredId = if (token == state.get<String>("session")) state.get<String>("id") ?: versionId else versionId
@@ -62,6 +65,10 @@ internal class WriterModel(private val state: SavedStateHandle) : ViewModel() {
         work = item
         repository = repo
         versionName = version?.name ?: name
+        // Freeze editor mode and text together. A late detail response must never turn a
+        // structured save into a full-text editor with a stale template behind it.
+        template = if (quick) (if (version == null) fields else version.template)
+            ?.takeIf { it.variables.all { field -> field.role != null } } else null
         saved = version?.text ?: initial
         text = saved
         failed = false
@@ -75,6 +82,7 @@ internal class WriterModel(private val state: SavedStateHandle) : ViewModel() {
         state.remove<String>("id")
         id = null
         work = null
+        template = null
         repository = null
         saved = ""
         text = ""
@@ -83,6 +91,15 @@ internal class WriterModel(private val state: SavedStateHandle) : ViewModel() {
     fun change(value: String) {
         text = value
         flush()
+    }
+
+    fun fill(key: String, input: String) {
+        val fields = template ?: return
+        val value = input.trim()
+        val values = if (value.isEmpty() || value == key) fields.values - key else fields.values + (key to value)
+        val updated = fields.copy(values = values)
+        template = updated
+        change(updated.render())
     }
 
     fun flush() {
@@ -96,7 +113,11 @@ internal class WriterModel(private val state: SavedStateHandle) : ViewModel() {
                 while (text != saved) {
                     val next = text
                     val existing = id
-                    if (existing == null) {
+                    val snapshot = template
+                    if (snapshot != null) {
+                        id = repo.saveFilledVersion(item, existing, versionName, snapshot)
+                        state["id"] = id
+                    } else if (existing == null) {
                         id = repo.createVersion(item, versionName, next)
                         state["id"] = id
                     } else repo.updateVersion(existing, next)
@@ -112,13 +133,13 @@ internal class WriterModel(private val state: SavedStateHandle) : ViewModel() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun Writer(work: Work, repo: PrompixRepository, versionId: String?, name: String, initial: String,
-                    session: String, onClose: (String?) -> Unit) {
+                    session: String, fields: FilledTemplate? = null, focus: Int = -1, onClose: (String?) -> Unit) {
     val writer = viewModel<WriterModel>(key = "active-writer") { WriterModel(createSavedStateHandle()) }
     var openFailed by remember(session) { mutableStateOf(false) }
     var attempt by remember(session) { mutableIntStateOf(0) }
     LaunchedEffect(session, attempt) {
         openFailed = false
-        try { writer.open(session, repo, work, versionId, name, initial) }
+        try { writer.open(session, repo, work, versionId, name, initial, fields, quick = focus >= 0) }
         catch (e: CancellationException) { throw e }
         catch (_: Exception) { openFailed = true }
     }
@@ -147,8 +168,11 @@ internal fun Writer(work: Work, repo: PrompixRepository, versionId: String?, nam
                     IconButton(onClick = ::close) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.reader_back)) }
                 }, actions = { TextButton(onClick = ::close) { Text(stringResource(R.string.reader_done)) } })
                 if (openFailed) TextButton(onClick = { attempt++ }) { Text(stringResource(R.string.reader_retry_load)) }
-                TextField(writer.text, writer::change,
-                    Modifier.widthIn(max = 680.dp).fillMaxWidth().weight(1f).padding(horizontal = 16.dp),
+                val area = Modifier.widthIn(max = 680.dp).fillMaxWidth().weight(1f).padding(horizontal = 16.dp)
+                val template = writer.template
+                if (writer.session != session) Spacer(area)
+                else if (template != null) QuickEditor(template, focus, writer, area)
+                else TextField(writer.text, writer::change, area,
                     shape = RectangleShape,
                     colors = TextFieldDefaults.colors(
                         focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,

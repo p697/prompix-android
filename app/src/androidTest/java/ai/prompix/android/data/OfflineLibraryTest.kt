@@ -2,7 +2,14 @@ package ai.prompix.android.data
 
 import android.content.Context
 import android.database.sqlite.SQLiteConstraintException
+import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import ai.prompix.android.reader.WriterModel
+import ai.prompix.android.discover.ExploreModel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.IOException
 import java.util.UUID
@@ -36,6 +43,8 @@ class OfflineLibraryTest {
     @Volatile private var omitPresentation = false
     @Volatile private var throttled = false
     @Volatile private var lastCreatorUrl: HttpUrl? = null
+    private val requests = java.util.concurrent.CopyOnWriteArrayList<HttpUrl>()
+    @Volatile private var expired = false
     private val transport = FeedTransport(OkHttpClient.Builder().retryOnConnectionFailure(false).addInterceptor { chain ->
         if (offline) throw IOException("No network")
         val request = chain.request()
@@ -48,9 +57,14 @@ class OfflineLibraryTest {
                 if (request.url.queryParameter("kind") != null && request.url.queryParameter("sort") == null) 400 else 200
             }
             "/v3/feed" -> {
-                item.put("revision", revision)
-                schema.put("release", "feed-" + revision).put("items", JSONArray().put(item)).put("nextCursor", "page-two")
-                200
+                item.put("revision", revision).put("presentation", "general")
+                requests += request.url
+                val cursor = request.url.queryParameter("cursor")
+                if (expired) item.put("id", "fresh") else if (cursor != null) item.put("id", "second")
+                if (!expired && request.url.queryParameter("recover") == "topic") schema.put("matchedTopic", "sky")
+                schema.put("release", "feed-" + revision).put("items", JSONArray().put(item))
+                    .put("nextCursor", if (cursor == null) "page-two" else "page-three")
+                if (expired && cursor != null) 400 else 200
             }
             "/v3/contents/" + workId -> {
                 if (!omitPresentation) item.put("presentation", if (restricted) "suggestive" else "general")
@@ -91,6 +105,87 @@ class OfflineLibraryTest {
         }
         repo.creators(sort = "count", kind = "image")
         assertEquals("count", requireNotNull(lastCreatorUrl).queryParameter("sort"))
+    }
+
+    @Test fun matchedTopicContinuesUnderTheSameFiltersAndExpiresBackToTheOriginalQuery() = runBlocking {
+        withContext(Dispatchers.Main) {
+            val query = FeedQuery(q = "sky prompts", kind = "image", tag = "ink", recoverTopic = true)
+            val model = ExploreModel(repo, context)
+            suspend fun fetch(append: Boolean = false) {
+                model.fetch(query, append = append)
+                withTimeout(5000) { while (model.displayedWall(query).loading) delay(16) }
+                assertFalse(model.displayedWall(query).failed)
+            }
+            fetch()
+            assertEquals("sky", model.displayedWall(query).matchedTopic)
+            fetch(append = true)
+            assertEquals(listOf(workId, "second"), model.displayedWall(query).items.map(Work::id))
+            expired = true
+            fetch(append = true)
+            assertNull(model.displayedWall(query).matchedTopic)
+            assertEquals(listOf("fresh"), model.displayedWall(query).items.map(Work::id))
+            assertEquals(listOf(query.q, "sky", "sky", query.q), requests.map { it.queryParameter("q") })
+            assertEquals(listOf("topic", null, null, "topic"), requests.map { it.queryParameter("recover") })
+            assertTrue(requests.all { it.queryParameter("kind") == "image" && it.queryParameter("tag") == "ink" })
+        }
+    }
+
+    @Test fun recoveryUsesAnOlderLiteralPageOfflineButNeverTheReverse() = runBlocking {
+        val literal = FeedQuery(q = "sky picture", kind = "image")
+        val flexible = literal.copy(recoverTopic = true)
+        repo.feed(literal)
+        offline = true
+        assertEquals(workId, repo.cachedFeed(flexible)?.items?.single()?.id)
+        assertTrue(repo.feed(flexible).offline)
+        assertNull(repo.feed(flexible).matchedTopic)
+        offline = false
+        assertEquals("sky", repo.feed(flexible).matchedTopic)
+        val second = flexible.copy(q = "sky prompt")
+        repo.feed(second)
+        offline = true
+        assertEquals("sky", repo.cachedFeed(flexible)?.matchedTopic)
+        assertEquals("sky", repo.feed(flexible).matchedTopic)
+        assertNull(repo.feed(literal).matchedTopic)
+        assertNull(repo.cachedFeed(second.copy(recoverTopic = false)))
+    }
+
+    @Test fun homeWaitsForEveryRemovalPageAndFailsClosedAfterAnInterruption() = runBlocking {
+        assertFalse(repo.removalsReady.value)
+        repo.syncRemovals()
+        assertTrue(repo.removalsReady.value)
+        offline = true
+        try {
+            repo.syncRemovals()
+            fail("The catalogue is offline")
+        } catch (_: IOException) {}
+        assertFalse(repo.removalsReady.value)
+        offline = false
+        removed = true
+        repo.syncRemovals()
+        assertTrue(repo.removalsReady.value)
+        assertTrue(workId in repo.library.first().removed)
+    }
+
+    @Test fun quickChangesCoalesceAndRestoreFromTheSavedLanguage() = runBlocking {
+        val work = repo.detail(workId)
+        val state = SavedStateHandle()
+        val fields = FilledTemplate(work.prompt, listOf(Variable("Original", "", "Original", "scene")), emptyMap())
+        withContext(Dispatchers.Main) {
+            val writer = WriterModel(state)
+            writer.open("edit", repo, work, null, "Draft", work.prompt, fields, quick = true)
+            writer.fill("Original", "First")
+            writer.fill("Original", "Final")
+            withTimeout(5000) { while (writer.saving) delay(16) }
+            assertFalse(writer.failed)
+            assertEquals("Final text", repo.library.first().versions.single().text)
+            val restored = WriterModel(state)
+            restored.open("edit", repo, work, null, "Draft", "Another language", null, quick = true)
+            assertEquals("Final", restored.template?.values?.get("Original"))
+            restored.fill("Original", "")
+            withTimeout(5000) { while (restored.saving) delay(16) }
+            assertEquals(work.prompt, repo.library.first().versions.single().text)
+            assertEquals(work.prompt, repo.cachedDetail(work.id, work.revision)?.prompt)
+        }
     }
 
     @Test fun filledFieldsSurviveReopeningAndFreeformEditingClearsThem() = runBlocking {
