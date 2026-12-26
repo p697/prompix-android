@@ -88,6 +88,27 @@ class StudioEditionTest {
         assertEquals(410, runCatching { repo.cachedDetail(removed) }.exceptionOrNull().let { (it as ContentUnavailable).status })
     }
 
+    @Test fun refinedRecommendationsCanUseACachedParentOfflineWithoutItsCursor() = runBlocking {
+        val card = repo.bundledHome(home).first().let { JSONObject(it.raw).put("revision", it.revision) }
+        val broad = home.copy(interests = listOf("illustration"), seed = "first")
+        val refined = home.copy(interests = listOf("anime"), seed = "second")
+        answer = { 200 to JSONObject().put("items", JSONArray().put(card)).put("release", "feed-" + "a".repeat(64))
+            .put("nextCursor", "parent") }
+        val page = repo.feed(broad)
+        assertEquals("parent", page.nextCursor)
+        answer = { throw IOException("Offline") }
+        assertEquals(page.items, repo.cachedFeed(refined)!!.items)
+        val recovered = repo.feed(refined)
+        assertTrue(recovered.offline)
+        assertNull(recovered.nextCursor)
+        assertEquals(page.items, recovered.items)
+        assertNull(repo.cachedFeed(refined.copy(interests = listOf("landscape"))))
+        assertNull(repo.cachedFeed(refined.copy(q = "word")))
+        assertTrue(runCatching { repo.feed(refined, "second-page") }.isFailure)
+        repo.dismiss(page.items.first().id, true)
+        assertTrue(repo.feed(refined).items.isEmpty())
+    }
+
     @Test fun theNextVisitOpensWithThePageThatWasSetAsideUntilAnotherIsReady() = runBlocking {
         val card = repo.bundledHome(home).first().let { JSONObject(it.raw).put("revision", it.revision) }
         fun page(release: String) = JSONObject().put("items", JSONArray().put(JSONObject(card.toString()))).put("release", release).put("nextCursor", "next")

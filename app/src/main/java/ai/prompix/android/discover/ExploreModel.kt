@@ -23,7 +23,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.json.JSONArray
@@ -138,12 +137,18 @@ internal class ExploreModel(
     suspend fun renew(key: String, query: FeedQuery) {
         val fresh = UUID.randomUUID().toString().replace("-", "")
         val chosen = interests
+        val current = generation
+        fun retired() = query.sort == "recommended" && (current != generation || chosen != interests)
         val topics = if (query.sort == "recommended") newSessionTopics(chosen) else query.interests
+        if (retired()) return
         val next = query.copy(seed = fresh, interests = topics)
         fetch(next)
-        val wall = snapshotFlow { walls[next] }.filterNotNull().first { !it.loading }
+        // A reset can remove the entire session while a request or image warm-up is pending.
+        val wall = snapshotFlow { walls[next] }.first { it == null || !it.loading } ?: return
+        if (retired()) return
         if (!wall.ready || wall.failed || wall.offline || wall.bundled) throw IOException("The wall could not be renewed")
         withTimeoutOrNull(900) { warm(wall.items) }
+        if (retired()) return
         if (query.sort == "recommended") prepared = chosen to topics
         sessions[key] = fresh
     }
@@ -329,7 +334,7 @@ internal class ExploreModel(
         val window = wall.window ?: return
         if (window.revision == revision || walls[query] !== wall || !idle()) return
         val start = window.through.coerceAtMost(wall.items.size)
-        val end = minOf(start + 60, wall.items.size)
+        val end = minOf(start + 144, wall.items.size)
         val before = wall.items.subList(0, start)
         val unseen = wall.items.subList(start, end)
         val ranked = recommendations.ranked(unseen, interests, before)
@@ -341,10 +346,8 @@ internal class ExploreModel(
         returning?.takeIf { it.query == query }?.let { returning = it.copy(wall = next) }
     }
 
-    suspend fun newSessionTopics(chosen: Set<String> = interests): List<String> {
-        val learned = if (learning) recommendations.suggestedTopics() else emptyList()
-        return (chosen.sorted() + learned).distinct().take(3).sorted()
-    }
+    suspend fun newSessionTopics(chosen: Set<String> = interests): List<String> =
+        recommendations.suggestedTopics(chosen)
 
     /** The issue the visitor opened from the home page, so that its page begins with it. */
     var openedIssue: Issue? = null
@@ -354,11 +357,13 @@ internal class ExploreModel(
 
     /** Asks for the gallery these interests will open with, while the visitor is still choosing them. */
     suspend fun prepareHome(chosen: Set<String>) {
+        val current = generation
         val topics = prepared?.takeIf { it.first == chosen }?.second ?: newSessionTopics(chosen)
+        if (current != generation) return
         prepared = chosen to topics
         val query = FeedQuery(sort = "recommended", interests = topics, seed = session(HOME_SESSION))
         fetch(query)
-        val wall = snapshotFlow { walls[query] }.filterNotNull().first { it.ready || it.failed }
+        val wall = snapshotFlow { walls[query] }.first { it == null || it.ready || it.failed } ?: return
         if (!wall.bundled) warm(wall.items)
     }
 
@@ -369,8 +374,9 @@ internal class ExploreModel(
         if (!opened) viewModelScope.launch {
             try {
                 val works = repository.aside(generation = generation)?.let { (query, page) ->
-                    if (page.items.size < 8 || HOME_SESSION in sessions || !query.interests.containsAll(interests.sorted().take(3)) ||
-                        !learning && query.interests != interests.sorted().take(3)) return@let null
+                    // A narrowed topic can occupy a chosen slot. Reuse only the whole matching request,
+                    // including its original seed and cursor. Later actions may have changed the next visit.
+                    if (page.items.size < 8 || query.interests != newSessionTopics() || HOME_SESSION in sessions) return@let null
                     sessions[HOME_SESSION] = query.seed!!
                     prepared = interests to query.interests
                     order.add(query)
@@ -414,12 +420,15 @@ internal class ExploreModel(
 
     /** Asks for the pictures and the videos while the first page is being looked at, so that a change of kind finds them there. */
     suspend fun lookAhead() {
-        val topics = preparedTopics() ?: newSessionTopics()
+        val current = generation
+        val chosen = interests
+        val topics = preparedTopics() ?: newSessionTopics(chosen)
         for (kind in listOf("image", "video")) {
+            if (current != generation || chosen != interests) return
             val query = FeedQuery(kind = kind, sort = "recommended", interests = topics, seed = session("$kind/recommended/"))
             fetch(query)
-            val wall = snapshotFlow { walls[query] }.first { it == null || !it.loading }
-            if (wall?.ready == true && !wall.bundled) warmCovers(wall.items.mapNotNull(Work::previewUrl).take(6))
+            val wall = snapshotFlow { walls[query] }.first { it == null || !it.loading } ?: return
+            if (wall.ready && !wall.bundled) warmCovers(wall.items.mapNotNull(Work::previewUrl).take(6))
         }
     }
 
@@ -430,8 +439,11 @@ internal class ExploreModel(
         val current = generation
         if (aside == chosen) return
         try {
-            repository.setAside(FeedQuery(sort = "recommended", interests = newSessionTopics(chosen),
+            val topics = newSessionTopics(chosen)
+            if (current != generation || chosen != interests) return
+            repository.setAside(FeedQuery(sort = "recommended", interests = topics,
                 seed = UUID.randomUUID().toString().replace("-", "")), current) { works ->
+                if (current != generation || chosen != interests) throw CancellationException()
                 val loader = SingletonImageLoader.get(appContext)
                 recommendations.ranked(works, chosen).mapNotNull(Work::previewUrl).take(10).forEach { url ->
                     loader.execute(ImageRequest.Builder(appContext).data(url).memoryCachePolicy(CachePolicy.DISABLED)

@@ -44,7 +44,7 @@ class PrompixRepository internal constructor(
         val url = transport.url("feed", parameters + ("cursor" to cursor))
         // Persist only the opening page. Seeds are private to one browsing session.
         val cacheKey = transport.url("feed", parameters - "seed").toString()
-        val (body, offline) = fetchPage("feed", url, cacheKey, cursor, query.exactFallback())
+        val (body, offline) = fetchPage("feed", url, cacheKey, cursor, query.pageFallback())
         val page = readPage(body, release, cursor, { decodeCard(it, query.locale) }, Work::id)
         // A fresh public list can restore a work whose presentation changed back to general.
         if (!offline && cursor == null) {
@@ -69,7 +69,7 @@ class PrompixRepository internal constructor(
     suspend fun cachedFeed(query: FeedQuery): Page<Work>? = readContent {
         val key = transport.url("feed", query.parameters() - "seed").toString()
         database.read {
-            val body = cachedPage(key, query.exactFallback())?.let(::JSONObject) ?: return@read null
+            val body = cachedPage(key, query.pageFallback())?.let(::JSONObject) ?: return@read null
             val page = readPage(body, null, null, { decodeCard(it, query.locale) }, Work::id)
             page.copy(matchedTopic = if (query.recoverTopic) body.recoveredTopic() else null,
                 items = visibleWorks(page.items, hideCreators = query.creator == null, hideDismissed = query.sort == "recommended" || query.like != null).map(studio::localImage), nextCursor = null, offline = true)
@@ -107,9 +107,16 @@ class PrompixRepository internal constructor(
     suspend fun bundledHome(query: FeedQuery): List<Work> = if (!studio.eligible(query)) emptyList()
         else readContent { database.read { studio.home(this, query.locale) } }
 
-    // Older installations cached literal searches. A literal-only request must never use a broadened page.
-    private fun FeedQuery.exactFallback(): String? = if (!recoverTopic) null
-        else transport.url("feed", parameters() - "seed" - "recover").toString()
+    // Reuse a previously cached parent page if a new direction is unavailable offline.
+    // The fallback never supplies a cursor or triggers another network request.
+    private fun FeedQuery.pageFallback(): String? = when {
+        recoverTopic -> transport.url("feed", parameters() - "seed" - "recover").toString()
+        sort == "recommended" && q.isBlank() && interests.any(visualParents::containsKey) -> {
+            val broad = copy(interests = interests.map { visualParents[it] ?: it })
+            transport.url("feed", broad.parameters() - "seed").toString()
+        }
+        else -> null
+    }
 
     private fun SQLiteDatabase.cachedPage(key: String, fallback: String?) =
         one("SELECT data FROM cache WHERE key=?", key) ?: fallback?.let { one("SELECT data FROM cache WHERE key=?", it) }

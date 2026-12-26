@@ -8,6 +8,16 @@ On a dedicated emulator, search for a term with a suggested topic and switch to 
 
 ## Recommendation checks
 
+[Visual preferences](../app/src/test/java/ai/prompix/android/discover/VisualPreferencesTest.kt) checks old card and preference formats, allowed request topics, competing interests, active evidence, dismissals, recent repeats and bounded selection. To compare five synthetic directions locally, run the following from the checkout. On shared development machines, use the same resource admission as for other Gradle tests.
+
+```sh
+./gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest --tests '*VisualPreferencesTest'
+```
+
+The paired test holds candidate order and all other evidence constant for each of 500 sessions. It toggles direction evidence in the history and prints top-eight match totals in the test output. This isolates the local scoring change. It cannot estimate the effect of different server candidates or reader satisfaction. No reader sessions are collected.
+
+On a dedicated emulator, try two different works with the same clear style, then refresh the recommended wall. Confirm the original selection remains checked in Settings, the next page continues the same session and disabling learning restores the selected categories for new requests. The instrumentation suite also checks that an older parent page can open offline without its original cursor.
+
 [InterestLearningTest](../app/src/test/java/ai/prompix/android/discover/InterestLearningTest.kt) exercises partial visibility, ambiguous pauses, expiry of individual actions, legacy history, rejection, family spacing and similar artwork. Its 500 deterministic synthetic sessions check ranking behaviour under controlled labels. Measuring reader satisfaction requires a separate study.
 
 [RecommendationMemoryTest](../app/src/androidTest/java/ai/prompix/android/data/RecommendationMemoryTest.kt) uses isolated preferences. It reopens saved signals, checks that private text stays out, verifies disabling, restoring and clearing, and changes an unseen suffix while preserving the prefix and cursor. [StudioEditionTest](../app/src/androidTest/java/ai/prompix/android/data/StudioEditionTest.kt) verifies that a prepared page cannot survive a learning reset.

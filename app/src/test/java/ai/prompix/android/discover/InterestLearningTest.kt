@@ -37,7 +37,7 @@ class InterestLearningTest {
         val renewed = InterestSignal.decode(stored)!!.current(now + signalDay)!!
         assertEquals(mapOf(LocalAction.SEEN to now), renewed.events)
         assertEquals(original.hints, renewed.hints)
-        assertTrue(interestWeights(listOf(renewed), now + signalDay).isEmpty())
+        assertTrue(SessionTopics(listOf(renewed), now + signalDay).weights.isEmpty())
         assertNull(renewed.current(now + 90 * signalDay))
     }
 
@@ -48,7 +48,7 @@ class InterestLearningTest {
         assertEquals(setOf("portrait"), saved.topics)
         val opened = saved.withAction(work, LocalAction.OPENED, now)
         val dismissed = opened.withAction(work, LocalAction.DISMISSED, now)
-        assertTrue(interestWeights(listOf(dismissed), now).getValue("portrait") < 0)
+        assertTrue(SessionTopics(listOf(dismissed), now).weights.getValue("portrait") < 0)
         assertEquals(opened, dismissed.withAction(work, LocalAction.RESTORED, now))
         val unsaved = opened.withAction(work, LocalAction.UNSAVED, now)
         assertEquals(mapOf(LocalAction.OPENED to now), unsaved.events)

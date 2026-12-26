@@ -10,6 +10,7 @@ data class WorkHints(
     val family: String? = null,
     val visual: String? = null,
     val fromCard: Boolean = false,
+    val cues: Set<String> = emptySet(),
 )
 
 private val token = Regex("[a-z0-9-]{1,48}")
@@ -18,6 +19,21 @@ private val contextTag = Regex("(form|visible|kind|mode|inputType|inputNeed):[a-
 private val familyCode = Regex("[0-9a-f]{20}")
 private val coverCode = Regex("[A-Za-z0-9_-]{86}")
 private val people = setOf("subject:woman", "subject:man", "subject:couple", "subject:family", "subject:child")
+
+private val visualVocabulary = setOf(
+    "direction:portrait", "direction:illustration", "direction:anime", "direction:cartoon", "direction:landscape",
+    "look:cinematic", "look:editorial", "look:candid", "look:retro", "look:dreamy", "look:surreal", "look:fantasy",
+    "look:science-fiction", "look:miniature", "look:render", "look:minimal", "look:dark", "look:luxury", "look:cute",
+    "look:playful", "look:pixel", "look:street", "look:portrait-studio", "look:portrait-fashion",
+    "texture:film", "texture:watercolor", "texture:paint", "texture:drawing", "texture:clay", "texture:paper",
+    "texture:print", "texture:oil", "texture:ink", "texture:pencil", "texture:glass", "texture:cel",
+    "light:golden", "light:flash", "light:studio", "light:dramatic", "light:back", "light:side", "light:silhouette", "light:neon",
+    "layout:open", "layout:overlay", "layout:split", "layout:flat", "layout:isometric", "layout:depth", "layout:cutaway",
+    "layout:macro", "layout:tilt-shift", "layout:overhead", "layout:collage", "layout:type", "layout:panorama",
+    "layout:symmetry", "layout:grid", "layout:close",
+    "palette:mono", "palette:limited", "palette:light", "palette:dark", "palette:warm", "palette:cool",
+    "palette:muted", "palette:vivid",
+)
 
 internal fun readHints(item: JSONObject, stored: Boolean = false): WorkHints {
     val fields = if (stored) item else item.optJSONObject("taste")
@@ -43,7 +59,14 @@ internal fun readHints(item: JSONObject, stored: Boolean = false): WorkHints {
         for (name in listOf("form", "inputType", "inputNeed")) accept(name, fields?.string(name))
         fields?.strings("visible")?.take(3)?.forEach { accept("visible", it) }
     }
+    // Respect an explicit correction. Only an absent field allows the legacy style fallback.
+    val cues = if (fields?.has("cues") == true) {
+        fields.strings("cues").asSequence().filter(visualVocabulary::contains).distinct().take(10).toSet()
+    } else {
+        val style = primary.singleOrNull { it == "style:anime" || it == "style:cartoon" }
+        if (style == null) emptySet() else setOf("direction:" + style.substringAfter(':'))
+    }
     return WorkHints(primary, words("secondary") - primary, context,
         fields?.string("family")?.takeIf(familyCode::matches), fields?.string("visual")?.takeIf(coverCode::matches),
-        if (stored) item.optBoolean("card") else fields != null)
+        if (stored) item.optBoolean("card") else fields != null, cues)
 }

@@ -3,11 +3,22 @@ package ai.prompix.android.data
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.compose.runtime.snapshots.Snapshot
 import ai.prompix.android.discover.ExploreModel
 import ai.prompix.android.discover.LocalRecommendations
 import ai.prompix.android.discover.RecommendationWindow
 import ai.prompix.android.discover.Wall
+import java.io.IOException
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import okhttp3.OkHttpClient
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.*
@@ -70,6 +81,65 @@ class RecommendationMemoryTest {
         model.clearLearning()
         assertTrue(recommendations.suggestedTopics().isEmpty())
         assertNotEquals(query.seed, model.session("/recommended/"))
+    }
+
+    @Test fun aNewSessionRefinesLegacyHistoryUntilLearningIsDisabledOrCleared() = runBlocking {
+        val storage = context.getSharedPreferences("local-recommendations", Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        val legacy = """{"topics":["illustration"],"primary":["style:anime"],"events":{"OPENED":$now},"card":true}"""
+        storage.edit().putString("older", legacy).putString("recent", legacy).apply()
+        val recommendations = LocalRecommendations(context)
+        val model = ExploreModel(PrompixRepository(context), context, recommendations)
+        val chosen = setOf("illustration", "portrait", "product")
+        assertEquals(listOf("anime", "portrait", "product"), model.newSessionTopics(chosen))
+        val seed = model.session("/recommended/")
+        model.setLearningEnabled(false)
+        assertEquals(chosen.sorted(), model.newSessionTopics(chosen))
+        assertNotEquals(seed, model.session("/recommended/"))
+        model.setLearningEnabled(true)
+        assertEquals(listOf("anime", "portrait", "product"), model.newSessionTopics(chosen))
+        model.clearLearning()
+        assertEquals(chosen.sorted(), model.newSessionTopics(chosen))
+    }
+
+    @Test fun resettingDuringARefreshOrLookAheadRetiresTheWholeRequest() = runBlocking {
+        for (refresh in listOf(true, false)) {
+            val received = CompletableDeferred<String?>()
+            val resume = CountDownLatch(1)
+            val attempts = AtomicInteger()
+            val client = OkHttpClient.Builder().addInterceptor { chain ->
+                attempts.incrementAndGet()
+                received.complete(chain.request().url.queryParameter("interests"))
+                resume.await(8, TimeUnit.SECONDS)
+                throw IOException("Offline")
+            }.build()
+            val name = namespace + "feed-$refresh"
+            val db = LibraryDatabase(host, name)
+            try {
+                val recommendations = LocalRecommendations(context)
+                val model = ExploreModel(PrompixRepository(context, db, FeedTransport(client)), context, recommendations)
+                recommendations.record(sample.copy(hints = WorkHints(cues = setOf("direction:landscape"))), LocalAction.SAVED)
+                val pending = async(Dispatchers.Main) {
+                    if (refresh) model.renew("/recommended/", FeedQuery(sort = "recommended"))
+                    else model.lookAhead()
+                }
+                assertEquals("landscape", withTimeout(8_000) { received.await() })
+                withContext(Dispatchers.Main) {
+                    if (refresh) model.clearLearning() else model.setLearningEnabled(false)
+                    Snapshot.sendApplyNotifications()
+                }
+                resume.countDown()
+                withTimeout(5_000) { pending.await() }
+                assertEquals(1, attempts.get())
+                assertNull(model.preparedTopics())
+                assertTrue(model.walls.isEmpty())
+                assertTrue(recommendations.suggestedTopics().isEmpty())
+            } finally {
+                resume.countDown()
+                db.close()
+                host.deleteDatabase(name)
+            }
+        }
     }
 
     @Test fun disablingSkipsNewSignalsAndRestoringRemovesOnlyTheRejection() = runBlocking {
