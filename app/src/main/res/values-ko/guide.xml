@@ -1,0 +1,26 @@
+<resources>
+    <string name="guide_matched">‘%1$s’ 검색 결과</string>
+    <string name="guide_exact">원래 단어로 검색</string>
+    <string name="guide_resume">이어 만들기</string>
+    <string name="guide_required">필요한 자료 · %1$s</string>
+    <string name="guide_optional">선택 자료 · %1$s</string>
+    <string name="guide_face">인물 사진</string>
+    <string name="guide_product">제품 이미지</string>
+    <string name="guide_reference">참고 이미지</string>
+    <string name="guide_frame">참고 프레임</string>
+    <string name="guide_video">참고 동영상</string>
+    <string name="guide_logo">로고</string>
+    <string name="guide_other">참고 자료</string>
+    <string name="guide_subject">피사체</string>
+    <string name="guide_scene">장면</string>
+    <string name="guide_background">배경</string>
+    <string name="guide_color">색상</string>
+    <string name="guide_style">화풍</string>
+    <string name="guide_light">조명</string>
+    <string name="guide_weather">날씨</string>
+    <string name="guide_time">시간대</string>
+    <string name="guide_edit">%1$s 변경</string>
+    <string name="guide_same_style">같은 화풍</string>
+    <string name="guide_same_subject">같은 소재</string>
+    <string name="guide_same_technique">같은 기법</string>
+</resources>

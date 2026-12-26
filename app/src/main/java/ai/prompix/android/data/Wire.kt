@@ -100,6 +100,7 @@ internal fun decodeWork(item: JSONObject, revision: String, locale: String, path
         },
         raw = item.toString(), locale = if (original.isNotEmpty() && translation?.string("prompt") == null) "original" else locale,
         topics = item.strings("topics"), palette = item.palette(), hints = readHints(item),
+        guide = readGuide(item, translation, translated ?: original), general = item.string("presentation") == "general",
     )
 }
 

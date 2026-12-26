@@ -40,7 +40,8 @@ internal data class Wall(
     val offline: Boolean = false,
     val refreshing: Boolean = false,
     val bundled: Boolean = false,
-    val window: RecommendationWindow? = null
+    val window: RecommendationWindow? = null,
+    val matchedTopic: String? = null
 ) {
     /** These works are kept ones and no others are on their way. */
     val kept: Boolean get() = (offline || bundled) && !loading
@@ -167,7 +168,7 @@ internal class ExploreModel(
                     suspend fun showCached() {
                         val display = checkpoint?.ordered(cached!!.items) ?:
                             if (query.sort == "recommended") recommendations.ranked(cached!!.items, interests) else cached!!.items
-                        walls[query] = Wall(display, release = cached!!.release, loading = true, ready = true, offline = true)
+                        walls[query] = Wall(display, release = cached!!.release, matchedTopic = cached.matchedTopic, loading = true, ready = true, offline = true)
                     }
                     // A list in a fixed order hardly changes when the answer comes. One that is mixed anew does as a whole.
                     val stays = checkpoint != null || query.seed == null
@@ -185,15 +186,19 @@ internal class ExploreModel(
                         if (works.isNotEmpty() && checkpoint.complete(works)) walls[query] = Wall(works, loading = true, ready = true, bundled = true)
                     }
                 }
+                val cursor = old.cursor.takeIf { append }
+                var continued = append
                 var page = try {
-                    repository.feed(query, if (append) old.cursor else null, if (append) old.release else null)
+                    repository.feed(query.forPage(cursor, old.matchedTopic), cursor, if (append) old.release else null)
                 } catch (expired: SnapshotExpired) {
                     if (!append) throw expired
                     // The list has been made anew since. What is on the wall stays, and the new one goes on below it.
+                    continued = false
                     repository.feed(query)
                 }
+                val topic = if (continued) old.matchedTopic else page.matchedTopic
                 if (checkpoint != null && !append)
-                    page = checkpoint.restorePages(page) { cursor, release -> repository.feed(query, cursor, release) }
+                    page = checkpoint.restorePages(page) { next, release -> repository.feed(query.forPage(next, topic), next, release) }
                 standIn?.cancel()
                 val window = if (query.sort != "recommended") null else
                     (if (append) old.window else null) ?: RecommendationWindow(recommendations.changes.value)
@@ -214,9 +219,9 @@ internal class ExploreModel(
                         }
                     }
                 }
-                val items = if (append) (old.items + display).distinctBy(Work::id) else display
+                val items = if (append && topic == old.matchedTopic) (old.items + display).distinctBy(Work::id) else display
                 walls[query] = Wall(items, page.nextCursor?.takeUnless { append && it == old.cursor }, page.release,
-                    ready = true, offline = page.offline, window = window)
+                    ready = true, offline = page.offline, window = window, matchedTopic = topic)
             } catch (e: CancellationException) {
                 throw e
             } catch (error: Exception) {

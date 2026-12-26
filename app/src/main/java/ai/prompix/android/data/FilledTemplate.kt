@@ -17,7 +17,7 @@ data class FilledTemplate(val source: String, val variables: List<Variable>, val
 
     internal fun encode(): String {
         val fields = JSONArray()
-        for (item in variables) fields.put(JSONObject().put("key", item.key).put("label", item.label).put("example", item.value))
+        for (item in variables) fields.put(JSONObject().put("key", item.key).put("label", item.label).put("example", item.value).put("role", item.role))
         return JSONObject().put("source", source).put("fields", fields).put("values", JSONObject(values)).toString()
     }
 
@@ -26,7 +26,7 @@ data class FilledTemplate(val source: String, val variables: List<Variable>, val
             if (raw == null) return null
             return try {
                 val json = JSONObject(raw)
-                val fields = json.getJSONArray("fields").objects().map { Variable(it.getString("key"), it.getString("label"), it.getString("example")) }
+                val fields = json.getJSONArray("fields").objects().map { Variable(it.getString("key"), it.getString("label"), it.getString("example"), it.string("role")?.takeIf(editRoles::contains)) }
                 val input = json.getJSONObject("values")
                 FilledTemplate(json.getString("source"), fields, input.keys().asSequence().associateWith { input.getString(it) })
             } catch (_: JSONException) { null }

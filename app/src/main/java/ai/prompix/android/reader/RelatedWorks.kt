@@ -1,6 +1,12 @@
 package ai.prompix.android.reader
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -46,7 +52,7 @@ private class RelatedPages : ViewModel() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun RelatedWorks(id: String, query: FeedQuery, repo: PrompixRepository, library: LibraryState, onCover: (Boolean) -> Unit = {}, onOpen: (Work) -> Unit) {
+internal fun RelatedWorks(id: String, query: FeedQuery, repo: PrompixRepository, library: LibraryState, onCover: (Boolean) -> Unit = {}, anchor: Work? = null, onOpen: (Work) -> Unit) {
     val visit = rememberSaveable(id, query) { UUID.randomUUID().toString() }
     val key = remember(visit, id, query) { RelatedVisit(visit, id, query) }
     val pages = viewModel<RelatedPages> { RelatedPages() }
@@ -64,10 +70,14 @@ internal fun RelatedWorks(id: String, query: FeedQuery, repo: PrompixRepository,
     }
     val opening = catalogue.page
     val visible = remember(opening, id, library) {
-        opening?.items?.filter { it.id != id && library.allows(it) }.orEmpty()
+        opening?.items?.asSequence()?.filter { it.id != id && library.allows(it) }?.take(18)?.toList().orEmpty()
     }
-    RelatedSection(visible, loading = opening == null && !failed, failed = failed,
-        hasMore = opening?.nextCursor != null, onRetry = { attempt++ }, onAll = { openAll = true }, onOpen = onOpen)
+    val groups = remember(anchor, visible) { relatedGroups(anchor, visible) }
+    var choice by rememberSaveable(id, query) { mutableStateOf(Relation.ALL) }
+    val selected = choice.takeIf { it in groups } ?: Relation.ALL
+    RelatedSection(groups.getValue(selected), loading = opening == null && !failed, failed = failed,
+        hasMore = opening?.nextCursor != null, onRetry = { attempt++ }, onAll = { openAll = true }, onOpen = onOpen,
+        choices = groups.keys, selected = selected, select = { choice = it })
     if (openAll && opening != null) {
         DisposableEffect(Unit) { onCover(true); onDispose { onCover(false) } }
         // Navigation deactivates the outgoing entry before disposing it. Retain Expanded in
@@ -83,18 +93,31 @@ internal fun RelatedWorks(id: String, query: FeedQuery, repo: PrompixRepository,
 
 @Composable
 internal fun RelatedSection(works: List<Work>, loading: Boolean, failed: Boolean, hasMore: Boolean,
-                            onRetry: () -> Unit, onAll: () -> Unit, onOpen: (Work) -> Unit) {
+                            onRetry: () -> Unit, onAll: () -> Unit, onOpen: (Work) -> Unit,
+                            choices: Set<Relation> = emptySet(), selected: Relation = Relation.ALL,
+                            select: (Relation) -> Unit = {}) {
     Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
         // Unknown result counts occupy just the heading. Zero, one or two matches can never
         // shorten a three-row skeleton and clamp a reader who has scrolled to the bottom.
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp).heightIn(min = 48.dp)
             .testTag("related-heading"), verticalAlignment = Alignment.CenterVertically) {
-            PageText(stringResource(R.string.reader_related), Modifier.weight(1f).semantics { heading() },
+            if (choices.size < 2) PageText(stringResource(R.string.reader_related), Modifier.weight(1f).semantics { heading() },
                 style = MaterialTheme.typography.titleSmall)
+            else Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                for (relation in choices) {
+                    val current = relation == selected
+                    Text(stringResource(relation.label), Modifier.selectable(current, role = Role.Tab) { select(relation) }
+                        .heightIn(min = 48.dp).padding(end = 16.dp).wrapContentHeight(),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = if (current) FontWeight.Bold else FontWeight.Normal,
+                        textDecoration = if (current) TextDecoration.Underline else TextDecoration.None)
+                }
+            }
             when {
                 failed -> TextButton(onClick = onRetry) { PageText(stringResource(R.string.reader_retry)) }
                 loading -> Spacer(Modifier.padding(end = 12.dp).size(width = 48.dp, height = 9.dp)
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh))
+                selected != Relation.ALL -> Unit
                 works.isNotEmpty() || hasMore -> TextButton(onClick = onAll,
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)) {
                     PageText(stringResource(R.string.gallery_show_all))

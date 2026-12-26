@@ -7,6 +7,8 @@ import java.time.LocalDate
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.sync.Mutex
@@ -27,6 +29,8 @@ class PrompixRepository internal constructor(
     constructor(context: Context, onVisibilityChanged: () -> Unit = {}) :
         this(context, LibraryDatabase(context.applicationContext), FeedTransport(), onVisibilityChanged)
     private val removals = Mutex()
+    private val synced = MutableStateFlow(false)
+    internal val removalsReady = synced.asStateFlow()
     private val previews = PinnedPreviews(context.applicationContext)
     private val previewLock = Mutex()
     private val studio = StudioEdition(context.applicationContext)
@@ -36,15 +40,15 @@ class PrompixRepository internal constructor(
     }.flowOn(Dispatchers.IO)
 
     suspend fun feed(query: FeedQuery = FeedQuery(), cursor: String? = null, release: String? = null): Page<Work> = readContent {
-        val parameters = query.parameters()
+        val parameters = query.forPage(cursor, null).parameters()
         val url = transport.url("feed", parameters + ("cursor" to cursor))
         // Persist only the opening page. Seeds are private to one browsing session.
         val cacheKey = transport.url("feed", parameters - "seed").toString()
-        val (body, offline) = fetchPage("feed", url, cacheKey, cursor)
+        val (body, offline) = fetchPage("feed", url, cacheKey, cursor, query.exactFallback())
         val page = readPage(body, release, cursor, { decodeCard(it, query.locale) }, Work::id)
         // A fresh public list can restore a work whose presentation changed back to general.
         if (!offline && cursor == null) {
-            val restored = database.read { strings("SELECT id FROM withheld").toSet().intersect(page.items.map { it.id }.toSet()) }
+            val restored = database.read { strings("SELECT id FROM withheld").toSet().intersect(page.items.filter(Work::general).map(Work::id).toSet()) }
             if (restored.isNotEmpty()) {
                 database.write { restored.forEach { delete("withheld", "id=?", arrayOf(it)) } }
                 onVisibilityChanged()
@@ -55,18 +59,20 @@ class PrompixRepository internal constructor(
                 page.items.forEach { studio.observe(this, it, current = cursor == null) }
                 if (cursor == null) keepResponse(cacheKey, body.toString())
             }
-            visibleWorks(page.items, hideCreators = query.creator == null, hideDismissed = query.sort == "recommended").map(studio::localImage)
+            visibleWorks(page.items, hideCreators = query.creator == null, hideDismissed = query.sort == "recommended" || query.like != null).map(studio::localImage)
         }
-        page.copy(items = visible, nextCursor = if (offline) null else page.nextCursor, offline = offline)
+        page.copy(items = visible, matchedTopic = if (cursor == null && query.recoverTopic) body.recoveredTopic() else null,
+            nextCursor = if (offline) null else page.nextCursor, offline = offline)
     }
 
     /** Draw the last completed opening page before the live refresh finishes. A stored cursor is never reused. */
     suspend fun cachedFeed(query: FeedQuery): Page<Work>? = readContent {
         val key = transport.url("feed", query.parameters() - "seed").toString()
         database.read {
-            val body = one("SELECT data FROM cache WHERE key=?", key)?.let(::JSONObject) ?: return@read null
+            val body = cachedPage(key, query.exactFallback())?.let(::JSONObject) ?: return@read null
             val page = readPage(body, null, null, { decodeCard(it, query.locale) }, Work::id)
-            page.copy(items = visibleWorks(page.items, hideCreators = query.creator == null, hideDismissed = query.sort == "recommended").map(studio::localImage), nextCursor = null, offline = true)
+            page.copy(matchedTopic = if (query.recoverTopic) body.recoveredTopic() else null,
+                items = visibleWorks(page.items, hideCreators = query.creator == null, hideDismissed = query.sort == "recommended" || query.like != null).map(studio::localImage), nextCursor = null, offline = true)
         }
     }
 
@@ -101,13 +107,21 @@ class PrompixRepository internal constructor(
     suspend fun bundledHome(query: FeedQuery): List<Work> = if (!studio.eligible(query)) emptyList()
         else readContent { database.read { studio.home(this, query.locale) } }
 
-    private suspend fun fetchPage(path: String, url: okhttp3.HttpUrl, key: String, cursor: String?): Pair<JSONObject, Boolean> {
+    // Older installations cached literal searches. A literal-only request must never use a broadened page.
+    private fun FeedQuery.exactFallback(): String? = if (!recoverTopic) null
+        else transport.url("feed", parameters() - "seed" - "recover").toString()
+
+    private fun SQLiteDatabase.cachedPage(key: String, fallback: String?) =
+        one("SELECT data FROM cache WHERE key=?", key) ?: fallback?.let { one("SELECT data FROM cache WHERE key=?", it) }
+
+    private suspend fun fetchPage(path: String, url: okhttp3.HttpUrl, key: String, cursor: String?,
+                                  fallback: String? = null): Pair<JSONObject, Boolean> {
         try {
             return transport.fetch(url) to false
         } catch (error: IOException) {
             if (cursor != null && (path == "feed" || path == "creators") && error is ContentUnavailable && error.status in setOf(400, 410)) throw SnapshotExpired()
             if (!error.allowsOffline || cursor != null) throw error
-            val cached = database.read { one("SELECT data FROM cache WHERE key=?", key) } ?: throw error
+            val cached = database.read { cachedPage(key, fallback) } ?: throw error
             return JSONObject(cached) to true
         }
     }
@@ -260,7 +274,11 @@ class PrompixRepository internal constructor(
         return Browse(facets(groups.objects("useCase")), facets(groups.objects("style")), facets(groups.objects("subject")), facets(body.objects("modelFamilies")))
     }
 
-    suspend fun syncRemovals() = removals.withLock { readContent { synchronizeRemovedPages() } }
+    suspend fun syncRemovals() = removals.withLock {
+        synced.value = false
+        readContent { synchronizeRemovedPages() }
+        synced.value = true
+    }
 
     private suspend fun synchronizeRemovedPages() {
         var after = database.read { one("SELECT value FROM metadata WHERE key='removedThrough'") ?: "0" }
