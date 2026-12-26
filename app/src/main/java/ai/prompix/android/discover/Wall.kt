@@ -32,7 +32,6 @@ import ai.prompix.android.workArtworkSource
 import ai.prompix.android.data.*
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 internal typealias Action = (suspend () -> Unit) -> Unit
@@ -97,19 +96,8 @@ internal fun RemoteWall(model: ExploreModel, repository: PrompixRepository, quer
                     !current.failed && !current.offline) model.fetch(query, append = true)
             }
     }
-    val currentItems by rememberUpdatedState(visible)
-    LaunchedEffect(query, grid, model.learning, wall.bundled) {
-        if (wall.bundled || !model.learning || query.sort != "recommended") return@LaunchedEffect
-        snapshotFlow {
-            if (grid.isScrollInProgress) emptySet() else grid.layoutInfo.visibleItemsInfo
-                .mapNotNull { (it.key as? String)?.takeIf { key -> key.startsWith("work-") }?.removePrefix("work-") }.toSet()
-        }.distinctUntilChanged().collectLatest { ids ->
-            if (ids.isNotEmpty()) {
-                delay(700)
-                model.recommendations.record(currentItems.filter { it.id in ids }, LocalAction.SEEN)
-            }
-        }
-    }
+    val ready = remember(query) { mutableStateMapOf<String, Boolean>() }
+    WallAttention(model, query, wall, grid, ready, uncovered = operations == null && anchorReady && !renewing)
     PullToRefreshBox(
         isRefreshing = wall.refreshing || renewing,
         onRefresh = { model.releaseReturn(query); memory?.leaveCheckpoint(query); imageAttempt++; if (onRefresh != null) onRefresh() else model.fetch(query, refresh = true) },
@@ -139,12 +127,13 @@ internal fun RemoteWall(model: ExploreModel, repository: PrompixRepository, quer
                     model.rememberReturn(query, wall, extras)
                     onOpen(work)
                 }, onLongClick = { operations = work },
+                    onShown = { shown -> if (shown) ready[work.id] = true else ready.remove(work.id) },
                     imageAttempt = imageAttempt, leaf = query.q.isEmpty() && work.excerpt.isNotBlank() && Math.floorMod(work.id.hashCode(), 4) == 1,
                     onCopy = {
                         val full = if (work.prompt.isNotBlank()) work else repository.detail(work.id, work.revision)
                         require(full.prompt.isNotBlank())
                         context.copyPrompt(full.prompt)
-                        model.recommendations.record(full, LocalAction.COPIED)
+                        model.recommendations.record(work, LocalAction.COPIED)
                     }, action = action)
             }
             item(key = "status", span = StaggeredGridItemSpan.FullLine) {
@@ -218,7 +207,7 @@ internal fun SheetRow(label: String, onClick: () -> Unit) {
 @Composable
 internal fun ArtworkCard(work: Work, onOpen: () -> Unit, onLongClick: (() -> Unit)? = null,
                          leaf: Boolean = false, imageAttempt: Int = 0, onCopy: suspend () -> Unit = {}, action: Action = {},
-                         fillFrame: Boolean = false) {
+                         fillFrame: Boolean = false, onShown: ((Boolean) -> Unit)? = null) {
     var decoded by remember(work.previewUrl, imageAttempt) { mutableStateOf<coil3.Image?>(null) }
     val returning = artworkPlaceholder(work.id, source = true)
     var copied by remember(work.id) { mutableStateOf(false) }
@@ -233,6 +222,12 @@ internal fun ArtworkCard(work: Work, onOpen: () -> Unit, onLongClick: (() -> Uni
         var attempt by remember(work.previewUrl, imageAttempt) { mutableIntStateOf(0) }
         var failed by remember(work.previewUrl, imageAttempt, attempt) { mutableStateOf(false) }
         var loaded by remember(work.previewUrl, imageAttempt, attempt) { mutableStateOf(false) }
+        if (onShown != null && (loaded || work.previewUrl == null || returning != null)) {
+            DisposableEffect(work.id, onShown) {
+                onShown(true)
+                onDispose { onShown(false) }
+            }
+        }
         var late by remember(work.previewUrl, imageAttempt, attempt) { mutableStateOf(false) }
         val reveal = rememberReveal(work.previewUrl, imageAttempt, attempt)
         LaunchedEffect(work.previewUrl, imageAttempt, attempt, loaded) {

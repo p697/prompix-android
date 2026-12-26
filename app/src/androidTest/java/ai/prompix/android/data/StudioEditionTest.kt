@@ -101,6 +101,7 @@ class StudioEditionTest {
         assertFalse(first.offline)
         assertEquals("A page restored after the process has gone finds the same works", first.items, repo.cachedFeed(query)!!.items)
         assertEquals("A short visit leaves it for the next", first, repo.aside("en")!!.second)
+        assertNull("Resetting learning retires the old interest context", repo.aside("en", generation = 1L))
         assertNull("Another language has a page of its own", repo.aside("ja"))
         assertNull("An old page has missed too much", repo.aside("en", youngerThan = -1))
 

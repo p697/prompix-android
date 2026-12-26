@@ -26,7 +26,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.createSavedStateHandle
 import ai.prompix.android.discover.LocalRecommendations
-import ai.prompix.android.discover.LocalAction
+import ai.prompix.android.data.LocalAction
 import ai.prompix.android.R
 import ai.prompix.android.data.PrompixRepository
 import ai.prompix.android.data.Work
@@ -122,8 +122,10 @@ internal fun Writer(work: Work, repo: PrompixRepository, versionId: String?, nam
         catch (e: CancellationException) { throw e }
         catch (_: Exception) { openFailed = true }
     }
+    val learning = LocalRecommendations.get(LocalContext.current)
     fun finish() {
         val updated = writer.id
+        if (versionId == null && updated != null) learning.record(work, LocalAction.VERSION)
         writer.finish()
         onClose(updated)
     }

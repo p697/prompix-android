@@ -70,6 +70,7 @@ data class Work(
     val topics: List<String> = emptyList(),
     val modelFamily: String? = null,
     val palette: List<PaletteColor> = emptyList(),
+    val hints: WorkHints = WorkHints(),
 ) {
     /** The hosted 480px cover preserves bandwidth and decode memory on a two-column wall. */
     val previewUrl: String?

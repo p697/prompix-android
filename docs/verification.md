@@ -1,5 +1,13 @@
 # Android verification
 
+## Recommendation checks
+
+[InterestLearningTest](../app/src/test/java/ai/prompix/android/discover/InterestLearningTest.kt) exercises partial visibility, ambiguous pauses, expiry of individual actions, legacy history, rejection, family spacing and similar artwork. Its 500 deterministic synthetic sessions check ranking behaviour under controlled labels. Measuring reader satisfaction requires a separate study.
+
+[RecommendationMemoryTest](../app/src/androidTest/java/ai/prompix/android/data/RecommendationMemoryTest.kt) uses isolated preferences. It reopens saved signals, checks that private text stays out, verifies disabling, restoring and clearing, and changes an unseen suffix while preserving the prefix and cursor. [StudioEditionTest](../app/src/androidTest/java/ai/prompix/android/data/StudioEditionTest.kt) verifies that a prepared page cannot survive a learning reset.
+
+On a dedicated device, scroll into a recommended wall, open a card and go back. The cards around it should stay exactly where they were. Long-press a card, choose Not interested and check that it disappears. Restore hidden works in Settings. Repeat the gallery and return with large type and the dark theme. The order can vary between sessions.
+
 ## Leaving a tab and returning to it
 
 Scroll the wall a little, then record the screen while opening today's issue, a category, a creator and the settings, and while returning from each. Go through the frames one by one: the wall stays whole and still while the new page comes over it, and is there from the first frame of the return. Repeat from Search and Saved, and at a width of 720 dp or more, where the tabs are a rail. [Section changes](../app/src/androidTest/java/ai/prompix/android/discover/SectionChangeTest.kt)

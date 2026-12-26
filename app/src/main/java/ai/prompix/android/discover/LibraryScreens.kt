@@ -327,7 +327,12 @@ internal fun Settings(model: ExploreModel, repository: PrompixRepository, librar
                 if (library.dismissed.isNotEmpty()) {
                     Crease()
                     SettingsLine(stringResource(R.string.discover_reset_hidden), Modifier.clickable(role = Role.Button) {
-                        action { library.dismissed.forEach { repository.dismiss(it, false) } }
+                        action {
+                            library.dismissed.forEach { id ->
+                                repository.dismiss(id, false)
+                                model.recommendations.record(Work(id), LocalAction.RESTORED)
+                            }
+                        }
                     })
                 }
             }

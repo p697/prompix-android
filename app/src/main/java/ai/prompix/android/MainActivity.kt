@@ -23,6 +23,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalDensity
@@ -39,7 +40,9 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
+import ai.prompix.android.data.LocalAction
 import ai.prompix.android.data.PrompixRepository
+import ai.prompix.android.discover.LocalRecommendations
 import ai.prompix.android.data.Work
 import ai.prompix.android.data.contentLocale
 import ai.prompix.android.discover.GalleryWallMemory
@@ -183,6 +186,7 @@ private fun Gallery(repository: PrompixRepository, incoming: String?, hinge: and
     val session = viewModel<GallerySession> { GallerySession(repository) }
     val held = session.library.collectAsStateWithLifecycle()
     if (held.value == null) return
+    val learning = LocalRecommendations.get(LocalContext.current)
     val cards = session.cards
     val origins = session.origins
     val wallMemory = rememberSaveable(saver = GalleryWallMemory.Saver) { GalleryWallMemory() }
@@ -198,6 +202,7 @@ private fun Gallery(repository: PrompixRepository, incoming: String?, hinge: and
         if (route == stack.last() || desk.single && from != stack.last()) return
         if (cards[route]?.revision != work.revision) session.details.remove(route)
         cards[route] = work
+        if (version == null && work.revision.isNotBlank()) learning.record(work, LocalAction.OPENED)
         if (version == null) session.askEarly(route, work)
         val anchored = anchor.matches(from, work.id)
         if (anchored) origins[route] = from else origins.remove(route)

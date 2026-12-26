@@ -71,19 +71,20 @@ class PrompixRepository internal constructor(
     }
 
     /** Asks for a page of the next visit during this one. It has a seed, a cursor and a release of its own. */
-    suspend fun setAside(query: FeedQuery, pictures: suspend (List<Work>) -> Unit) = readContent {
+    suspend fun setAside(query: FeedQuery, generation: Long = 0L, pictures: suspend (List<Work>) -> Unit) = readContent {
         val body = transport.fetch(transport.url("feed", query.parameters()))
         val page = readPage(body, null, null, { decodeCard(it, query.locale) }, Work::id)
         // The page of before stays until this one has all it needs.
         pictures(page.items)
-        val kept = JSONObject().put("page", body).put("seed", query.seed).put("interests", JSONArray(query.interests)).put("at", System.currentTimeMillis())
+        val kept = JSONObject().put("generation", generation).put("page", body).put("seed", query.seed).put("interests", JSONArray(query.interests)).put("at", System.currentTimeMillis())
         database.write(notify = false) { keepResponse(asideKey(query.locale), kept.toString()) }
     }
 
     /** The page set aside for this visit. After a visit too short to fetch another, the next one gets it once more. */
-    suspend fun aside(locale: String = contentLocale(), youngerThan: Long = ASIDE_LIFE): Pair<FeedQuery, Page<Work>>? = readContent {
+    suspend fun aside(locale: String = contentLocale(), youngerThan: Long = ASIDE_LIFE, generation: Long = 0L): Pair<FeedQuery, Page<Work>>? = readContent {
         database.write(notify = false) {
             val kept = one("SELECT data FROM cache WHERE key=?", asideKey(locale))?.let(::JSONObject) ?: return@write null
+            if (kept.optLong("generation") != generation) return@write null
             if (System.currentTimeMillis() - kept.getLong("at") !in 0..youngerThan) return@write null
             val topics = kept.getJSONArray("interests")
             val query = FeedQuery(sort = "recommended", seed = kept.getString("seed"), locale = locale, interests = List(topics.length(), topics::getString))

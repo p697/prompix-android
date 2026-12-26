@@ -32,7 +32,6 @@ import ai.prompix.android.discover.ArtworkGrid
 import ai.prompix.android.discover.GalleryWallMemory
 import ai.prompix.android.discover.LocalGalleryWallMemory
 import ai.prompix.android.discover.WallViewport
-import ai.prompix.android.discover.LocalAction
 import ai.prompix.android.R
 import ai.prompix.android.data.*
 import coil3.compose.AsyncImage

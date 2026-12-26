@@ -46,7 +46,7 @@ class StaggeredWallReturnTest {
     private fun launch(restoration: StateRestorationTester? = null) {
         repository = PrompixRepository(InstrumentationRegistry.getInstrumentation().targetContext)
         model = ExploreModel(repository, InstrumentationRegistry.getInstrumentation().targetContext)
-        model.walls[query] = Wall(items = first, ready = true)
+        model.walls[query] = Wall(items = first, ready = true, window = RecommendationWindow(model.recommendations.changes.value))
         val screen: @Composable () -> Unit = {
             val memory = rememberSaveable(saver = GalleryWallMemory.Saver) { GalleryWallMemory() }
             val originalDensity = LocalDensity.current
@@ -63,7 +63,7 @@ class StaggeredWallReturnTest {
                             val extras = model.displayedHome(query, WallExtras.Home(day, GalleryVisibility(library),
                                 browse?.uses.orEmpty(), browse != null, issue))
                             RemoteWall(model, repository, query, library, { work ->
-                                model.learn(work)
+                                model.recommendations.record(work, LocalAction.OPENED)
                                 visits++
                                 val info = requireNotNull(memory.sourceGrid).layoutInfo
                                 visibleAtOpen = info.visibleItemsInfo.filter {
