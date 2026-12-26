@@ -1,10 +1,6 @@
 package ai.prompix.android.discover
 
-import ai.prompix.android.data.Facet
-import ai.prompix.android.data.Work
-import ai.prompix.android.data.Creator
-import ai.prompix.android.data.Issue
-import ai.prompix.android.data.LibraryState
+import ai.prompix.android.data.*
 import org.junit.Assert.*
 import org.junit.Test
 import java.time.LocalDate
@@ -29,18 +25,18 @@ class RecommendationsTest {
     @Test fun recentExposureFavorsAnotherWorkAndOldSignalsExpire() {
         val first = work("first", "cinema")
         val second = work("second", "cinema")
-        val recent = InterestSignal(now, now, setOf("cinema"))
-        val expired = InterestSignal(now - TimeUnit.DAYS.toMillis(91), 0, setOf("fashion"), saved = true)
+        val recent = InterestSignal(mapOf(LocalAction.SEEN to now), setOf("cinema"))
+        val expired = InterestSignal(mapOf(LocalAction.SAVED to now - TimeUnit.DAYS.toMillis(91)), setOf("fashion"))
         assertEquals(second, rankWorks(listOf(first, second), mapOf(first.id to recent), emptySet(), now).first())
         assertTrue(interestWeights(listOf(expired), now).isEmpty())
     }
 
     @Test fun dismissalsOutweighSingleViewsAndSavedWorksInfluenceFuturePages() {
-        val weights = interestWeights(listOf(InterestSignal(now, 0, setOf("portrait"), opened = true),
-            InterestSignal(now, 0, setOf("portrait"), dismissed = true),
-            InterestSignal(now, 0, setOf("product"), saved = true, copied = true)), now)
-        assertEquals(-4.0, weights.getValue("portrait"), 0.001)
-        assertEquals(6.0, weights.getValue("product"), 0.001)
+        val weights = interestWeights(listOf(InterestSignal(mapOf(LocalAction.OPENED to now), setOf("portrait")),
+            InterestSignal(mapOf(LocalAction.DISMISSED to now), setOf("portrait")),
+            InterestSignal(mapOf(LocalAction.SAVED to now, LocalAction.COPIED to now), setOf("product"))), now)
+        assertTrue(weights.getValue("portrait") < 0.0)
+        assertTrue(weights.getValue("product") > 1.0)
     }
 
     @Test fun homeShowsOnlyRecentIssuesWithFourRemainingVisibleWorks() {

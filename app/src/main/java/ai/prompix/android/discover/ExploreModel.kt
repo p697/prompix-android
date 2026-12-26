@@ -39,7 +39,8 @@ internal data class Wall(
     val failed: Boolean = false,
     val offline: Boolean = false,
     val refreshing: Boolean = false,
-    val bundled: Boolean = false
+    val bundled: Boolean = false,
+    val window: RecommendationWindow? = null
 ) {
     /** These works are kept ones and no others are on their way. */
     val kept: Boolean get() = (offline || bundled) && !loading
@@ -66,7 +67,8 @@ private const val HOME_SESSION = "/recommended/"
 
 internal class ExploreModel(
     private val repository: PrompixRepository,
-    context: Context
+    context: Context,
+    val recommendations: LocalRecommendations = LocalRecommendations.get(context),
 ) : ViewModel() {
     private val appContext = context.applicationContext
     private val prefs = context.getSharedPreferences("explore", Context.MODE_PRIVATE)
@@ -127,7 +129,8 @@ internal class ExploreModel(
         private set
     var theme by mutableStateOf(prefs.getString("theme", "system") ?: "system")
         private set
-    val recommendations = LocalRecommendations.get(context)
+    var generation by mutableStateOf(prefs.getLong("learningGeneration", 0L))
+        private set
     fun session(key: String): String = sessions.getOrPut(key) { UUID.randomUUID().toString().replace("-", "") }
 
     /** Mixes the wall of a session anew. The one on screen stays until the next can take its place, pictures and all. */
@@ -192,7 +195,9 @@ internal class ExploreModel(
                 if (checkpoint != null && !append)
                     page = checkpoint.restorePages(page) { cursor, release -> repository.feed(query, cursor, release) }
                 standIn?.cancel()
-                val ranked = if (query.sort == "recommended") recommendations.ranked(page.items, interests) else page.items
+                val window = if (query.sort != "recommended") null else
+                    (if (append) old.window else null) ?: RecommendationWindow(recommendations.changes.value)
+                val ranked = if (window != null) recommendations.ranked(page.items, interests, if (append) old.items else emptyList()) else page.items
                 val display = if (checkpoint != null && checkpoint.release == page.release) checkpoint.ordered(ranked) else ranked
                 if (!page.offline && walls[query]?.bundled == true) {
                     // Bound the first uncached handoff. Coil shares this thumbnail with the live wall.
@@ -211,7 +216,7 @@ internal class ExploreModel(
                 }
                 val items = if (append) (old.items + display).distinctBy(Work::id) else display
                 walls[query] = Wall(items, page.nextCursor?.takeUnless { append && it == old.cursor }, page.release,
-                    ready = true, offline = page.offline)
+                    ready = true, offline = page.offline, window = window)
             } catch (e: CancellationException) {
                 throw e
             } catch (error: Exception) {
@@ -290,15 +295,46 @@ internal class ExploreModel(
     }
 
     fun setLearningEnabled(value: Boolean) {
+        if (learning == value) return
         learning = value
-        prefs.edit().putBoolean("learning", value).apply()
+        restartRecommendations()
     }
 
     fun clearLearning() {
         recommendations.clear()
+        restartRecommendations()
     }
 
-    fun learn(work: Work) { recommendations.record(work, LocalAction.OPENED) }
+    private fun restartRecommendations() {
+        generation++
+        prefs.edit().putBoolean("learning", learning).putLong("learningGeneration", generation).apply()
+        prepared = null
+        aside = null
+        sessions.keys.removeAll { "/recommended/" in it }
+        if (returning?.query?.sort == "recommended") returning = null
+        for (query in order.filter { it.sort == "recommended" }) {
+            jobs.remove(query)?.cancel()
+            walls.remove(query)
+            order.remove(query)
+        }
+    }
+
+    /** Nothing already measured by the grid may move, including on a return from a reader. */
+    suspend fun adapt(query: FeedQuery, wall: Wall, revision: Long, idle: () -> Boolean) {
+        val window = wall.window ?: return
+        if (window.revision == revision || walls[query] !== wall || !idle()) return
+        val start = window.through.coerceAtMost(wall.items.size)
+        val end = minOf(start + 60, wall.items.size)
+        val before = wall.items.subList(0, start)
+        val unseen = wall.items.subList(start, end)
+        val ranked = recommendations.ranked(unseen, interests, before)
+        if (walls[query] !== wall || window.through != start || !idle()) return
+        window.revision = revision
+        if (ranked == unseen) return
+        val next = wall.copy(items = before + ranked + wall.items.subList(end, wall.items.size))
+        walls[query] = next
+        returning?.takeIf { it.query == query }?.let { returning = it.copy(wall = next) }
+    }
 
     suspend fun newSessionTopics(chosen: Set<String> = interests): List<String> {
         val learned = if (learning) recommendations.suggestedTopics() else emptyList()
@@ -327,12 +363,14 @@ internal class ExploreModel(
     init {
         if (!opened) viewModelScope.launch {
             try {
-                val works = repository.aside()?.let { (query, page) ->
-                    if (page.items.size < 8 || HOME_SESSION in sessions || !query.interests.containsAll(interests.sorted().take(3))) return@let null
+                val works = repository.aside(generation = generation)?.let { (query, page) ->
+                    if (page.items.size < 8 || HOME_SESSION in sessions || !query.interests.containsAll(interests.sorted().take(3)) ||
+                        !learning && query.interests != interests.sorted().take(3)) return@let null
                     sessions[HOME_SESSION] = query.seed!!
                     prepared = interests to query.interests
                     order.add(query)
-                    walls[query] = Wall(recommendations.ranked(page.items, interests), page.nextCursor, page.release, ready = true)
+                    walls[query] = Wall(recommendations.ranked(page.items, interests), page.nextCursor, page.release, ready = true,
+                        window = RecommendationWindow(recommendations.changes.value))
                     walls.getValue(query).items
                 }
                 withTimeoutOrNull(OPENING) { layOut(works.orEmpty()) }
@@ -384,17 +422,18 @@ internal class ExploreModel(
     /** Fetches the page the next visit will open with, and brings its first pictures to the disk. */
     suspend fun setAside() {
         val chosen = interests
+        val current = generation
         if (aside == chosen) return
         try {
             repository.setAside(FeedQuery(sort = "recommended", interests = newSessionTopics(chosen),
-                seed = UUID.randomUUID().toString().replace("-", ""))) { works ->
+                seed = UUID.randomUUID().toString().replace("-", "")), current) { works ->
                 val loader = SingletonImageLoader.get(appContext)
                 recommendations.ranked(works, chosen).mapNotNull(Work::previewUrl).take(10).forEach { url ->
                     loader.execute(ImageRequest.Builder(appContext).data(url).memoryCachePolicy(CachePolicy.DISABLED)
                         .decoderFactory(BlackholeDecoder.Factory()).build())
                 }
             }
-            aside = chosen
+            if (current == generation) aside = chosen
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {

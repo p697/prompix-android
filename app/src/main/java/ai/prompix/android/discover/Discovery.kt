@@ -160,12 +160,12 @@ internal fun Home(model: ExploreModel, repository: PrompixRepository, library: L
         val issueResult = if (kind.isEmpty() && family.isEmpty() && sort == "recommended")
             resource(repository, day, contentLocale(), cache = model.issues, attempt = refresh, kept = { repository.keptPack(day) }) { repository.pack(date = day) } else Resource<Issue>()
         val sessionKey = "$kind/$sort/$family"
-        val seed = if (sort in listOf("recommended", "random")) rememberSaveable(sessionKey, round) {
-            model.session(sessionKey)
+        val seed = if (sort in listOf("recommended", "random")) key(model.generation) {
+            rememberSaveable(sessionKey, round) { model.session(sessionKey) }
         } else null
         // A cursor is bound to the interests chosen at the start of its session.
-        var sessionInterests by rememberSaveable(model.interests, model.learning, seed) {
-            mutableStateOf<List<String>?>(if (sort == "recommended") model.preparedTopics() else emptyList())
+        var sessionInterests by key(model.generation, seed, model.interests) {
+            rememberSaveable { mutableStateOf<List<String>?>(if (sort == "recommended") model.preparedTopics() else emptyList()) }
         }
         LaunchedEffect(model.interests, model.learning, seed) {
             if (sessionInterests == null) sessionInterests = model.newSessionTopics()

@@ -47,7 +47,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ai.prompix.android.discover.facetName
 import ai.prompix.android.discover.LocalRecommendations
-import ai.prompix.android.discover.LocalAction
+import ai.prompix.android.discover.activePage
+import ai.prompix.android.data.LocalAction
 import ai.prompix.android.review.PlayReview
 import ai.prompix.android.LocalGalleryTwoPane
 import ai.prompix.android.R
@@ -239,6 +240,13 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
         editorId = if (new) null else selected?.id
         writeToken = UUID.randomUUID().toString()
         sheet = "editor"
+    }
+    val reading = activePage() && ready && !loadFailure && sheet == null && !menu && !languagesOpen && !relatedOver
+    LaunchedEffect(work.id, reading) {
+        if (reading) {
+            delay(6_000)
+            LocalRecommendations.get(context).record(media, LocalAction.READ)
+        }
     }
     // The buttons look and answer the same from the first frame. What needs the whole work is done as soon as it is here.
     var queued by remember { mutableStateOf<String?>(null) }

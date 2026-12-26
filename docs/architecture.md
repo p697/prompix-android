@@ -66,6 +66,20 @@ Each reader route can retain its most recently resolved public detail in memory,
 
 The local library owns saved works, memberships, private versions and the set of removed work IDs. A deletion updates the checkpoint together with its mutations. An older feed or detail response must never resurrect a removed work. A saved preview is bounded separately from the transient image-loading cache. Full videos require a network connection.
 
+## Ranking in Discover
+
+Each recommended wall keeps its original request and release-bound cursor. The server receives at most three broad categories, with the reader’s choices first. An empty history and no selected categories leave the opening order alone. Other sorts, search, the issue and saved lists keep their existing order.
+
+A card may carry optional recommendation hints in `taste`. The decoder bounds the vocabulary and falls back to facets when the card does not provide primary labels. An explicitly empty list stays empty. A prompt detail can be sparser than its card. It cannot replace the card’s evidence on a save or copy.
+
+[Local ranking](../app/src/main/java/ai/prompix/android/discover/LocalRecommendations.kt) compares candidates with several examples independently, using the strongest match and additional support. It gives more weight to shared primary subjects and styles than to incidental labels. A valid 64-byte cover signature adds a bounded similarity signal. The ranker keeps media and text in their original slots. One in five positions omits positive boosts, while recently viewed work, repeated creators or templates and examples similar to dismissed works still move down. The library filters explicitly dismissed works out of recommendations.
+
+Feedback can reorder up to 60 unexposed candidates in the current wall. The furthest measured position and two more cards stay in place, even after scrolling back. Scrolling, opening another panel or changing the page while ranking cancels the update. The return from a reader keeps both staggered lanes. Appending considers the last eight cards of the previous page. Disabling or clearing learning retires cached recommendation sessions and their prepared next page without resetting explicit interests or the library.
+
+[Attention](../app/src/main/java/ai/prompix/android/discover/WallAttention.kt) requires a focused, resumed, uncovered page. An image must have appeared. A stationary card that is at least 65% visible for 800 ms counts as seen. A weak pause signal requires a scroll and 3.2 seconds with a single clear candidate near the centre. A reader visit can contribute a separate signal after six uninterrupted seconds of reading. Neither scrolling past something nor leaving it off screen is a dislike.
+
+[Local records](../app/src/main/java/ai/prompix/android/data/RecommendationMemory.kt) store each action time separately. An action can update its own clock once a minute. The previous shared timestamp initializes active legacy signals once. A short half-life of 30 minutes combines with longer half-lives of one, seven or 28 days according to the action. Rejection influence halves every 14 days. Event records stop contributing at 90 days. Storage holds up to 1,000 works and removes passive impressions first.
+
 ## Network boundaries
 
 The public `https://api.prompix.ai/v3/` service supplies the catalogue. Feed, detail, creator, browse, issue and removal responses can evolve independently. Parse optional fields defensively and preserve the previous usable snapshot after a transient failure. Website work URLs can include a readable slug and reversible work code.

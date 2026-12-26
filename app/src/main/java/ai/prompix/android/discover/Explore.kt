@@ -125,7 +125,7 @@ fun Explore(repository: PrompixRepository, library: LibraryState, onOpen: (Work)
             trail = trail.dropLast(3)
         } else route = ""
     }
-    fun open(work: Work) { model.learn(work); onOpen(work) }
+    fun open(work: Work) = onOpen(work)
     LaunchedEffect(model.theme) { onTheme(model.theme) }
     val effectiveRoute = if (model.tourComplete) route else "welcome"
     val destination = if (effectiveRoute.isEmpty()) ExploreDestination(tab, "", "", "", 0)
