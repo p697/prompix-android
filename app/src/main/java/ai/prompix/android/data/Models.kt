@@ -30,7 +30,9 @@ data class FeedQuery(
     internal fun parameters(): Map<String, String?> = mapOf(
         "kind" to kind, "q" to q.trim().replace(Regex("\\s+"), " ").ifEmpty { null },
         "sort" to sort, "creator" to creator, "facet" to facet, "modelFamily" to modelFamily,
-        "like" to like, "seed" to seed, "interests" to interests.distinct().take(3).sorted().joinToString(",").ifEmpty { null },
+        "like" to like, "seed" to seed,
+        "interests" to if (sort == "recommended" && q.isBlank()) interests.filter { it in interestTopicIds || it in visualParents }
+            .distinct().take(3).sorted().joinToString(",").ifEmpty { null } else null,
         "locale" to locale, "collection" to collection, "mode" to mode, "model" to model, "tag" to tag,
         "supports" to "game", "limit" to "30",
     ).let { values -> if (recoverTopic && q.isNotBlank()) values + ("recover" to "topic") else values }

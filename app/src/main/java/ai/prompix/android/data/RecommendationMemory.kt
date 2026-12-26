@@ -9,6 +9,7 @@ import java.util.concurrent.TimeUnit
 enum class LocalAction { SEEN, LINGER, OPENED, REVISIT, READ, SAVED, UNSAVED, COPIED, VERSION, DISMISSED, RESTORED }
 internal val signalDay = TimeUnit.DAYS.toMillis(1)
 internal val interestTopicIds = setOf("portrait", "fashion", "illustration", "product", "cinema", "lifestyle", "writing", "learning", "coding", "business")
+internal val visualParents = mapOf("anime" to "illustration", "cartoon" to "illustration", "landscape" to "lifestyle")
 private val legacyTopics = mapOf(
     "portrait" to setOf("portrait", "portraits"),
     "fashion" to setOf("fashion", "apparel", "outfits"),
@@ -63,6 +64,7 @@ internal data class InterestSignal(
         events.forEach { (action, time) -> put(action.name, time) }
     }).put("topics", JSONArray(topics.toList())).put("primary", JSONArray(hints.primary.toList()))
         .put("secondary", JSONArray(hints.secondary.toList())).put("context", JSONArray(hints.context.toList()))
+        .put("cues", JSONArray(hints.cues.toList()))
         .put("family", hints.family).put("visual", hints.visual).put("card", hints.fromCard).toString()
 
     companion object {

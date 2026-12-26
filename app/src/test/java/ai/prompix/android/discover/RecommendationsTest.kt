@@ -28,15 +28,15 @@ class RecommendationsTest {
         val recent = InterestSignal(mapOf(LocalAction.SEEN to now), setOf("cinema"))
         val expired = InterestSignal(mapOf(LocalAction.SAVED to now - TimeUnit.DAYS.toMillis(91)), setOf("fashion"))
         assertEquals(second, rankWorks(listOf(first, second), mapOf(first.id to recent), emptySet(), now).first())
-        assertTrue(interestWeights(listOf(expired), now).isEmpty())
+        assertTrue(SessionTopics(listOf(expired), now).weights.isEmpty())
     }
 
     @Test fun dismissalsOutweighSingleViewsAndSavedWorksInfluenceFuturePages() {
-        val weights = interestWeights(listOf(InterestSignal(mapOf(LocalAction.OPENED to now), setOf("portrait")),
+        val profile = SessionTopics(listOf(InterestSignal(mapOf(LocalAction.OPENED to now), setOf("portrait")),
             InterestSignal(mapOf(LocalAction.DISMISSED to now), setOf("portrait")),
             InterestSignal(mapOf(LocalAction.SAVED to now, LocalAction.COPIED to now), setOf("product"))), now)
-        assertTrue(weights.getValue("portrait") < 0.0)
-        assertTrue(weights.getValue("product") > 1.0)
+        assertTrue(profile.weights.getValue("portrait") < 0.0)
+        assertTrue(profile.weights.getValue("product") > 1.0)
     }
 
     @Test fun homeShowsOnlyRecentIssuesWithFourRemainingVisibleWorks() {
