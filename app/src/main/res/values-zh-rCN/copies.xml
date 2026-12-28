@@ -8,4 +8,6 @@
     <string name="chat_consent">完整提示词会交给 ChatGPT，用于新对话。它可能会直接发送，请确认愿意分享这段文字。</string>
     <string name="chat_continue">继续</string>
     <string name="chat_paste">已复制，请在使用的工具里手动粘贴。</string>
+    <string name="doubao_open">在豆包中打开</string>
+    <string name="doubao_consent">仅将完整提示词文字交给豆包，预填到新对话。你可以检查后再发送。</string>
 </resources>

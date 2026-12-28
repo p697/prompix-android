@@ -53,20 +53,21 @@ class NativeChatTest {
         assertFalse(openNativeChat(prompt, component) { launches.add(it); throw ActivityNotFoundException() })
         assertFalse(openNativeChat(prompt, component) { launches.add(it); throw SecurityException() })
         assertEquals(listOf(component, component), launches.map { it.component })
-        assertTrue(chatRegionAllowed("US", "America/New_York"))
-        for (country in listOf("CN", "HK", "MO")) assertFalse(chatRegionAllowed(country, "UTC"))
-        for (zone in listOf("Asia/Shanghai", "Asia/Macau", "Asia/Hong_Kong")) assertFalse(chatRegionAllowed("US", zone))
+        assertEquals(ChatApp.CHATGPT, regionalApp("US", "America/New_York"))
+        for (country in listOf("CN", "HK", "MO")) assertNotEquals(ChatApp.CHATGPT, regionalApp(country, "UTC"))
+        for (zone in listOf("Asia/Shanghai", "Asia/Macau", "Asia/Hong_Kong")) assertNotEquals(ChatApp.CHATGPT, regionalApp("US", zone))
     }
 
     private fun offer(
         receipt: MutableState<CopyReceipt?>,
+        app: ChatApp = ChatApp.CHATGPT,
         receiver: () -> ComponentName? = { component },
     ) {
         compose.setContent {
             MaterialTheme {
                 val host = remember { SnackbarHostState() }
                 SnackbarHost(host)
-                receipt.value?.let { AfterCopy(it, prompt, host, { receiver() }) { intent -> launches.add(intent) } }
+                receipt.value?.let { AfterCopy(it, prompt, host, app, { receiver() }) { intent -> launches.add(intent) } }
             }
         }
     }
@@ -103,5 +104,34 @@ class NativeChatTest {
         text(R.string.chat_continue).performClick()
         text(R.string.chat_paste).assertIsDisplayed()
         compose.runOnIdle { assertTrue(launches.isEmpty()) }
+    }
+
+    @Test fun mainlandPrefillsOnlyTextInANewDoubaoConversation() {
+        val app = ChatApp.DOUBAO
+        val receiver = ComponentName("com.larus.nova", "ExampleChatActivity")
+        assertEquals(app, regionalApp("CN", "UTC"))
+        assertEquals(app, regionalApp("US", "Asia/Shanghai"))
+        assertNull(regionalApp("HK", "Asia/Hong_Kong"))
+        assertNull(regionalApp("MO", "Asia/Macau"))
+        assertFalse(openNativeChat(prompt, component, app) { fail() })
+        assertFalse(openNativeChat("画".repeat(1600), receiver, app) { fail() })
+        offer(mutableStateOf(CopyReceipt(false)), app) { receiver }
+        text(R.string.doubao_open).performClick()
+        text(R.string.doubao_consent).assertIsDisplayed()
+        compose.runOnIdle { assertTrue(launches.isEmpty()) }
+        text(R.string.chat_continue).performClick()
+        compose.runOnIdle {
+            val intent = launches.single()
+            assertEquals(receiver, intent.component)
+            assertEquals(receiver.packageName, intent.`package`)
+            val uri = requireNotNull(intent.data)
+            assertEquals("doubao", uri.scheme)
+            assertEquals("flow", uri.host)
+            assertEquals("/chat/chat_page", uri.path)
+            assertEquals(setOf("open_new_conversation", "input_text"), uri.queryParameterNames)
+            assertEquals("1", uri.getQueryParameter("open_new_conversation"))
+            assertEquals(prompt, uri.getQueryParameter("input_text"))
+            assertNull(uri.getQueryParameter("auto_send_text"))
+        }
     }
 }

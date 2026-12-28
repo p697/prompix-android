@@ -8,4 +8,6 @@
     <string name="chat_consent">Le prompt entier sera transmis à ChatGPT pour une nouvelle discussion. Il pourrait être envoyé immédiatement. Voulez-vous partager ce texte ?</string>
     <string name="chat_continue">Continuer</string>
     <string name="chat_paste">Prompt copié. Collez-le dans votre application.</string>
+    <string name="doubao_open">Ouvrir dans Doubao</string>
+    <string name="doubao_consent">Seul le texte intégral du prompt sera transmis à Doubao et prérempli dans une nouvelle discussion. Vous pourrez le relire avant de l’envoyer.</string>
 </resources>

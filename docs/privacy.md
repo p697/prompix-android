@@ -20,7 +20,9 @@ The app uses HTTPS to request catalogue pages, artwork, videos and deletion upda
 
 Opening a public example may request the work ID, example number and language from prompix.ai. Copying writes the chosen text to the system clipboard. Sharing through Android sends the public work link to the app you select. This Android client does not include advertising, a product analytics SDK or session recording.
 
-After a copy in the reader, Prompix checks locally whether the official ChatGPT app can handle a new chat. Your region and time zone settings help decide whether to offer this action. Only if you choose **Open in ChatGPT** and confirm will Prompix pass the full text, including any selected personal edits, to that app. ChatGPT may send the message immediately and handles it under [OpenAI’s privacy policy](https://openai.com/policies/privacy-policy/). Cancelling leaves the text on your clipboard. Prompix does not send your edits to its own servers.
+After a copy in the reader, Prompix uses region and time zone settings to check locally for the official Doubao or ChatGPT app. Only if you select the app and confirm will Prompix pass the full prompt text to it, including any selected personal edits. It shares no media. Cancelling leaves the text on your clipboard. Prompix does not send your edits to its own servers.
+
+Doubao receives the text as a draft for a new chat. ChatGPT may send the message immediately. The receiving app handles the text under its own policies.
 
 If you add the daily home-screen widget, Android periodically refreshes its public content when a network connection is available. The widget can display a downloaded edition between updates.
 
