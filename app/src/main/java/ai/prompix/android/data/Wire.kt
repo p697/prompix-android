@@ -29,6 +29,13 @@ internal fun JSONObject.asCreator(count: Int = 0) = Creator(
     secureUrl(string("previewURL"), true), string("previewWorkId")?.takeIf(workIdPattern::matches),
 )
 
+internal fun JSONObject.asFilterCounts(): FilterCounts {
+    fun counts(list: List<JSONObject>) = list.associate { it.getString("id") to it.getInt("count").also { number -> if (number < 0) throw InvalidResponse() } }
+    val groups = getJSONObject("facets")
+    return FilterCounts(getInt("count"), counts(groups.objects("useCase")), counts(groups.objects("style")), counts(groups.objects("subject")),
+        counts(objects("modelFamilies")), objects("creators").map { it.getJSONObject("creator").asCreator(it.getInt("count")) }.distinctBy(Creator::id))
+}
+
 internal fun Creator.payload() = JSONObject().put("id", id).put("displayName", name)
     .put("avatarURL", avatarUrl).put("profileURL", profileUrl).put("count", count)
     .put("previewURL", previewUrl).put("previewWorkId", previewWorkId).toString()

@@ -20,6 +20,9 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -33,6 +36,7 @@ import ai.prompix.android.data.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import java.time.LocalDate
+import kotlin.math.roundToInt
 import java.io.IOException
 
 internal data class Resource<T>(val value: T? = null, val failed: Boolean = false)
@@ -151,8 +155,9 @@ internal fun Home(model: ExploreModel, repository: PrompixRepository, library: L
     val tabPosition = galleryTabPosition(kinds, kind)
     val context = LocalContext.current
     holder.SaveableStateProvider(kind) {
-        var sort by rememberSaveable { mutableStateOf("recommended") }
-        var family by rememberSaveable { mutableStateOf("") }
+        var filter by rememberSaveable(stateSaver = WallFilter.Saver) { mutableStateOf(WallFilter()) }
+        val sort = filter.sort
+        val plain = kind.isEmpty() && !filter.isSet
         var showFilters by rememberSaveable { mutableStateOf(false) }
         var refresh by rememberSaveable { mutableIntStateOf(0) }
         var round by rememberSaveable { mutableIntStateOf(0) }
@@ -160,21 +165,24 @@ internal fun Home(model: ExploreModel, repository: PrompixRepository, library: L
         val category = kind.ifBlank { null }
         val metadata = directory(model, repository, category, refresh, library)
         val day = LocalDate.now().toString()
-        val issueResult = if (kind.isEmpty() && family.isEmpty() && sort == "recommended")
+        val issueResult = if (plain)
             resource(repository, day, contentLocale(), cache = model.issues, attempt = refresh, kept = { repository.keptPack(day) }) { repository.pack(date = day) } else Resource<Issue>()
-        val sessionKey = "$kind/$sort/$family"
+        val sessionKey = "$kind/$sort/${filter.session}"
         val seed = if (sort in listOf("recommended", "random")) key(model.generation) {
             rememberSaveable(sessionKey, round) { model.session(sessionKey) }
         } else null
+        // Another filter goes on with the interests of the wall before it, so that nothing waits for them again.
+        val settled = remember(model.generation, model.interests) { arrayOfNulls<List<String>>(1) }
         // A cursor is bound to the interests chosen at the start of its session.
         var sessionInterests by key(model.generation, seed, model.interests) {
-            rememberSaveable { mutableStateOf<List<String>?>(if (sort == "recommended") model.preparedTopics() else emptyList()) }
+            rememberSaveable { mutableStateOf<List<String>?>(if (sort == RECOMMENDED) model.preparedTopics() ?: settled[0] else emptyList()) }
         }
         LaunchedEffect(model.interests, model.learning, seed) {
             if (sessionInterests == null) sessionInterests = model.newSessionTopics()
         }
         val interests = sessionInterests
-        val query = FeedQuery(kind = category, sort = sort, modelFamily = family.ifBlank { null },
+        SideEffect { if (sort == RECOMMENDED && interests != null) settled[0] = interests }
+        val query = FeedQuery(kind = category, sort = sort, facet = filter.facet, modelFamily = filter[FilterGroup.MODEL], creator = filter[FilterGroup.CREATOR],
             interests = if (sort == "recommended") interests.orEmpty() else emptyList(), seed = seed)
         val issueLabel = stringResource(R.string.discover_today)
         val originMemory = LocalGalleryWallMemory.current
@@ -182,6 +190,7 @@ internal fun Home(model: ExploreModel, repository: PrompixRepository, library: L
             model.releaseReturn(query)
             originMemory?.leaveCheckpoint(query)
             refresh++
+            model.forgetCounts()
             if (seed == null) model.fetch(query, refresh = true)
             else if (!renewing) action {
                 renewing = true
@@ -199,14 +208,15 @@ internal fun Home(model: ExploreModel, repository: PrompixRepository, library: L
         LaunchedEffect(query, wall.ready, wall.offline) {
             if (model.isHome(query) && wall.ready && !wall.offline) { delay(1_000); model.lookAhead() }
         }
-        val uses = metadata.value?.uses.orEmpty().filter { it.count > 0 }
+        val uses = FilterOffer.tiles(kind, metadata.value?.uses.orEmpty())
         val directoryFinished = metadata.value != null || metadata.failed
         // Until the directory has answered, its row stands there empty: nothing below it moves when it comes.
-        val showShortcuts = uses.isNotEmpty() || !directoryFinished || (wall.ready && !wall.bundled && !wall.offline && !wall.failed)
+        val showShortcuts = kind != "game" && (uses.isNotEmpty() || !directoryFinished ||
+            kind.isEmpty() && wall.ready && !wall.bundled && !wall.offline && !wall.failed)
         val visibility = GalleryVisibility(library)
         val pendingOrigin = originMemory?.restored
         val checkpoint = remember(query, pendingOrigin) { pendingOrigin?.takeIf { it.matches(query) } }
-        val toolsVisible = kind.isEmpty() && family.isEmpty() && sort == "recommended" && showShortcuts && checkpoint?.shortcuts != false
+        val toolsVisible = showShortcuts && checkpoint?.shortcuts != false
         val original = model.displayedHome(query, WallExtras.Home(day, visibility, uses, toolsVisible,
             issueResult.value?.takeIf { checkpoint?.issue != false && it.homeEligible(library) }))
         val shown = if (metadata.failed || issueResult.failed) original.copy(
@@ -215,16 +225,26 @@ internal fun Home(model: ExploreModel, repository: PrompixRepository, library: L
         ) else original
         val headerReady = (checkpoint?.issue != true || issueResult.value != null || issueResult.failed) &&
             (checkpoint?.shortcuts != true || directoryFinished)
-        val issueAwaited = kind.isEmpty() && family.isEmpty() && sort == "recommended" && checkpoint == null &&
+        val issueAwaited = plain && checkpoint == null &&
             issueResult.value == null && !issueResult.failed
+        val wanted = filter.counted(category)
+        val counts = model.counts(kind, wanted, metadata.value)
+        // The whole kind is counted once the panel asks who makes its works, each combination as soon as it is chosen.
+        LaunchedEffect(wanted, showFilters, refresh) { if (filter.isNarrowed || showFilters) model.count(kind, wanted) }
+        LaunchedEffect(kind, metadata.value) { metadata.value?.let { model.rememberLine(kind, it.counts()) } }
+        fun choose(choice: FilterChoice) { filter = filter.toggle(choice) }
+        var lineTop by remember { mutableIntStateOf(0) }
+        val gridTop = with(LocalDensity.current) { GRID_TOP.roundToPx() }
         val header: @Composable () -> Unit = {
-            DiscoverHeader(kind, tabPosition, filtered = family.isNotEmpty() || sort != "recommended",
-                pick = { kind = it }, filters = { showFilters = true }, settings = settings) {
-                if (kind.isEmpty() && family.isEmpty() && sort == "recommended" && shown.tools) {
+            DiscoverHeader(kind, tabPosition, filtered = filter.isSet, pick = { kind = it }, filters = { showFilters = true }, settings = settings) {
+                if (shown.tools) {
                     Spacer(Modifier.height(4.dp))
-                    HomeUses(shown.uses, { facet, name -> navigate("facet/$kind", facet.id, name) },
-                        { action { context.visit("image-to-prompt") } }, waiting = !directoryFinished && shown.uses.isEmpty(),
-                        resume = resume, onResume = { onOpenVersion(it.work, it.id) })
+                    HomeUses(shown.uses, { facet, _ -> choose(FilterChoice(FilterGroup.USE, facet.id)) },
+                        if (kind.isEmpty()) ({ action { context.visit("image-to-prompt") } }) else null, waiting = !directoryFinished && shown.uses.isEmpty(),
+                        chosen = filter[FilterGroup.USE].orEmpty(), resume = resume.takeIf { kind.isEmpty() }, onResume = { onOpenVersion(it.work, it.id) })
+                }
+                Box(Modifier.onPlaced { lineTop = it.positionInParent().y.roundToInt() + gridTop }) {
+                    FilterLineRow(kind, filter, model.line(kind), counts, if (shown.tools) shown.uses.mapTo(mutableSetOf(), Facet::id) else emptySet(), ::choose)
                 }
             }
         }
@@ -234,34 +254,21 @@ internal fun Home(model: ExploreModel, repository: PrompixRepository, library: L
                 if (issueAwaited) item { IssueContactSheet(null, library) { } }
                 wallPlaceholders()
             }
-        } else key(query) {
-            RemoteWall(model, repository, query, library, if (model.isHome(query) && family.isEmpty()) onHome else onOpen,
-                action, onRefresh = ::refreshAll, renewing = renewing,
-                extras = shown, headerReady = headerReady, lead = if (shown.issue == null && !issueAwaited) null else ({
-                    IssueContactSheet(shown.issue, library) { shown.issue?.let { model.openedIssue = it; navigate("issue", it.date, issueLabel) } }
-                }), header = header)
-        }
-        if (showFilters) ModalBottomSheet(onDismissRequest = { showFilters = false }) {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
-                SectionTitle(stringResource(R.string.discover_sort), action = stringResource(R.string.discover_refresh)) { showFilters = false; refreshAll() }
-                Chips(sortLabels.keys.toList(), sort, { stringResource(sortLabels.getValue(it)) }) {
-                    if (it == "random" && sort == it) refreshAll()
-                    sort = it
-                }
-                val models = metadata.value?.models.orEmpty().displayModels()
-                if (models.isNotEmpty()) {
-                    SectionTitle(stringResource(R.string.discover_models))
-                    val every = stringResource(R.string.discover_all)
-                    FlowRow(Modifier.padding(horizontal = GallerySpacing.page).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(GallerySpacing.gap)) {
-                        WordChip(every, family.isEmpty()) { family = ""; showFilters = false }
-                        models.forEach { facet -> WordChip(facet.name, family == facet.id) { family = facet.id; showFilters = false } }
-                    }
-                }
-                TextButton(onClick = { showFilters = false }, modifier = Modifier.align(Alignment.End).padding(end = 16.dp)) {
-                    Text(stringResource(R.string.discover_apply))
-                }
-            }
-        }
+        } else RemoteWall(model, repository, query, library, if (model.isHome(query)) onHome else onOpen,
+            action, onRefresh = ::refreshAll, renewing = renewing,
+            extras = shown, headerReady = headerReady, clear = if (filter.isNarrowed) ({ filter = WallFilter() }) else null,
+            // A word tapped on the line stays under the finger. With the panel up there is half a window left, and it belongs to the works.
+            place = "home/$kind", restart = { at -> if (showFilters) lineTop else at ?: 0 },
+            over = { away -> FilterBlock(filter, away && !showFilters, Modifier.align(Alignment.TopEnd)) { showFilters = true } },
+            lead = if (shown.issue == null && !issueAwaited) null else ({
+                IssueContactSheet(shown.issue, library) { shown.issue?.let { model.openedIssue = it; navigate("issue", it.date, issueLabel) } }
+            }), header = header)
+        if (showFilters) FilterPanel(kind, filter, counts, choose = { choice ->
+            // The panel lists every order, so its choice is replaced and never let go. Shuffle again deals anew.
+            if (choice.group != FilterGroup.SORT) choose(choice)
+            else if (!filter.has(choice)) choose(choice)
+            else if (choice.id == "random") refreshAll()
+        }, clear = { filter = WallFilter() }, close = { showFilters = false })
     }
 }
 

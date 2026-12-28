@@ -72,7 +72,7 @@
     <string name="discover_lifestyle">Life &amp; travel</string>
     <string name="discover_search_limit">Use up to eight words and 120 characters.</string>
     <string name="discover_actions">More actions</string>
-    <string name="discover_sort">Sort by</string>
+    <string name="discover_sort">Sort</string>
     <string name="discover_apply">Done</string>
     <string name="discover_reset_hidden">Show hidden works again</string>
     <string name="discover_select_three">%1$d / 3 selected</string>

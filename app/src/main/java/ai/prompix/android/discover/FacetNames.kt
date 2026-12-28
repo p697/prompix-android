@@ -8,6 +8,8 @@ import ai.prompix.android.R
 @Composable
 fun facetName(id: String, fallback: String): String = facetLabels[id]?.let { stringResource(it) } ?: fallback
 
+internal fun isFacet(id: String) = id in facetLabels
+
 private val facetLabels = mapOf(
     "portraits" to R.string.facet_portraits,
     "fashion" to R.string.facet_fashion,

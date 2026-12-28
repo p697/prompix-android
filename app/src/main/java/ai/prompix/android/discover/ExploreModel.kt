@@ -77,6 +77,35 @@ internal class ExploreModel(
     val issues = ResourceMemory<Issue>()
     val creatorResults = ResourceMemory<List<Creator>>()
     val creatorRails = ResourceMemory<List<Creator>>()
+    /** The counts of every combination asked for in this session. */
+    private val counted = mutableStateMapOf<WallCount, FilterCounts>()
+    /** The last counts of each kind stay on show while the next ones are on their way, so nothing blinks. */
+    private val latestCounts = mutableStateMapOf<String, FilterCounts>()
+
+    fun counts(kind: String, wall: WallCount, directory: Browse?): WallCounts {
+        val exact = counted[wall]
+        return WallCounts(counted[WallCount(wall.kind)] ?: directory?.counts(), exact ?: latestCounts[kind], exact != null)
+    }
+
+    suspend fun count(kind: String, wall: WallCount) {
+        val answer = counted[wall] ?: try { repository.filterCounts(wall) }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { return } // Every word stays open.
+        if (counted.size >= 60) counted.keys.firstOrNull { it != WallCount(it.kind) }?.let(counted::remove)
+        counted[wall] = answer
+        latestCounts[kind] = answer
+    }
+
+    fun forgetCounts() = counted.clear()
+
+    private val lines = mutableMapOf<String, List<FilterChoice>>()
+    /** This visit keeps the order it opened with, so that no word moves under a finger; its counts order the next one's. */
+    fun line(kind: String): List<FilterChoice> = lines.getOrPut(kind) { FilterLine.read(kind, prefs.getString("line/$kind", null)) }
+    fun rememberLine(kind: String, base: FilterCounts) {
+        val next = FilterLine.write(FilterOffer.idle(kind, base))
+        if (next.isNotEmpty() && next != prefs.getString("line/$kind", null)) prefs.edit().putString("line/$kind", next).apply()
+    }
+
     private data class Return(val query: FeedQuery, val wall: Wall, val extras: WallExtras?)
     private var returning by mutableStateOf<Return?>(null)
 
