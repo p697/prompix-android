@@ -9,5 +9,5 @@
     <string name="chat_continue">Weiter</string>
     <string name="chat_paste">Kopiert. Füge den Prompt in deiner App ein.</string>
     <string name="doubao_open">In Doubao öffnen</string>
-    <string name="doubao_consent">Nur der vollständige Prompt-Text wird in einen neuen Chat bei Doubao eingefügt. Du kannst ihn vor dem Senden prüfen.</string>
+    <string name="doubao_consent">Nur der vollständige Prompt-Text wird für einen neuen Chat an Doubao übergeben. Falls er nicht erscheint, füge ihn in Doubao ein.</string>
 </resources>

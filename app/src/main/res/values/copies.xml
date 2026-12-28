@@ -9,5 +9,5 @@
     <string name="chat_continue">Continue</string>
     <string name="chat_paste">Prompt copied. Open your app and paste it there.</string>
     <string name="doubao_open">Open in Doubao</string>
-    <string name="doubao_consent">Share the full prompt as text only? Doubao will prefill a new chat. You can review it before sending.</string>
+    <string name="doubao_consent">Only the full prompt text goes to Doubao for a new chat. If it does not appear, paste it in Doubao.</string>
 </resources>

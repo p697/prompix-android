@@ -9,5 +9,5 @@
     <string name="chat_continue">続ける</string>
     <string name="chat_paste">コピーしました。お使いのアプリに貼り付けてください。</string>
     <string name="doubao_open">Doubaoで開く</string>
-    <string name="doubao_consent">プロンプト全文をテキストのみでDoubaoの新しいチャットに入力します。送信前に確認できます。</string>
+    <string name="doubao_consent">新しいチャット用にプロンプト全文をテキストのみでDoubaoに渡します。表示されない場合はDoubaoに貼り付けてください。</string>
 </resources>

@@ -9,5 +9,5 @@
     <string name="chat_continue">Continuar</string>
     <string name="chat_paste">Prompt copiado. Cole no aplicativo que você usa.</string>
     <string name="doubao_open">Abrir no Doubao</string>
-    <string name="doubao_consent">Apenas o texto completo do prompt será preenchido em uma nova conversa do Doubao. Você poderá revisar antes de enviar.</string>
+    <string name="doubao_consent">Apenas o texto completo do prompt será compartilhado com o Doubao para uma nova conversa. Se não aparecer, cole o texto no Doubao.</string>
 </resources>

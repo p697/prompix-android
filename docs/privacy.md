@@ -22,7 +22,7 @@ Opening a public example may request the work ID, example number and language fr
 
 After a copy in the reader, Prompix uses region and time zone settings to check locally for the official Doubao or ChatGPT app. Only if you select the app and confirm will Prompix pass the full prompt text to it, including any selected personal edits. It shares no media. Cancelling leaves the text on your clipboard. Prompix does not send your edits to its own servers.
 
-Doubao receives the text as a draft for a new chat. ChatGPT may send the message immediately. The receiving app handles the text under its own policies.
+Prompix asks Doubao to prefill a new chat. If the text does not appear, it remains available for manual paste. ChatGPT may send the message immediately. The receiving app handles the text under its own policies.
 
 If you add the daily home-screen widget, Android periodically refreshes its public content when a network connection is available. The widget can display a downloaded edition between updates.
 

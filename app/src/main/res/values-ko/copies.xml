@@ -9,5 +9,5 @@
     <string name="chat_continue">계속</string>
     <string name="chat_paste">복사했습니다. 사용할 앱에 직접 붙여넣으세요.</string>
     <string name="doubao_open">Doubao에서 열기</string>
-    <string name="doubao_consent">프롬프트 전문을 텍스트로만 Doubao의 새 채팅에 전달합니다. 보내기 전에 확인할 수 있어요.</string>
+    <string name="doubao_consent">새 채팅을 위해 프롬프트 전문을 텍스트로만 Doubao에 전달합니다. 보이지 않으면 Doubao에 직접 붙여넣으세요.</string>
 </resources>
