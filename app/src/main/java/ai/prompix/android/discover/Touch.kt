@@ -51,6 +51,8 @@ internal fun Modifier.gives(touch: InteractionSource, corner: Dp = GallerySpacin
     var focused by remember { mutableStateOf(false) }
     LaunchedEffect(touch, motion) {
         var down = 0
+        // Asked here, not of the animation: a quick tap lets go before the first one has begun, and the picture would stay small.
+        var held = 1f
         touch.interactions.collect { change ->
             when (change) {
                 is PressInteraction.Press -> { down++; press() }
@@ -60,7 +62,7 @@ internal fun Modifier.gives(touch: InteractionSource, corner: Dp = GallerySpacin
                 else -> return@collect
             }
             val to = if (down > 0 && motion) .97f else 1f
-            if (size.targetValue != to) launch { size.animateTo(to, spring(dampingRatio = .78f, stiffness = 816f)) }
+            if (held != to) { held = to; launch { size.animateTo(to, spring(dampingRatio = .78f, stiffness = 816f)) } }
         }
     }
     val line = MaterialTheme.colorScheme.onSurface

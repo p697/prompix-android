@@ -3,6 +3,7 @@ package ai.prompix.android.discover
 import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -26,6 +27,7 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import ai.prompix.android.LocalGalleryMotionEnabled
 import ai.prompix.android.reader.allows
 import ai.prompix.android.R
 import ai.prompix.android.letter.PLAIN_GROUND
@@ -40,11 +42,21 @@ internal fun LibraryState.resumable(synced: Boolean): Version? = if (!synced) nu
 
 /** Home already lives inside ArtworkGrid's margin. Its rail begins directly above the first wall column. */
 @Composable
-internal fun HomeUses(uses: List<Facet>, open: (Facet, String) -> Unit, tool: () -> Unit, waiting: Boolean = false,
+internal fun HomeUses(uses: List<Facet>, open: (Facet, String) -> Unit, tool: (() -> Unit)?, waiting: Boolean = false, chosen: String? = null,
                       resume: Version? = null, onResume: (Version) -> Unit = {}) {
     val scale = LocalDensity.current.fontScale
     val state = rememberLazyListState()
     LaunchedEffect(resume?.id) { if (resume != null && state.firstVisibleItemIndex <= 1) state.scrollToItem(0) }
+    val motion = LocalGalleryMotionEnabled.current
+    // A use chosen in the panel brings its tile into sight.
+    LaunchedEffect(chosen) {
+        val index = uses.indexOfFirst { it.id == chosen }.takeIf { it >= 0 }?.plus(if (resume != null) 1 else 0) ?: return@LaunchedEffect
+        val layout = state.layoutInfo
+        // Nothing is laid out yet on a return, which keeps the place the row was left at.
+        if (layout.visibleItemsInfo.isEmpty()) return@LaunchedEffect
+        val whole = layout.visibleItemsInfo.any { it.index == index && it.offset >= 0 && it.offset + it.size <= layout.viewportEndOffset + 1 }
+        if (!whole) { if (motion) state.animateScrollToItem(index) else state.scrollToItem(index) }
+    }
     BoxWithConstraints(Modifier.fillMaxWidth().testTag("home-uses")) {
         val gap = GallerySpacing.gap
         val minimum = if (scale >= 1.5f) 154.dp else 96.dp
@@ -58,13 +70,13 @@ internal fun HomeUses(uses: List<Facet>, open: (Facet, String) -> Unit, tool: ()
                 val label = stringResource(R.string.guide_resume)
                 UseTile(label, Facet("resume", label, 1, resume.work.previewUrl), tile.testTag("resume"), aspect) { onResume(resume) }
             }
-            items(uses.take(9), key = Facet::id) { facet ->
+            items(uses, key = Facet::id) { facet ->
                 val name = facetName(facet.id, facet.name)
-                UseTile(name, facet, tile.testTag("use-${facet.id}"), aspect) { open(facet, name) }
+                UseTile(name, facet, tile.testTag("use-${facet.id}"), aspect, chosen = chosen == facet.id) { open(facet, name) }
             }
             if (waiting) items(columns, key = { "waiting-$it" }) { WaitingTile(tile, aspect) }
             // A solitary tool must not anchor the rail at its tail when the directory arrives.
-            else item(key = if (uses.isEmpty()) "tool:standalone" else "tool:directory") {
+            else if (tool != null) item(key = if (uses.isEmpty()) "tool:standalone" else "tool:directory") {
                 val touch = remember { MutableInteractionSource() }
                 Column(tile.gives(touch).clickable(touch, null, role = Role.Button, onClick = tool)) {
                     Box(Modifier.fillMaxWidth().aspectRatio(aspect).background(MaterialTheme.colorScheme.inverseSurface), contentAlignment = Alignment.Center) {
@@ -79,19 +91,29 @@ internal fun HomeUses(uses: List<Facet>, open: (Facet, String) -> Unit, tool: ()
 
 /** A use as a picture over a slip with its name, printed in a colour of the picture. */
 @Composable
-internal fun UseTile(label: String, facet: Facet, modifier: Modifier, aspect: Float = 1.25f, open: () -> Unit) {
+internal fun UseTile(label: String, facet: Facet, modifier: Modifier, aspect: Float = 1.25f, chosen: Boolean? = null, open: () -> Unit) {
     val url = facet.coverUrl
     val reveal = rememberReveal(url)
     var picture by remember(url) { mutableStateOf<coil3.Image?>(null) }
     val ground = groundOf(url, picture)
     val touch = remember { MutableInteractionSource() }
-    Column(modifier.gives(touch).clickable(touch, null, role = Role.Button, onClick = open)) {
-        Box(Modifier.fillMaxWidth().aspectRatio(aspect).background(MaterialTheme.colorScheme.surfaceContainerHigh).paperEdge()) {
+    val colors = MaterialTheme.colorScheme
+    val answers = if (chosen == null) Modifier.clickable(touch, null, role = Role.Button, onClick = open)
+        else Modifier.selectable(chosen, touch, null, role = Role.Checkbox, onClick = open)
+    Column(modifier.gives(touch).then(answers)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(aspect).background(colors.surfaceContainerHigh).paperEdge()) {
             if (url != null) AsyncImage(coverThumbnail(url), null, Modifier.matchParentSize().reveals(reveal),
                 alignment = if (facet.id == "portraits" || facet.id == "fashion") Alignment.TopCenter else Alignment.Center,
                 contentScale = ContentScale.Crop, onSuccess = { picture = it.result.image; reveal.show(it) }, onError = { reveal.lost() })
         }
-        Slip(ground) { SlipName(label) }
+        // A solid block is what has been chosen, on a tile as on a word.
+        if (chosen == true) Row(Modifier.fillMaxWidth().background(colors.onSurface).heightIn(min = 32.dp).padding(horizontal = 9.dp, vertical = 4.dp),
+            Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+            CompositionLocalProvider(LocalContentColor provides colors.surface) {
+                SlipName(label)
+                Icon(Icons.Outlined.Close, null, Modifier.size(14.dp))
+            }
+        } else Slip(ground) { SlipName(label) }
     }
 }
 

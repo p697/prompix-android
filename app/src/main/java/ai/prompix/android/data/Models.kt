@@ -90,6 +90,11 @@ internal fun coverThumbnail(url: String): String =
 data class Issue(val date: String, val title: String, val items: List<Work>, val number: Int?)
 data class Facet(val id: String, val name: String, val count: Int, val coverUrl: String?)
 data class Browse(val uses: List<Facet>, val styles: List<Facet>, val subjects: List<Facet>, val models: List<Facet>)
+/** The part of a filter that changes how many works a wall holds; an order does not. */
+data class WallCount(val kind: String? = null, val facet: String? = null, val modelFamily: String? = null, val creator: String? = null)
+/** How many works a wall holds, and how many it would hold with any other word: each group is counted beside the choices of the others. */
+data class FilterCounts(val count: Int, val uses: Map<String, Int>, val styles: Map<String, Int>, val subjects: Map<String, Int>,
+    val models: Map<String, Int>, val creators: List<Creator>)
 data class Deck(val id: String, val name: String, val workIds: List<String>)
 data class Version(val id: String, val workId: String, val name: String, val text: String, val updatedAt: Long, val work: Work, val template: FilledTemplate? = null)
 data class CopiedWork(val work: Work, val versionId: String?)

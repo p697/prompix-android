@@ -71,7 +71,7 @@
     <string name="discover_lifestyle">Vie et voyages</string>
     <string name="discover_search_limit">Utilisez huit mots et 120 caractères au maximum.</string>
     <string name="discover_actions">Autres actions</string>
-    <string name="discover_sort">Trier par</string>
+    <string name="discover_sort">Tri</string>
     <string name="discover_apply">Terminé</string>
     <string name="discover_reset_hidden">Réafficher les œuvres masquées</string>
     <string name="discover_select_three">%1$d / 3 sélectionnés</string>

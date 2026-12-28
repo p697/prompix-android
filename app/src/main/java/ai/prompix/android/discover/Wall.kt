@@ -49,7 +49,19 @@ internal fun LibraryState.visible(work: Work): Boolean = work.id !in removed && 
 internal fun RemoteWall(model: ExploreModel, repository: PrompixRepository, query: FeedQuery,
                         library: LibraryState, onOpen: (Work) -> Unit, action: Action,
                         onRefresh: (() -> Unit)? = null, renewing: Boolean = false, lead: (@Composable () -> Unit)? = null,
-                        extras: WallExtras? = null, headerReady: Boolean = true, header: (@Composable () -> Unit)? = null) = WallViewport(query) { grid, retain ->
+                        extras: WallExtras? = null, headerReady: Boolean = true, clear: (() -> Unit)? = null,
+                        /** Walls that share a place also share their grid: what stands above the works stays as it is while they change.
+                         *  `restart` says where the next one begins, given how far the head is scrolled while it can be seen. */
+                        place: Any = query, restart: (at: Int?) -> Int = { 0 },
+                        over: (@Composable BoxScope.(away: Boolean) -> Unit)? = null, header: (@Composable () -> Unit)? = null) = WallViewport(place) { grid, retain ->
+    val shownQuery = remember(grid) { arrayOf(query) }
+    // Before the new works are laid out, so that they never stand for a frame where the old ones were scrolled to.
+    SideEffect {
+        if (shownQuery[0] != query) {
+            shownQuery[0] = query
+            grid.requestScrollToItem(0, restart(grid.firstVisibleItemScrollOffset.takeIf { grid.firstVisibleItemIndex == 0 }))
+        }
+    }
     val memory = LocalGalleryWallMemory.current
     val checkpoint = remember(query, memory?.restored) { memory?.restored?.takeIf { it.matches(query) } }
     var anchorReady by remember(query, checkpoint) { mutableStateOf(checkpoint == null) }
@@ -109,17 +121,14 @@ internal fun RemoteWall(model: ExploreModel, repository: PrompixRepository, quer
         if (!anchorReady || waiting && checkpoint != null) ArtworkGrid {
             if (header != null) item(span = StaggeredGridItemSpan.FullLine) { header() }
             wallPlaceholders()
-        } else if (waiting) ArtworkGrid(state = grid) {
-            // The same grid the works come into: what stands above them keeps its place and its pictures.
-            if (header != null) item(key = "header", span = StaggeredGridItemSpan.FullLine) { header() }
-            if (lead != null) item(key = "daily-issue") { lead() }
-            wallPlaceholders()
         } else ArtworkGrid(state = grid) {
             if (header != null) item(key = "header", span = StaggeredGridItemSpan.FullLine) { header() }
-            if (noticeAtHead) item(key = "offline", span = StaggeredGridItemSpan.FullLine) {
+            if (!waiting && noticeAtHead) item(key = "offline", span = StaggeredGridItemSpan.FullLine) {
                 WallNotice(wall) { model.releaseReturn(query); memory?.leaveCheckpoint(query); model.fetch(query, refresh = true) }
             }
             if (lead != null) item(key = "daily-issue") { lead() }
+            // The same grid the works come into: what stands above them keeps its place and its pictures.
+            if (waiting) { wallPlaceholders(); return@ArtworkGrid }
             items(visible.size, key = { "work-" + visible[it].id }, contentType = { "work" }) { index ->
                 val work = visible[index]
                 ArtworkCard(work, onOpen = {
@@ -151,10 +160,14 @@ internal fun RemoteWall(model: ExploreModel, repository: PrompixRepository, quer
                         wall.cursor != null -> TextButton(onClick = { model.releaseReturn(query); memory?.leaveCheckpoint(query); model.fetch(query, append = true) }) {
                             Text(stringResource(R.string.discover_more))
                         }
-                        wall.ready && visible.isEmpty() -> EmptyState(stringResource(R.string.discover_empty))
+                        wall.ready && visible.isEmpty() -> EmptyState(stringResource(R.string.discover_empty), label = R.string.discover_clear, retry = clear)
                     }
                 }
             }
+        }
+        if (over != null) {
+            val away by remember(grid) { derivedStateOf { grid.firstVisibleItemIndex > 0 } }
+            over(away)
         }
     }
     operations?.let { work ->

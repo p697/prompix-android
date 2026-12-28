@@ -305,11 +305,11 @@ private fun NamedWall(model: ExploreModel, repository: PrompixRepository, librar
 }
 
 @Composable
-internal fun EmptyState(message: String, modifier: Modifier = Modifier, retry: (() -> Unit)? = null) {
+internal fun EmptyState(message: String, modifier: Modifier = Modifier, label: Int = R.string.discover_retry, retry: (() -> Unit)? = null) {
     Column(modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (retry != null) OutlinedButton(onClick = retry, shape = RectangleShape) { Text(stringResource(R.string.discover_retry)) }
+        if (retry != null) OutlinedButton(onClick = retry, shape = RectangleShape) { Text(stringResource(label)) }
     }
 }
 

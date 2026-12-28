@@ -299,6 +299,13 @@ class PrompixRepository internal constructor(
         kept(url)?.let { readBrowse(url, it, kept = true, locale) }
     }
 
+    /** What every other choice beside these would leave on a wall. Never kept: an old number would dim a word that leads somewhere. */
+    suspend fun filterCounts(wall: WallCount): FilterCounts = readContent {
+        val body = transport.fetch(transport.url("filters", mapOf("kind" to wall.kind, "facet" to wall.facet, "modelFamily" to wall.modelFamily, "creator" to wall.creator)))
+        val hidden = database.read { strings("SELECT id FROM creators WHERE hidden=1").toSet() }
+        body.asFilterCounts().let { counts -> counts.copy(creators = counts.creators.filter { it.id !in hidden }) }
+    }
+
     private fun browseUrl(kind: String?, facet: String?, locale: String) =
         transport.url("browse", mapOf("kind" to kind, "facet" to facet, "locale" to locale, "supports" to "game"))
 

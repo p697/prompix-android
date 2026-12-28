@@ -76,4 +76,16 @@ class DataContractsTest {
         rows.put(JSONObject().put("id", "one"))
         assertThrows(InvalidResponse::class.java) { decode(page) }
     }
+
+    @Test fun filterCountsKeepEachGroupAndRejectNegativeNumbers() {
+        val body = JSONObject("""{"schemaVersion":3,"count":7,"facets":{"useCase":[{"id":"travel","count":3}],"style":[],"subject":[{"id":"city","count":2}]},
+            "modelFamilies":[{"id":"gpt-image","count":5}],"creators":[{"creator":{"id":"x-1","displayName":"Ada"},"count":4}]}""")
+        val counts = body.asFilterCounts()
+        assertEquals(7, counts.count)
+        assertEquals(mapOf("travel" to 3), counts.uses)
+        assertEquals(mapOf("city" to 2), counts.subjects)
+        assertEquals(listOf(4), counts.creators.map(Creator::count))
+        body.getJSONArray("modelFamilies").getJSONObject(0).put("count", -1)
+        assertThrows(InvalidResponse::class.java) { body.asFilterCounts() }
+    }
 }

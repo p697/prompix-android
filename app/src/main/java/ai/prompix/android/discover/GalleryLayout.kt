@@ -14,6 +14,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -80,10 +81,11 @@ internal fun Heading(text: String, back: (() -> Unit)? = null, brand: Boolean = 
 /**
  * One word that can be tapped, the same wherever it stands: grey paper, and a solid block once it is chosen. A `quiet` one
  * has no paper of its own until then. It is drawn lower than the 48dp it answers to, so rows of them need no space between
- * them. `selected` is null where nothing can be chosen.
+ * them. `selected` is null where nothing can be chosen. One that is not `enabled` is dimmed, and a `removable` one says it can be taken off.
  */
 @Composable
-internal fun WordChip(text: String, selected: Boolean? = null, modifier: Modifier = Modifier, enabled: Boolean = true, quiet: Boolean = false, onClick: () -> Unit) {
+internal fun WordChip(text: String, selected: Boolean? = null, modifier: Modifier = Modifier, enabled: Boolean = true, quiet: Boolean = false,
+                      removable: Boolean = false, lead: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val touch = remember { MutableInteractionSource() }
     val on by animateFloatAsState(if (selected == true) 1f else 0f, if (LocalGalleryMotionEnabled.current) tween(160) else snap(), label = "Chosen")
@@ -92,8 +94,14 @@ internal fun WordChip(text: String, selected: Boolean? = null, modifier: Modifie
     Box(modifier.then(answers).padding(vertical = 5.dp).gives(touch)
         .background(if (quiet) colors.onSurface.copy(alpha = on) else lerp(colors.surfaceContainerHigh, colors.onSurface, on))
         .heightIn(min = 38.dp).padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
-        Text(text, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = lerp(colors.onSurface, colors.surface, on),
-            maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val ink = lerp(colors.onSurface, colors.surface, on).copy(alpha = if (enabled) 1f else .28f)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            lead?.invoke()
+            // No weight here: a row that scrolls has no width to share out, and the word would get none.
+            Text(text, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = ink,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (removable) Icon(Icons.Outlined.Close, null, Modifier.size(14.dp), tint = ink)
+        }
     }
 }
 
@@ -168,6 +176,9 @@ internal fun GalleryTabs(ids: List<String>, selection: String, label: @Composabl
     }
 }
 
+/** The room above the first row of a wall. An item scrolled to stands this far down. */
+internal val GRID_TOP = 4.dp
+
 @Composable
 internal fun ArtworkGrid(state: LazyStaggeredGridState = rememberLazyStaggeredGridState(),
                          content: LazyStaggeredGridScope.() -> Unit) {
@@ -181,7 +192,7 @@ internal fun ArtworkGrid(state: LazyStaggeredGridState = rememberLazyStaggeredGr
                 ((if (wideText) 240.dp else 180.dp) + GallerySpacing.gap)).toInt().coerceAtLeast(2)
         }
         LazyVerticalStaggeredGrid(StaggeredGridCells.Fixed(columns), state = state, modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = GallerySpacing.wall, end = GallerySpacing.wall, top = 4.dp, bottom = 12.dp + LocalPageFoot.current),
+            contentPadding = PaddingValues(start = GallerySpacing.wall, end = GallerySpacing.wall, top = GRID_TOP, bottom = 12.dp + LocalPageFoot.current),
             horizontalArrangement = Arrangement.spacedBy(GallerySpacing.gap), verticalItemSpacing = GallerySpacing.gap,
             content = content)
     }
