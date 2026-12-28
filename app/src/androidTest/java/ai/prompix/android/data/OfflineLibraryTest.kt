@@ -66,6 +66,23 @@ class OfflineLibraryTest {
                     .put("nextCursor", if (cursor == null) "page-two" else "page-three")
                 if (expired && cursor != null) 400 else 200
             }
+            "/api/sample/fp-test/2", "/api/sample/fp-test/0", "/v3/contents/fp-test" -> {
+                val sample = request.url.encodedPath.startsWith("/api/")
+                if (sample) {
+                    assertEquals("prompix.ai", request.url.host)
+                    assertEquals("zh-Hans", request.url.queryParameter("locale"))
+                    schema.put("sample", 2)
+                }
+                item.put("id", "fp-test").put("presentation", "general")
+                    .put("media", JSONObject().put("imageURL", "https://api.prompix.ai/media/test.png"))
+                    .put("prompt", if (sample) "Blue" else "Green")
+                schema.put("revision", revision).put("item", item)
+                when {
+                    removed -> 410
+                    request.url.encodedPath.endsWith("/0") -> 404
+                    else -> 200
+                }
+            }
             "/v3/contents/" + workId -> {
                 if (!omitPresentation) item.put("presentation", if (restricted) "suggestive" else "general")
                 schema.put("revision", revision).put("item", item.put("prompt", "Original text")).put("availableLanguages", JSONArray())
@@ -219,13 +236,14 @@ class OfflineLibraryTest {
     }
 
     @Test fun oldSchemasMigrateWithoutChangingPrivateVersionText() {
-        for (version in 1..2) {
+        for (version in 1..3) {
             val oldName = "legacy-template-" + UUID.randomUUID() + ".db"
             try {
                 context.openOrCreateDatabase(oldName, Context.MODE_PRIVATE, null).use { old ->
                     old.execSQL("CREATE TABLE versions (id TEXT PRIMARY KEY, work TEXT NOT NULL, name TEXT NOT NULL, text TEXT NOT NULL, modified INTEGER NOT NULL)")
-                    if (version == 2) old.execSQL("CREATE TABLE withheld (id TEXT PRIMARY KEY)")
+                    if (version >= 2) old.execSQL("CREATE TABLE withheld (id TEXT PRIMARY KEY)")
                     old.execSQL("INSERT INTO versions VALUES ('v','work','Title','Private words',1)")
+                    if (version == 3) old.execSQL("ALTER TABLE versions ADD COLUMN template_data TEXT")
                     old.version = version
                 }
                 val upgraded = LibraryDatabase(context, oldName)
@@ -237,10 +255,77 @@ class OfflineLibraryTest {
                         assertTrue(it.isNull(1))
                     }
                     assertEquals("withheld", db.one("SELECT name FROM sqlite_master WHERE name='withheld'"))
-                    assertEquals(3, db.version)
+                    assertEquals(4, db.version)
+                    assertEquals("0", db.one("SELECT COUNT(*) FROM copies"))
                 } finally { upgraded.close() }
             } finally { context.deleteDatabase(oldName) }
         }
+    }
+
+    @Test fun samplesUseTheirOwnCacheAndHonorRemoval() = runBlocking {
+        val locale = "zh-Hans"
+        val id = "fp-test"
+        assertEquals("Green", repo.sampleDetail(id, 0, locale).prompt)
+        val sample = repo.sampleDetail(id, 2, locale)
+        assertEquals(2, sample.sample)
+        assertEquals("Blue", sample.prompt)
+        assertTrue(repo.rememberCopy(sample.copy(imageUrl = "file:///synthetic-preview")))
+        assertEquals(sample.imageUrl, repo.library.first().copied.single().work.imageUrl)
+        assertEquals(2, repo.library.first().copied.single().work.sample)
+        offline = true
+        assertEquals("Blue", repo.sampleDetail(id, 2, locale).prompt)
+        assertEquals("Green", repo.detail(id, locale = locale).prompt)
+        offline = false
+        removed = true
+        try { repo.sampleDetail(id, 2, locale); fail("Removed samples must never fall back to the original") }
+        catch (e: ContentUnavailable) { assertEquals(410, e.status) }
+        assertTrue(repo.library.first().copied.isEmpty())
+        assertTrue(id in repo.library.first().removed)
+    }
+
+    @Test fun copiesAreBoundedIndependentAndRecopyMovesToFront() = runBlocking {
+        val work = repo.detail(workId)
+        repo.save(work)
+        for (index in 0..60) repo.rememberCopy(work.copy(id = "copy-$index"))
+        val rows = repo.library.first().copied
+        assertEquals((60 downTo 1).map { "copy-$it" }, rows.map { it.work.id })
+        repo.rememberCopy(work.copy(id = "copy-8"))
+        db.close()
+        open()
+        offline = true
+        assertEquals(60, repo.library.first().copied.size)
+        assertEquals("copy-8", repo.library.first().copied.first().work.id)
+        repo.removeCopy("copy-8")
+        assertEquals(59, repo.library.first().copied.size)
+        repo.clearCopies()
+        assertTrue(repo.library.first().copied.isEmpty())
+        assertEquals(workId, repo.library.first().works.single().id)
+    }
+
+    @Test fun copiesReferencePrivateVersionsAndRespectVisibility() = runBlocking {
+        val artist = Creator("artist", "Test")
+        val work = repo.detail(workId).copy(creator = artist)
+        val version = repo.createVersion(work, "Private title", "Private words")
+        repo.rememberCopy(work, version)
+        val entry = repo.library.first().copied.single()
+        assertEquals(version, entry.versionId)
+        assertEquals(work.title, entry.work.title)
+        assertTrue(entry.work.prompt.isEmpty() && entry.work.raw.isEmpty())
+        repo.hideCreator(artist, true)
+        assertTrue(repo.library.first().copied.isEmpty())
+        repo.hideCreator(artist, false)
+        repo.dismiss(workId, true)
+        assertTrue(repo.library.first().copied.isEmpty())
+        repo.dismiss(workId, false)
+        repo.deleteVersion(version)
+        assertNull(repo.library.first().copied.single().versionId)
+        restricted = true
+        try { repo.detail(workId); fail("Restricted") } catch (_: ContentUnavailable) {}
+        assertTrue(repo.library.first().copied.isEmpty())
+        removed = true
+        repo.syncRemovals()
+        repo.rememberCopy(work)
+        assertNull(db.read { one("SELECT id FROM copies") })
     }
 
     @Test fun invalidCollectionRollsBackImplicitSave() {

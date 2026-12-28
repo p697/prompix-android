@@ -66,6 +66,16 @@ Each reader route can retain its most recently resolved public detail in memory,
 
 The local library owns saved works, memberships, private versions and the set of removed work IDs. A deletion updates the checkpoint together with its mutations. An older feed or detail response must never resurrect a removed work. A saved preview is bounded separately from the transient image-loading cache. Full videos require a network connection.
 
+## Returning to copied works
+
+**Saved → Copied** holds the 60 most recently copied catalogue works on the device. The copy action replaces a row in one transaction after the clipboard write succeeds. The card contains public metadata, an optional Studio sample number and a nullable reference to the local version. It never contains the copied text. Deleting a version clears the reference. Removing the card, clearing this list or changing recommendation settings leaves saved works and versions intact. Dismissals, hidden creators, reclassification, missing revisions and takedowns apply to this list too.
+
+[Gallery links](../app/src/main/java/ai/prompix/android/GalleryLinks.kt) accept public website prompt paths and `prompix://work/<id>` on both preview and release. Links cannot specify a private version. For Studio works, a single `sample=0` through `sample=3` selects a public example. The app reads `https://prompix.ai/api/sample/<id>/<index>?locale=<locale>` with the same size and schema checks as a v3 detail. Each sample has a separate cache key. A missing example falls back to the work. A 410 removes the work and its samples.
+
+[NativeChat](../app/src/main/java/ai/prompix/android/reader/NativeChat.kt) offers one optional action after copying in the reader. Hong Kong and Macao locale or time zone signals exclude both apps, including when the settings conflict. A mainland China locale or time zone selects [Doubao](https://www.doubao.com/.well-known/assetlinks.json) for image and video works. Other known regions use [ChatGPT](https://chatgpt.com/.well-known/assetlinks.json) for image works only. The installed handler’s package name and signing certificate must match the provider’s published association. Confirmation checks the target again and sends a package- and component-specific VIEW intent with only the encoded prompt. The client never opens a browser, chooser or alternate provider for this action. It skips URLs over 13,000 encoded characters without shortening them. This local limit and the receiver’s handling of a new chat can vary independently.
+
+Doubao’s [documented mobile scheme](https://open.doubao.com/document/plugin-docs-center/build/mcp-server-development/plugin-development-spec/doubao-deep-link-and-direct-navigation) uses `open_new_conversation=1` and `input_text`. It omits automatic sending, conversation IDs and media. ChatGPT receives the text in the `q` parameter on its app link and may send it immediately. Both handoffs require separate confirmation.
+
 ## Search, editing and related works
 
 - Search requests topic recovery with the first work page. If the service returns a matched topic, subsequent pages use it as the query with the same filters and release. Expired cursors restart from the reader’s words. Literal and flexible searches keep separate cache keys. A flexible search can also use an older literal page offline.

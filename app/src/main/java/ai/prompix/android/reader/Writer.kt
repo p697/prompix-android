@@ -150,6 +150,14 @@ internal fun Writer(work: Work, repo: PrompixRepository, versionId: String?, nam
         writer.finish()
         onClose(updated)
     }
+    var copied by remember(writer.text) { mutableIntStateOf(0) }
+    LaunchedEffect(copied) {
+        if (copied != 0) {
+            kotlinx.coroutines.delay(1600)
+            copied = 0
+        }
+    }
+    val scope = rememberCoroutineScope()
     var closing by remember { mutableStateOf(false) }
     var confirmLoss by remember { mutableStateOf(false) }
     fun close() {
@@ -193,10 +201,17 @@ internal fun Writer(work: Work, repo: PrompixRepository, versionId: String?, nam
                         })
                     if (writer.failed) TextButton(onClick = writer::flush) { Text(stringResource(R.string.reader_retry)) }
                     val context = LocalContext.current
-                    TextButton(enabled = writer.text.isNotBlank(), onClick = {
-                        if (copyPrompt(context, writer.text, personal = true)) LocalRecommendations.get(context).record(work, LocalAction.COPIED)
+                    val ready = writer.session == session && (!writer.saving || writer.id != null)
+                    TextButton(enabled = ready && writer.text.isNotBlank(), onClick = {
+                        if (copyPrompt(context, writer.text, personal = true)) {
+                            copied++
+                            val copiedVersion = writer.id
+                            scope.launch { repo.rememberCopy(work, copiedVersion) }
+                            LocalRecommendations.get(context).record(work, LocalAction.COPIED)
+                        }
                     }) {
-                        Text(stringResource(R.string.reader_copy))
+                        Text(stringResource(if (copied > 0) R.string.reader_copied else R.string.reader_copy),
+                            Modifier.semantics { if (copied > 0) liveRegion = LiveRegionMode.Polite })
                     }
                 }
             }

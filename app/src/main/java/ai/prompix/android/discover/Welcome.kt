@@ -1,5 +1,6 @@
 package ai.prompix.android.discover
 
+import ai.prompix.android.reader.copyPrompt
 import androidx.compose.ui.graphics.RectangleShape
 import ai.prompix.android.letter.Swatch
 import ai.prompix.android.letter.groundOf
@@ -307,8 +308,11 @@ private fun WorkFan(works: List<OnboardingArtwork>, front: Int, setFront: (Int) 
             }
         }
         Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) {
-            context.copyPrompt(prompt); haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-            lastInteraction++; copied = true
+            if (copyPrompt(context, prompt)) {
+                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                lastInteraction++
+                copied = true
+            }
         }.semantics { liveRegion = LiveRegionMode.Polite }, contentAlignment = Alignment.Center) {
             // Printed on a work's ground, so the block is white on every wall.
             CopyBlock(copied, paper = Color.White, ink = Color.Black)

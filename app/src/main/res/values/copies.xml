@@ -1,0 +1,13 @@
+<resources>
+    <string name="copies_title">Copied</string>
+    <string name="copies_empty">Find the last 60 works you copied on this device here.</string>
+    <string name="copies_remove">Remove %1$s from Copied</string>
+    <string name="copies_clear_confirm">Clear copy history on this device? Your saved works and versions will stay.</string>
+    <string name="copies_hint">Find this work in Saved → Copied.</string>
+    <string name="chat_open">Open in ChatGPT</string>
+    <string name="chat_consent">The full prompt will go to ChatGPT for a new chat. ChatGPT may send it immediately. Only continue if you want to share this text.</string>
+    <string name="chat_continue">Continue</string>
+    <string name="chat_paste">Prompt copied. Open your app and paste it there.</string>
+    <string name="doubao_open">Open in Doubao</string>
+    <string name="doubao_consent">Only the full prompt text goes to Doubao for a new chat. If it does not appear, paste it in Doubao.</string>
+</resources>

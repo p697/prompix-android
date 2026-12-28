@@ -1,6 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <queries>
+        <package android:name="com.openai.chatgpt"/>
+        <package android:name="com.larus.nova"/>
+    </queries>
     <application android:enableOnBackInvokedCallback="true" android:name=".PrompixApplication" android:localeConfig="@xml/locales" android:dataExtractionRules="@xml/extraction_rules" android:supportsRtl="true" android:fullBackupContent="false" android:allowBackup="false" android:usesCleartextTraffic="false" android:label="@string/app_name" android:icon="@mipmap/ic_launcher" android:theme="@style/Theme.Prompix">
         <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize" android:launchMode="singleTop">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
@@ -10,7 +14,20 @@
                 <data android:host="prompix.ai"/>
                 <data android:pathPrefix="/prompts/"/>
                 <data android:pathPrefix="/zh/prompts/"/>
+                <data android:pathPrefix="/zh-hant/prompts/"/>
+                <data android:pathPrefix="/ja/prompts/"/>
+                <data android:pathPrefix="/ko/prompts/"/>
+                <data android:pathPrefix="/es/prompts/"/>
+                <data android:pathPrefix="/pt-br/prompts/"/>
+                <data android:pathPrefix="/fr/prompts/"/>
+                <data android:pathPrefix="/de/prompts/"/>
                 <data android:pathPrefix="/daily/"/><data android:pathPrefix="/zh/daily/"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="prompix" android:host="work" android:pathPrefix="/"/>
             </intent-filter>
         </activity>
         <receiver android:name=".widget.DailyIssueWidget" android:exported="false">

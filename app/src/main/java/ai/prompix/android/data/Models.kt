@@ -76,6 +76,7 @@ data class Work(
     val hints: WorkHints = WorkHints(),
     val guide: WorkGuide = WorkGuide(),
     val general: Boolean = false,
+    val sample: Int? = null,
 ) {
     /** The hosted 480px cover preserves bandwidth and decode memory on a two-column wall. */
     val previewUrl: String?
@@ -91,6 +92,8 @@ data class Facet(val id: String, val name: String, val count: Int, val coverUrl:
 data class Browse(val uses: List<Facet>, val styles: List<Facet>, val subjects: List<Facet>, val models: List<Facet>)
 data class Deck(val id: String, val name: String, val workIds: List<String>)
 data class Version(val id: String, val workId: String, val name: String, val text: String, val updatedAt: Long, val work: Work, val template: FilledTemplate? = null)
+data class CopiedWork(val work: Work, val versionId: String?)
+
 data class LibraryState(
     val works: List<Work> = emptyList(),
     val decks: List<Deck> = emptyList(),
@@ -100,6 +103,7 @@ data class LibraryState(
     val dismissed: Set<String> = emptySet(),
     val removed: Set<String> = emptySet(),
     val missingRevisions: Map<String, String> = emptyMap(),
+    val copied: List<CopiedWork> = emptyList(),
 )
 
 internal val workIdPattern = Regex("[a-z0-9-]{1,200}")
@@ -110,6 +114,7 @@ fun workIdFromLink(url: String): String? {
     val uri = runCatching { URI(url) }.getOrNull() ?: return null
     if (uri.scheme != "https" || uri.host != "prompix.ai" || uri.userInfo != null || uri.port !in listOf(-1, 443)) return null
     val segment = publicPath.matchEntire(uri.rawPath.orEmpty())?.groupValues?.get(1) ?: return null
+    if (segment.startsWith("fp-")) return segment
     val code = segment.substringAfterLast('-')
     return when {
         Regex("x[0-9a-z]{8,17}").matches(code) -> code.drop(1).toBigInteger(36).takeIf { it.signum() > 0 }?.let { "x-post-" + it } ?: segment

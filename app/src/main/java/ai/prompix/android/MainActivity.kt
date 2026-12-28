@@ -167,6 +167,7 @@ private class GallerySession(private val repository: PrompixRepository) : ViewMo
     }
     /** Only the last card touched is worth waiting for. */
     fun expect(work: Work) {
+        if (work.sample != null) return
         val route = "work/" + work.id
         expected?.takeIf { it != route }?.let(::dropEarly)
         expected = route
@@ -194,13 +195,13 @@ private fun Gallery(repository: PrompixRepository, incoming: String?, hinge: and
         }
     }
     fun open(work: Work, from: String, version: String? = null, home: Boolean = false) {
-        val route = if (version == null) "work/" + work.id else "work/" + work.id + "/" + version
+        val route = workRoute(work.id, version, work.sample)
         // Two fingers may come down on two cards at once. Only the page on top opens another.
         if (route == stack.last() || desk.single && from != stack.last()) return
         if (cards[route]?.revision != work.revision) session.details.remove(route)
         cards[route] = work
         session.fromHome[route] = home && version == null && work.revision.isNotBlank()
-        if (version == null) session.askEarly(route, work)
+        if (version == null && work.sample == null) session.askEarly(route, work)
         val anchored = anchor.matches(from, work.id)
         if (anchored) origins[route] = from else origins.remove(route)
         desk.open(route, if (anchored) ArtworkKey(from, work.id) else null)
@@ -303,8 +304,10 @@ private fun Gallery(repository: PrompixRepository, incoming: String?, hinge: and
                                     ::back, { open(it, route) })
                                 else -> {
                                     val id = route.substringAfter('/').substringBefore('/')
-                                    Reader(cards[route] ?: Work(id = id), repository, library, ::back,
-                                        { open(it, route) }, initialVersionId = route.split('/').getOrNull(2),
+                                    val parts = route.split('/')
+                                    val sample = parts.getOrNull(3)?.toIntOrNull()
+                                    Reader(cards[route] ?: Work(id = id, sample = sample), repository, library, ::back,
+                                        { open(it, route) }, initialVersionId = parts.getOrNull(2)?.ifEmpty { null },
                                         initialDetail = session.details[route], fromHome = session.fromHome[route] == true,
                                         onResolved = { snapshot ->
                                             if (snapshot == null) session.details.remove(route)

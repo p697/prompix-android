@@ -1,0 +1,13 @@
+<resources>
+    <string name="copies_title">复制过</string>
+    <string name="copies_empty">这里会保留你在这台设备上复制过的最近 60 件作品。</string>
+    <string name="copies_remove">从复制记录移除「%1$s」</string>
+    <string name="copies_clear_confirm">清空本机的复制记录？收藏和个人版本会保留。</string>
+    <string name="copies_hint">稍后可在「收藏 → 复制过」找到这件作品。</string>
+    <string name="chat_open">在 ChatGPT 中打开</string>
+    <string name="chat_consent">完整提示词会交给 ChatGPT，用于新对话。它可能会直接发送，请确认愿意分享这段文字。</string>
+    <string name="chat_continue">继续</string>
+    <string name="chat_paste">已复制，请在使用的工具里手动粘贴。</string>
+    <string name="doubao_open">在豆包中打开</string>
+    <string name="doubao_consent">仅将完整提示词文字交给豆包，用于新对话。若未填入，请在豆包中手动粘贴。</string>
+</resources>

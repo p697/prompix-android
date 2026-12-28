@@ -6,6 +6,7 @@ import java.io.IOException
 import java.time.LocalDate
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,6 +15,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -29,6 +31,7 @@ class PrompixRepository internal constructor(
     constructor(context: Context, onVisibilityChanged: () -> Unit = {}) :
         this(context, LibraryDatabase(context.applicationContext), FeedTransport(), onVisibilityChanged)
     private val removals = Mutex()
+    private val copyChanges = Mutex()
     private val synced = MutableStateFlow(false)
     internal val removalsReady = synced.asStateFlow()
     private val previews = PinnedPreviews(context.applicationContext)
@@ -36,7 +39,8 @@ class PrompixRepository internal constructor(
     private val studio = StudioEdition(context.applicationContext)
     private fun localImage(work: Work) = previews.local(studio.localImage(work))
     val library: Flow<LibraryState> = database.library.map { state ->
-        state.copy(works = state.works.map(::localImage), versions = state.versions.map { it.copy(work = localImage(it.work)) })
+        state.copy(works = state.works.map(::localImage), versions = state.versions.map { it.copy(work = localImage(it.work)) },
+            copied = state.copied.map { it.copy(work = localImage(it.work)) })
     }.flowOn(Dispatchers.IO)
 
     suspend fun feed(query: FeedQuery = FeedQuery(), cursor: String? = null, release: String? = null): Page<Work> = readContent {
@@ -185,23 +189,55 @@ class PrompixRepository internal constructor(
         studio.localImage(work)
     }
 
-    suspend fun cachedDetail(id: String, revision: String? = null, locale: String = contentLocale()): Work? = readContent {
+    /** A public Studio selection shares the work ID, never a cache entry, with the original. */
+    internal suspend fun sampleDetail(id: String, index: Int, locale: String): Work {
+        require(index in 0..3 && id.startsWith("fp-") && workIdPattern.matches(id))
+        database.read { requireAvailable(id) }
+        val url = "https://prompix.ai/api/sample/$id/$index".toHttpUrl().newBuilder().addQueryParameter("locale", locale).build()
+        try {
+            return readContent {
+                val body = transport.fetch(url, 2_000_000L)
+                val work = decodeDetail(body, locale)
+                if (work.id != id || work.sample != index || !work.general || work.prompt.isBlank() || work.imageUrl == null)
+                    throw InvalidResponse()
+                database.write(notify = false) {
+                    requireAvailable(id, work.revision)
+                    keepResponse("sample/$id/$index/$locale", body.toString(), id, work.revision, locale)
+                }
+                localImage(work)
+            }
+        } catch (error: IOException) {
+            if (error is ContentUnavailable && error.status == 410) {
+                database.write { forgetWork(id); previews.remove(id) }
+                onVisibilityChanged()
+                throw error
+            }
+            if (error.allowsOffline) cachedDetail(id, locale = locale, sample = index)?.let { return it }
+            else database.write(notify = false) { delete("cache", "key=?", arrayOf("sample/$id/$index/$locale")) }
+            return detail(id, locale = locale)
+        }
+    }
+
+    suspend fun cachedDetail(id: String, revision: String? = null, locale: String = contentLocale(), sample: Int? = null): Work? = readContent {
         database.read {
             requireAvailable(id, revision)
             val missing = one("SELECT value FROM metadata WHERE key=?", "studio-missing/$id")
-            val query = "SELECT data FROM cache WHERE work=? AND locale=?" + (if (revision == null) "" else " AND revision=?") + " ORDER BY touched DESC,rowid DESC LIMIT 1"
-            val args = listOfNotNull(id, locale, revision).toTypedArray()
+            val query = "SELECT data FROM cache WHERE work=? AND locale=? AND key GLOB ?" +
+                (if (revision == null) "" else " AND revision=?") + " ORDER BY touched DESC,rowid DESC LIMIT 1"
+            val pattern = if (sample == null) "detail/*" else "sample/$id/$sample/*"
+            val args = listOfNotNull(id, locale, pattern, revision).toTypedArray()
             val cached = one(query, *args)
             if (cached != null) return@read localImage(decodeDetail(JSONObject(cached), locale))
             val kept = one("SELECT data FROM works WHERE id=?", id)?.let(::JSONObject)
             if (kept != null && kept.string("revision") != missing && (revision == null || revision == kept.string("revision"))) {
                 val saved = localImage(decodeDetail(kept, locale))
-                if (locale != "original" && saved.locale != locale) {
+                if (saved.sample != sample) return@read if (sample == null) studio.detail(this, id, revision, locale) else null
+                if (sample == null && locale != "original" && saved.locale != locale) {
                     studio.detail(this, id, saved.revision, locale)?.let { return@read it }
                 }
                 return@read saved
             }
-            studio.detail(this, id, revision, locale)
+            if (sample == null) studio.detail(this, id, revision, locale) else null
         }
     }
 
@@ -313,6 +349,50 @@ class PrompixRepository internal constructor(
             if (entries.isNotEmpty()) onVisibilityChanged()
             after = next
         } while (more)
+    }
+
+    /** Called only after the clipboard accepts the text. No text or clipboard content is read back. */
+    internal suspend fun rememberCopy(work: Work, version: String? = null): Boolean {
+        if (!work.general) return false
+        // Once the clipboard has accepted a copy, finish the short transaction even if the reader closes.
+        return try {
+            withContext(NonCancellable) { storeCopy(work, version) }
+            true
+        } catch (_: ContentUnavailable) {
+            false // A concurrent removal wins.
+        } catch (_: android.database.sqlite.SQLiteException) {
+            false // Clipboard success is independent of available disk space.
+        }
+    }
+
+    private suspend fun storeCopy(work: Work, version: String?) = copyChanges.withLock {
+        database.write {
+            requireAvailable(work.id, work.revision)
+            val values = android.content.ContentValues().apply {
+                put("id", work.id)
+                put("revision", work.revision)
+                put("kind", work.kind)
+                put("title", work.title.take(512))
+                put("model", work.model.take(160))
+                put("image", work.publicCover())
+                put("ratio", work.aspectRatio)
+                put("creator", work.creator?.id)
+                put("sample", work.sample)
+                if (version != null) put("version", one("SELECT id FROM versions WHERE id=? AND work=?", version, work.id))
+            }
+            // Replace the row to move this work to the front even when the clock changes.
+            delete("copies", "id=?", arrayOf(work.id))
+            insertOrThrow("copies", null, values)
+            execSQL("DELETE FROM copies WHERE rowid IN (SELECT rowid FROM copies ORDER BY rowid DESC LIMIT -1 OFFSET 60)")
+        }
+    }
+
+    internal suspend fun removeCopy(id: String) = copyChanges.withLock {
+        database.write { delete("copies", "id=?", arrayOf(id)); Unit }
+    }
+
+    internal suspend fun clearCopies() = copyChanges.withLock {
+        database.write { delete("copies", null, null); Unit }
     }
 
     suspend fun save(work: Work) {

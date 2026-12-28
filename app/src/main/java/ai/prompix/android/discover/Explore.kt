@@ -1,7 +1,5 @@
 package ai.prompix.android.discover
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.net.Uri
 import androidx.compose.animation.AnimatedContent
@@ -323,10 +321,6 @@ internal fun LazyItemScope.EmptyPlace(message: String, action: String? = null, o
         Text(message, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         if (action != null) Button(onClick = onAction, shape = RectangleShape) { Text(action) }
     }
-}
-
-internal fun Context.copyPrompt(value: String) {
-    requireNotNull(getSystemService(ClipboardManager::class.java)).setPrimaryClip(ClipData.newPlainText("Prompt", value))
 }
 
 internal fun Context.visit(path: String) {
