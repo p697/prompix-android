@@ -53,9 +53,9 @@ class NativeChatTest {
         assertFalse(openNativeChat(prompt, component) { launches.add(it); throw ActivityNotFoundException() })
         assertFalse(openNativeChat(prompt, component) { launches.add(it); throw SecurityException() })
         assertEquals(listOf(component, component), launches.map { it.component })
-        assertEquals(ChatApp.CHATGPT, regionalApp("US", "America/New_York"))
-        for (country in listOf("CN", "HK", "MO")) assertNotEquals(ChatApp.CHATGPT, regionalApp(country, "UTC"))
-        for (zone in listOf("Asia/Shanghai", "Asia/Macau", "Asia/Hong_Kong")) assertNotEquals(ChatApp.CHATGPT, regionalApp("US", zone))
+        assertEquals(ChatApp.CHATGPT, regionalApp("image", "US", "America/New_York"))
+        for (country in listOf("CN", "HK", "MO")) assertNotEquals(ChatApp.CHATGPT, regionalApp("image", country, "UTC"))
+        for (zone in listOf("Asia/Shanghai", "Asia/Macau", "Asia/Hong_Kong")) assertNotEquals(ChatApp.CHATGPT, regionalApp("image", "US", zone))
     }
 
     private fun offer(
@@ -106,13 +106,29 @@ class NativeChatTest {
         compose.runOnIdle { assertTrue(launches.isEmpty()) }
     }
 
+    @Test fun regionalExclusionsWinOverConflictingSignals() {
+        for (country in listOf("HK", "MO")) {
+            assertNull(regionalApp("image", country, "Asia/Shanghai"))
+            assertNull(regionalApp("video", country, "PRC"))
+        }
+        for (zone in listOf("Asia/Hong_Kong", "Hongkong", "Asia/Macau", "Asia/Macao")) {
+            assertNull(regionalApp("image", "CN", zone))
+        }
+        assertNull(regionalApp("image", "", "UTC"))
+        assertNull(regionalApp("video", "US", "UTC"))
+        assertNull(regionalApp("game", "CN", "Asia/Shanghai"))
+        assertNull(regionalApp("web", "US", "UTC"))
+        assertEquals(ChatApp.DOUBAO, regionalApp("video", "CN", "UTC"))
+        assertEquals(ChatApp.DOUBAO, regionalApp("image", "", "Asia/Shanghai"))
+    }
+
     @Test fun mainlandPrefillsOnlyTextInANewDoubaoConversation() {
         val app = ChatApp.DOUBAO
         val receiver = ComponentName("com.larus.nova", "ExampleChatActivity")
-        assertEquals(app, regionalApp("CN", "UTC"))
-        assertEquals(app, regionalApp("US", "Asia/Shanghai"))
-        assertNull(regionalApp("HK", "Asia/Hong_Kong"))
-        assertNull(regionalApp("MO", "Asia/Macau"))
+        assertEquals(app, regionalApp("image", "CN", "UTC"))
+        assertEquals(app, regionalApp("image", "US", "Asia/Shanghai"))
+        assertNull(regionalApp("image", "HK", "Asia/Hong_Kong"))
+        assertNull(regionalApp("image", "MO", "Asia/Macau"))
         assertFalse(openNativeChat(prompt, component, app) { fail() })
         assertFalse(openNativeChat("画".repeat(1600), receiver, app) { fail() })
         offer(mutableStateOf(CopyReceipt(false)), app) { receiver }

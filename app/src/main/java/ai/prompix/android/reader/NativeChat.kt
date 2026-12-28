@@ -33,12 +33,17 @@ internal enum class ChatApp(val packageName: String, val signature: String, val 
 // Conservative local limit, not a promise about how much text a particular release can handle.
 private const val MAX_CHAT_URL = 13_000
 
-internal fun regionalApp(country: String, zone: String): ChatApp? = when {
+internal fun regionalApp(kind: String, country: String, zone: String): ChatApp? = when {
+    kind != "image" && kind != "video" -> null
+    country in setOf("HK", "MO") || zone in setOf("Asia/Hong_Kong", "Hongkong", "Asia/Macau", "Asia/Macao") -> null
     country == "CN" || zone in setOf("Asia/Shanghai", "Asia/Urumqi", "Asia/Harbin",
         "Asia/Kashgar", "Asia/Chongqing", "Asia/Chungking", "PRC") -> ChatApp.DOUBAO
-    country in setOf("HK", "MO") || zone in setOf("Asia/Hong_Kong", "Hongkong", "Asia/Macau", "Asia/Macao") -> null
-    else -> ChatApp.CHATGPT
+    country.isNotBlank() && kind == "image" -> ChatApp.CHATGPT
+    else -> null
 }
+
+internal fun deviceChatApp(kind: String) = regionalApp(kind,
+    Resources.getSystem().configuration.locales[0].country, TimeZone.getDefault().id)
 
 internal fun chatUrl(text: String, app: ChatApp = ChatApp.CHATGPT): Uri? {
     if (text.isBlank() || text.length > MAX_CHAT_URL) return null
@@ -93,7 +98,7 @@ internal fun AfterCopy(
     receipt: CopyReceipt,
     text: String,
     snackbar: SnackbarHostState,
-    app: ChatApp? = regionalApp(Resources.getSystem().configuration.locales[0].country, TimeZone.getDefault().id),
+    app: ChatApp?,
     target: (Context) -> ComponentName? = { app?.target(it) },
     start: (Intent) -> Unit = LocalContext.current::startActivity,
 ) {

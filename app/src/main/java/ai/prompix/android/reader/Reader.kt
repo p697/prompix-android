@@ -285,7 +285,7 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
     }
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     if (!removed && sheet == null && !relatedOver && LocalGalleryBackEnabled.current && lifecycle == Lifecycle.State.RESUMED) {
-        receipt?.let { AfterCopy(it, prompt, snackbar) }
+        receipt?.let { AfterCopy(it, prompt, snackbar, deviceChatApp(media.kind)) }
     } else if (receipt != null) {
         LaunchedEffect(Unit) { receipt = null }
     }
