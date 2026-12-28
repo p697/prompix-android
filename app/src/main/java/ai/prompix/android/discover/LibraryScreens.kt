@@ -52,13 +52,18 @@ internal fun Saved(repository: PrompixRepository, library: LibraryState, navigat
                    onOpen: (Work) -> Unit, onVersion: (Work, String) -> Unit, action: Action) {
     var section by rememberSaveable { mutableStateOf("decks") }
     var create by rememberSaveable { mutableStateOf(false) }
-    val sections = mapOf("decks" to R.string.discover_collections, "creators" to R.string.discover_creators,
+    var clear by rememberSaveable { mutableStateOf(false) }
+    val sections = mapOf("decks" to R.string.discover_collections, "copies" to R.string.copies_title,
+        "creators" to R.string.discover_creators,
         "drafts" to R.string.discover_versions)
     val allTitle = stringResource(R.string.discover_all_saved)
     val savedById = remember(library.works) { library.works.associateBy(Work::id) }
-    val counts = mapOf("decks" to library.decks.size, "creators" to library.creators.size, "drafts" to library.versions.size)
+    val counts = mapOf("decks" to library.decks.size, "copies" to library.copied.size, "creators" to library.creators.size, "drafts" to library.versions.size)
     Column {
         Heading(stringResource(R.string.discover_saved)) {
+            if (section == "copies" && library.copied.isNotEmpty()) TextButton(onClick = { clear = true }) {
+                Text(stringResource(R.string.discover_clear))
+            }
             if (section == "decks") IconButton(onClick = { create = true }) {
                 Icon(Icons.Outlined.CreateNewFolder, stringResource(R.string.discover_add_collection))
             }
@@ -68,6 +73,17 @@ internal fun Saved(repository: PrompixRepository, library: LibraryState, navigat
             stringResource(sections.getValue(it)) + if (count > 0) "  " + counted(count) else ""
         }, modifier = Modifier.padding(horizontal = GallerySpacing.wall)) { section = it }
         when (section) {
+            "copies" -> if (library.copied.isEmpty()) LazyColumn {
+                item { EmptyPlace(stringResource(R.string.copies_empty), stringResource(R.string.discover_discover), discover) }
+            } else LazyColumn(contentPadding = PaddingValues(start = GallerySpacing.wall, end = GallerySpacing.wall,
+                top = 4.dp, bottom = 12.dp + LocalPageFoot.current), verticalArrangement = Arrangement.spacedBy(GallerySpacing.gap)) {
+                items(library.copied, key = { it.work.id }) { entry ->
+                    CopiedRow(entry, open = {
+                        val version = entry.versionId
+                        if (version == null) onOpen(entry.work) else onVersion(entry.work, version)
+                    }, remove = { action { repository.removeCopy(entry.work.id) } })
+                }
+            }
             "decks" -> if (library.works.isEmpty() && library.decks.isEmpty()) LazyColumn {
                 item { EmptyPlace(stringResource(R.string.discover_saved_empty), stringResource(R.string.discover_discover), discover) }
             } else ArtworkGrid {
@@ -93,8 +109,39 @@ internal fun Saved(repository: PrompixRepository, library: LibraryState, navigat
             }
         }
     }
+    if (clear) AlertDialog(onDismissRequest = { clear = false },
+        text = { Text(stringResource(R.string.copies_clear_confirm)) },
+        confirmButton = { TextButton(onClick = { clear = false; action { repository.clearCopies() } }) {
+            Text(stringResource(R.string.discover_clear))
+        } },
+        dismissButton = { TextButton(onClick = { clear = false }) { Text(stringResource(R.string.discover_cancel)) } })
     if (create) NameDialog(stringResource(R.string.discover_add_collection), "", { create = false }) { name ->
         repository.createDeck(name); create = false
+    }
+}
+
+@Composable
+private fun CopiedRow(entry: CopiedWork, open: () -> Unit, remove: () -> Unit) {
+    val work = entry.work
+    Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow),
+        verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f).clickable(role = Role.Button, onClick = open),
+            horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(80.dp, 96.dp).background(waitingColor(work)), contentAlignment = Alignment.Center) {
+                if (work.previewUrl != null) AsyncImage(work.previewUrl, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                else Icon(Icons.Outlined.Description, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Column(Modifier.weight(1f).padding(vertical = 8.dp), Arrangement.spacedBy(5.dp)) {
+                Text(work.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+                val detail = if (entry.versionId != null) stringResource(R.string.reader_version) else work.model
+                if (detail.isNotBlank()) Text(detail, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        IconButton(onClick = remove) {
+            Icon(Icons.Outlined.Close, stringResource(R.string.copies_remove, work.title),
+                Modifier.size(19.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 

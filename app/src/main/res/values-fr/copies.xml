@@ -1,0 +1,11 @@
+<resources>
+    <string name="copies_title">Copiés</string>
+    <string name="copies_empty">Retrouvez ici les 60 dernières créations copiées sur cet appareil.</string>
+    <string name="copies_remove">Retirer %1$s des copies</string>
+    <string name="copies_clear_confirm">Effacer les copies de cet appareil ? Vos favoris et versions seront conservés.</string>
+    <string name="copies_hint">Retrouvez cette création dans Enregistrés → Copiés.</string>
+    <string name="chat_open">Ouvrir dans ChatGPT</string>
+    <string name="chat_consent">Le prompt entier sera transmis à ChatGPT pour une nouvelle discussion. Il pourrait être envoyé immédiatement. Voulez-vous partager ce texte ?</string>
+    <string name="chat_continue">Continuer</string>
+    <string name="chat_paste">Prompt copié. Collez-le dans votre application.</string>
+</resources>

@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
-internal class LibraryDatabase(context: Context, name: String = "prompix-library.db") : SQLiteOpenHelper(context, name, null, 3) {
+internal class LibraryDatabase(context: Context, name: String = "prompix-library.db") : SQLiteOpenHelper(context, name, null, 4) {
     private val generation = MutableStateFlow(0L)
     val library: Flow<LibraryState> = generation.map { snapshot() }.flowOn(Dispatchers.IO)
 
@@ -31,13 +31,22 @@ internal class LibraryDatabase(context: Context, name: String = "prompix-library
         db.execSQL("CREATE TABLE IF NOT EXISTS withheld (id TEXT PRIMARY KEY)")
         db.execSQL("CREATE TABLE metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
         db.execSQL("CREATE TABLE cache (key TEXT PRIMARY KEY, work TEXT, revision TEXT, locale TEXT, data TEXT NOT NULL, touched INTEGER NOT NULL)")
+        createCopies(db)
         db.execSQL("CREATE INDEX cached_details ON cache(work,locale,touched DESC)")
     }
 
+    private fun createCopies(db: SQLiteDatabase) {
+        db.execSQL("""CREATE TABLE copies (
+            id TEXT PRIMARY KEY, revision TEXT NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL,
+            model TEXT NOT NULL, image TEXT, ratio REAL NOT NULL, creator TEXT, sample INTEGER,
+            version TEXT REFERENCES versions(id) ON DELETE SET NULL)""")
+    }
+
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        require(oldVersion in 1 until newVersion && newVersion == 3)
+        require(oldVersion in 1 until newVersion && newVersion == 4)
         if (oldVersion < 2) db.execSQL("CREATE TABLE IF NOT EXISTS withheld (id TEXT PRIMARY KEY)")
-        db.execSQL("ALTER TABLE versions ADD COLUMN template_data TEXT")
+        if (oldVersion < 3) db.execSQL("ALTER TABLE versions ADD COLUMN template_data TEXT")
+        createCopies(db)
     }
 
     suspend fun <T> read(action: SQLiteDatabase.() -> T): T = withContext(Dispatchers.IO) { readableDatabase.action() }
@@ -68,9 +77,19 @@ internal class LibraryDatabase(context: Context, name: String = "prompix-library
         }
         val unavailable = missingStudioRevisions()
         val missingSaved = byId.filter { (id, work) -> unavailable[id] == work.revision }.keys
+        // All copies are public cards. Only an optional foreign key refers to a private version.
+        val copied = rows("""SELECT id, revision, kind, title, model, image, ratio, sample, version FROM copies
+            WHERE id NOT IN (SELECT id FROM dismissed)
+            AND (creator IS NULL OR creator NOT IN (SELECT id FROM creators WHERE hidden=1))
+            ORDER BY rowid DESC""") {
+            val work = Work(id = getString(0), revision = getString(1), kind = getString(2), title = getString(3),
+                model = getString(4), imageUrl = getString(5), aspectRatio = getFloat(6),
+                sample = if (isNull(7)) null else getInt(7), general = true)
+            CopiedWork(work, getString(8))
+        }.filterNot { it.work.id in excluded || unavailable[it.work.id] == it.work.revision }
         LibraryState(all.filter { it.second && it.first.id !in missingSaved }.map { it.first },
             decks.map { it.copy(workIds = it.workIds - missingSaved) }, versions.filter { it.workId !in missingSaved },
-            creators("saved"), creators("hidden"), strings("SELECT id FROM dismissed").toSet(), excluded, unavailable)
+            creators("saved"), creators("hidden"), strings("SELECT id FROM dismissed").toSet(), excluded, unavailable, copied)
     }
 }
 
@@ -117,6 +136,7 @@ internal fun SQLiteDatabase.putWork(work: Work) {
 
 internal fun SQLiteDatabase.forgetWork(id: String) {
     execSQL("INSERT OR IGNORE INTO removed(id) VALUES(?)", arrayOf(id))
+    delete("copies", "id=?", arrayOf(id))
     delete("works", "id=?", arrayOf(id))
     delete("withheld", "id=?", arrayOf(id))
     delete("dismissed", "id=?", arrayOf(id))

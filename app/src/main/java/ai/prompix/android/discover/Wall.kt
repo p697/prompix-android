@@ -1,5 +1,6 @@
 package ai.prompix.android.discover
 
+import ai.prompix.android.reader.copyPrompt
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
@@ -132,7 +133,8 @@ internal fun RemoteWall(model: ExploreModel, repository: PrompixRepository, quer
                     onCopy = {
                         val full = if (work.prompt.isNotBlank()) work else repository.detail(work.id, work.revision)
                         require(full.prompt.isNotBlank())
-                        context.copyPrompt(full.prompt)
+                        check(copyPrompt(context, full.prompt))
+                        repository.rememberCopy(full)
                         model.recommendations.record(work, LocalAction.COPIED)
                     }, action = action)
             }

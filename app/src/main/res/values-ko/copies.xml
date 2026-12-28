@@ -1,0 +1,11 @@
+<resources>
+    <string name="copies_title">복사한 작품</string>
+    <string name="copies_empty">이 기기에서 복사한 최근 작품 60개가 여기에 표시됩니다.</string>
+    <string name="copies_remove">복사 기록에서 %1$s 삭제</string>
+    <string name="copies_clear_confirm">이 기기의 복사 기록을 지울까요? 저장한 작품과 내 버전은 유지됩니다.</string>
+    <string name="copies_hint">저장됨 → 복사한 작품에서 다시 찾을 수 있어요.</string>
+    <string name="chat_open">ChatGPT에서 열기</string>
+    <string name="chat_consent">새 채팅을 위해 프롬프트 전체가 ChatGPT에 전달됩니다. 즉시 전송될 수 있으니 이 내용을 공유해도 되는지 확인하세요.</string>
+    <string name="chat_continue">계속</string>
+    <string name="chat_paste">복사했습니다. 사용할 앱에 직접 붙여넣으세요.</string>
+</resources>

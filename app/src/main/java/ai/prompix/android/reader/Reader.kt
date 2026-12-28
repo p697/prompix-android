@@ -10,6 +10,10 @@ import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
 import androidx.browser.customtabs.CustomTabsIntent
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
+import ai.prompix.android.LocalGalleryBackEnabled
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListScope
@@ -130,7 +134,7 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
     }
     val localOpening = remember {
         (selected?.work ?: library.works.firstOrNull { it.id == work.id })?.takeIf {
-            it.prompt.isNotBlank() && (it.revision == revision || (revision == null && selected != null)) &&
+            it.sample == work.sample && it.prompt.isNotBlank() && (it.revision == revision || (revision == null && selected != null)) &&
                 (it.locale == locale || it.locale == "original")
         }
     }
@@ -151,7 +155,7 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
             loadFailure = false
             fun resolve(value: Work) {
                 if (revision == null) openingRevision = value.revision
-                if (openingMedia?.revision?.takeIf(String::isNotBlank)?.let { it != value.revision } == true) openingMedia = null
+                if (openingMedia?.sample != value.sample || openingMedia?.revision?.takeIf(String::isNotBlank)?.let { it != value.revision } == true) openingMedia = null
                 if (openingMedia == null && value.hasArtwork) openingMedia = value
                 detail = value
                 loadedLocale = value.locale
@@ -163,9 +167,10 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
             val asked = early()?.takeIf { it.locale == locale && it.revision == revision }
             try {
                 if (detail == null || requestedDetailLocale != locale) {
-                    repo.cachedDetail(work.id, revision, locale)?.let { landed(); resolve(it) }
+                    repo.cachedDetail(work.id, revision, locale, work.sample)?.let { landed(); resolve(it) }
                 }
-                val latest = asked?.answer?.await()?.getOrThrow() ?: repo.detail(work.id, revision, locale)
+                val latest = work.sample?.let { repo.sampleDetail(work.id, it, locale) }
+                    ?: asked?.answer?.await()?.getOrThrow() ?: repo.detail(work.id, revision, locale)
                 landed()
                 resolve(latest)
             } catch (e: CancellationException) { throw e }
@@ -212,6 +217,7 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
     var expanded by rememberSaveable(selectedId, loadedLocale) { mutableStateOf(false) }
     var folded by remember(selectedId, loadedLocale, prompt) { mutableStateOf(false) }
     var info by rememberSaveable { mutableStateOf(false) }
+    var receipt by remember(selectedId, prompt, loadedLocale) { mutableStateOf<CopyReceipt?>(null) }
     var copyAcknowledgement by remember(selectedId, prompt) { mutableIntStateOf(0) }
     val haptics = LocalHapticFeedback.current
     var writeToken by rememberSaveable { mutableStateOf("") }
@@ -256,6 +262,10 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
             "save" -> if (saved) sheet = "decks" else change { detail?.let { repo.save(it); LocalRecommendations.get(context).record(it, LocalAction.SAVED) } }
             "edit" -> if (prompt.isNotBlank() || selected != null) editor(false)
             "copy" -> if (prompt.isNotBlank() && copyPrompt(context, prompt, selected != null)) {
+                scope.launch {
+                    val stored = repo.rememberCopy(media, selected?.id)
+                    receipt = CopyReceipt(stored && library.copied.isEmpty())
+                }
                 copyAcknowledgement++
                 haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                 LocalRecommendations.get(context).record(media, LocalAction.COPIED)
@@ -272,6 +282,12 @@ private fun WorkReader(work: Work, repo: PrompixRepository, library: LibraryStat
             delay(1600)
             copyAcknowledgement = 0
         }
+    }
+    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    if (!removed && sheet == null && !relatedOver && LocalGalleryBackEnabled.current && lifecycle == Lifecycle.State.RESUMED) {
+        receipt?.let { AfterCopy(it, prompt, snackbar) }
+    } else if (receipt != null) {
+        LaunchedEffect(Unit) { receipt = null }
     }
     val state = rememberLazyListState()
     val actionScroll = rememberReaderActionScroll(state)

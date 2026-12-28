@@ -1,0 +1,11 @@
+<resources>
+    <string name="copies_title">Copiados</string>
+    <string name="copies_empty">Aquí verás las últimas 60 obras que copiaste en este dispositivo.</string>
+    <string name="copies_remove">Quitar %1$s del historial de copias</string>
+    <string name="copies_clear_confirm">¿Borrar el historial de copias de este dispositivo? Se conservarán las obras guardadas y tus versiones.</string>
+    <string name="copies_hint">Encontrarás esta obra en Guardado → Copiados.</string>
+    <string name="chat_open">Abrir en ChatGPT</string>
+    <string name="chat_consent">Se compartirá el prompt completo con ChatGPT para un nuevo chat. Puede que se envíe de inmediato. ¿Quieres compartir este texto?</string>
+    <string name="chat_continue">Continuar</string>
+    <string name="chat_paste">Prompt copiado. Pégalo en tu aplicación.</string>
+</resources>

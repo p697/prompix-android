@@ -30,6 +30,12 @@ adb shell pm get-app-links ai.prompix.android
 
 Check both the unprefixed and Chinese work paths, a removed work and an ordinary website destination.
 
+## Copied works and external apps
+
+Test a website work link and a `prompix://work/<id>?via=qr` link on a clean device and with the reader open. Verify a Studio example, the Copied list, reopening an edited version and clearing the list. A preview build accepts the custom scheme without relying on verified link association.
+
+Check the native ChatGPT handoff with a consenting test account and synthetic text only. Check the [published signing association](https://chatgpt.com/.well-known/assetlinks.json) before changing the certificate check. Verify a new chat, complete Unicode, literal plus signs and line breaks. Try cancelling, removing the app before confirmation and copying a long prompt. Each must leave manual paste available. The instrumented suite uses an injected receiver and cannot certify how a specific external app release handles text.
+
 ## Store and quality review
 
 - Verify the account and registered package. If the personal-account testing policy applies, allow at least twelve continuously opted-in closed testers for fourteen days before applying for production access.

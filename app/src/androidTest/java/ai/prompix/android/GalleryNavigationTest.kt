@@ -58,6 +58,11 @@ class GalleryNavigationTest {
         val activity = ComponentName(context, MainActivity::class.java)
         assertEquals(activity, resolve("https://prompix.ai/prompts/paper-study"))
         assertEquals(activity, resolve("https://prompix.ai/zh/prompts/paper-study"))
+        for (lang in listOf("ja", "zh-hant", "ko", "fr", "de", "es", "pt-br")) {
+            assertEquals(activity, resolve("https://prompix.ai/$lang/prompts/fp-sample?via=qr&sample=1"))
+        }
+        assertEquals(activity, resolve("prompix://work/pc-abcdef?via=qr"))
+        assertNull(resolve("prompix://account/pc-abcdef"))
         assertNull(resolve("https://prompix.ai/privacy"))
         assertNull(resolve("https://example.org/prompts/paper-study"))
     }

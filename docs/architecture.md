@@ -66,6 +66,14 @@ Each reader route can retain its most recently resolved public detail in memory,
 
 The local library owns saved works, memberships, private versions and the set of removed work IDs. A deletion updates the checkpoint together with its mutations. An older feed or detail response must never resurrect a removed work. A saved preview is bounded separately from the transient image-loading cache. Full videos require a network connection.
 
+## Returning to copied works
+
+**Saved → Copied** holds the 60 most recently copied catalogue works on the device. The copy action replaces a row in one transaction after the clipboard write succeeds. The card contains public metadata, an optional Studio sample number and a nullable reference to the local version. It never contains the copied text. Deleting a version clears the reference. Removing the card, clearing this list or changing recommendation settings leaves saved works and versions intact. Dismissals, hidden creators, reclassification, missing revisions and takedowns apply to this list too.
+
+[Gallery links](../app/src/main/java/ai/prompix/android/GalleryLinks.kt) accept public website prompt paths and `prompix://work/<id>` on both preview and release. Links cannot specify a private version. For Studio works, a single `sample=0` through `sample=3` selects a public example. The app reads `https://prompix.ai/api/sample/<id>/<index>?locale=<locale>` with the same size and schema checks as a v3 detail. Each sample has a separate cache key. A missing example falls back to the work. A 410 removes the work and its samples.
+
+[NativeChat](../app/src/main/java/ai/prompix/android/reader/NativeChat.kt) offers a separate action after copying in the reader. The action requires an installed handler whose package name and signing certificate match the association published at [chatgpt.com](https://chatgpt.com/.well-known/assetlinks.json). It is hidden for CN, HK and MO locale or time zone signals. Confirmation resolves the target again and sends a package- and component-specific VIEW intent with the complete encoded text. The app never opens a browser, chooser or alternate provider for this action. The client skips URLs over 13,000 encoded characters without shortening them. This local limit and the receiver’s handling of a new chat can vary independently.
+
 ## Search, editing and related works
 
 - Search requests topic recovery with the first work page. If the service returns a matched topic, subsequent pages use it as the query with the same filters and release. Expired cursors restart from the reader’s words. Literal and flexible searches keep separate cache keys. A flexible search can also use an older literal page offline.

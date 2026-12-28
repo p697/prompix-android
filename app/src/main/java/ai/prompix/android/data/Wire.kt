@@ -104,11 +104,21 @@ internal fun decodeWork(item: JSONObject, revision: String, locale: String, path
     )
 }
 
-internal fun decodeCard(item: JSONObject, locale: String) = decodeWork(item, item.getString("revision"), locale, item.string("path"), item.strings("availableLanguages"))
-internal fun decodeDetail(body: JSONObject, locale: String) =
-    decodeWork(body.getJSONObject("item"), body.getString("revision"), locale, body.string("path"), body.strings("availableLanguages"))
+/** Store the public cover URL, never a temporary file or a build-specific resource ID. */
+internal fun Work.publicCover(): String? {
+    if (imageUrl == null || imageUrl.startsWith("https://")) return imageUrl
+    val media = runCatching { JSONObject(raw).optJSONObject("media") }.getOrNull() ?: return null
+    return (listOfNotNull(media.string("imageURL")) + media.strings("imageURLs")).firstNotNullOfOrNull { secureUrl(it, true) }
+}
 
-internal fun Work.payload() = JSONObject().put("revision", revision).put("path", URI(shareUrl).path.removePrefix("/zh"))
+internal fun decodeCard(item: JSONObject, locale: String) = decodeWork(item, item.getString("revision"), locale, item.string("path"), item.strings("availableLanguages"))
+internal fun decodeDetail(body: JSONObject, locale: String): Work {
+    val work = decodeWork(body.getJSONObject("item"), body.getString("revision"), locale, body.string("path"), body.strings("availableLanguages"))
+    val sample = body.optInt("sample", -1).takeIf { it in 0..3 && work.id.startsWith("fp-") } ?: return work
+    return work.copy(sample = sample, shareUrl = work.shareUrl + "?sample=" + sample)
+}
+
+internal fun Work.payload() = JSONObject().put("sample", sample).put("revision", revision).put("path", URI(shareUrl).path.removePrefix("/zh"))
     .put("availableLanguages", JSONArray(languages)).put("item", JSONObject(raw)).toString()
 
 internal fun <T> readPage(body: JSONObject, expected: String?, cursor: String?, parse: (JSONObject) -> T, id: (T) -> String): Page<T> {

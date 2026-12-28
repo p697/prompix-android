@@ -1,0 +1,11 @@
+<resources>
+    <string name="copies_title">Kopiert</string>
+    <string name="copies_empty">Hier siehst du die letzten 60 Werke, die du auf diesem Gerät kopiert hast.</string>
+    <string name="copies_remove">%1$s aus dem Kopierverlauf entfernen</string>
+    <string name="copies_clear_confirm">Kopierverlauf auf diesem Gerät löschen? Gespeicherte Werke und Versionen bleiben erhalten.</string>
+    <string name="copies_hint">Du findest dieses Werk unter „Gespeichert → Kopiert“.</string>
+    <string name="chat_open">In ChatGPT öffnen</string>
+    <string name="chat_consent">Der gesamte Prompt wird für einen neuen Chat an ChatGPT übergeben und eventuell sofort gesendet. Möchtest du den Text teilen?</string>
+    <string name="chat_continue">Weiter</string>
+    <string name="chat_paste">Kopiert. Füge den Prompt in deiner App ein.</string>
+</resources>
