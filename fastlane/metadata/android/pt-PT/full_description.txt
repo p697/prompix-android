@@ -1,0 +1,35 @@
+Veja primeiro o resultado e depois copie o prompt que o criou.
+
+O Prompix é uma biblioteca de prompts para fotos, imagens e vídeos com IA. Cada prompt está logo abaixo da obra que gerou, para saber o que esperar antes de o colar na sua ferramenta.
+
+PROMPTS PARA FOTOS COM IA
+Retratos, sessões fotográficas, selfies, fotos de casal, moda, viagens e fotos com ar de cinema. Alguns prompts partem de uma fotografia sua, e a obra avisa quando é necessária.
+
+PROMPTS PARA IMAGENS E ARTE COM IA
+Cartazes, ilustração, personagens de anime, fotos de produto, fundos de ecrã e autocolantes.
+
+PROMPTS PARA VÍDEOS COM IA
+Curtas cinematográficas, storyboards, anúncios e cenas animadas. O vídeo é reproduzido por cima do prompt.
+
+ENCONTRE IDEIAS DEPRESSA
+• Filtre a galeria por utilização, estilo, tema ou modelo de IA sem sair da página
+• Explore por modelo: GPT Image, Nano Banana, Midjourney, Seedance, Kling, Grok Imagine e outros
+• Ordene por recomendados, recentes ou populares
+• Abra a edição diária, algumas obras em torno de uma ideia, ou coloque-a no ecrã principal com o widget
+• Pesquise um tema ou um criador
+
+ADAPTE AO SEU GOSTO
+• Copie o prompt completo com um toque
+• Preencha os espaços com o seu tema, lugar ou estilo
+• Altere uma expressão ou escreva a sua versão, guardada ao lado do original
+• Guarde obras em coleções e leia-as offline
+• Volte a encontrar os prompts que já copiou
+
+Leia cada prompt no idioma original ou numa tradução disponível. Cada obra mostra o autor e a fonte, e a licença quando existe. A interface da app está em português do Brasil.
+
+BOM SABER
+O Prompix não gera imagens nem vídeos. Copie um prompt e utilize-o no gerador de IA que preferir; pode exigir conta própria ou pagamento, e o resultado depende do modelo e das definições.
+
+A app é gratuita e de código aberto, sem conta Prompix. As obras guardadas, as coleções e as suas versões ficam no seu dispositivo.
+
+O Prompix é independente e não está associado aos modelos e ferramentas de IA que menciona. Dúvidas ou pedidos de remoção: support@prompix.ai

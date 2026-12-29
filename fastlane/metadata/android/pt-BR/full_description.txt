@@ -1,7 +1,35 @@
-Abra uma imagem, um vídeo ou um jogo para conhecer o prompt por trás da obra. Copie o texto, confira a tradução quando disponível ou escreva sua própria versão.
+Veja primeiro o resultado e depois copie o prompt que o criou.
 
-Explore a galeria por modelo, uso ou estilo. Veja a edição do dia no app ou pelo widget da tela inicial.
+O Prompix é uma biblioteca de prompts para fotos, imagens e vídeos com IA. Cada prompt fica logo abaixo da obra que ele gerou, então você sabe o que esperar antes de colar na sua ferramenta.
 
-Organize as obras em coleções. Os prompts salvos e suas versões ficam no aparelho para leitura e edição offline. Compartilhe o link de uma obra para que outras pessoas possam abri-la no navegador.
+PROMPTS PARA FOTOS COM IA
+Retratos, ensaio fotográfico, selfies, fotos de casal, moda, viagem e fotos com cara de cinema. Alguns prompts partem de uma foto sua, e a obra avisa quando ela é necessária.
 
-O cliente para Android tem código aberto. A navegação é gratuita e não exige cadastro.
+PROMPTS PARA IMAGENS E ARTE COM IA
+Pôsteres, ilustração, personagens de anime, fotos de produto, papéis de parede e figurinhas.
+
+PROMPTS PARA VÍDEOS COM IA
+Curtas cinematográficos, storyboards, anúncios e cenas animadas. O vídeo toca acima do prompt.
+
+ENCONTRE IDEIAS RÁPIDO
+• Filtre a galeria por uso, estilo, tema ou modelo de IA sem sair da página
+• Navegue por modelo: GPT Image, Nano Banana, Midjourney, Seedance, Kling, Grok Imagine e outros
+• Ordene por recomendados, recentes ou populares
+• Abra a edição diária, algumas obras em torno de uma ideia, ou coloque-a na tela inicial com o widget
+• Busque um tema ou um criador
+
+DEIXE COM A SUA CARA
+• Copie o prompt inteiro com um toque
+• Preencha as lacunas com seu tema, lugar ou estilo
+• Troque uma expressão ou escreva sua versão, guardada ao lado do original
+• Salve obras em coleções e leia offline
+• Reencontre em Salvos os prompts que você já copiou
+
+Leia cada prompt no idioma original ou em uma tradução disponível. Cada obra mostra o autor e a fonte, e a licença quando houver.
+
+BOM SABER
+O Prompix não gera imagens nem vídeos. Copie um prompt pronto e use no gerador de IA de sua preferência; ele pode exigir conta própria ou pagamento, e o resultado depende do modelo e das configurações.
+
+O app é gratuito e de código aberto, sem conta do Prompix. Suas obras salvas, coleções e versões ficam no seu aparelho.
+
+O Prompix é independente e não tem vínculo com os modelos e ferramentas de IA que menciona. Dúvidas ou pedidos de remoção: support@prompix.ai

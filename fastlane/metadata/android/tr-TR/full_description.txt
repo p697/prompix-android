@@ -1,0 +1,35 @@
+Önce sonucu gör, sonra onu oluşturan promptu kopyala.
+
+Prompix, yapay zeka ile fotoğraf, görsel ve video oluşturanlar için bir prompt kütüphanesidir. Her prompt, ortaya çıkardığı eserin hemen altında durur; kendi aracına yapıştırmadan önce ne beklemen gerektiğini bilirsin.
+
+YAPAY ZEKA FOTOĞRAF PROMPTLARI
+Portre, selfie, çift fotoğrafları, moda, seyahat ve film tadında kareler. Bazı promptlar kendi fotoğrafını ister; eser sayfası bunu belirtir.
+
+GÖRSEL VE SANAT PROMPTLARI
+Posterler, illüstrasyonlar, anime karakterleri, ürün fotoğrafları, duvar kâğıtları ve çıkartmalar.
+
+AI VIDEO PROMPTLARI
+Sinematik kısa filmler, storyboard’lar, reklamlar ve animasyon sahneleri. Video, promptunun üstünde oynar.
+
+HIZLICA FİKİR BUL
+• Galeriyi sayfadan ayrılmadan kullanım, stil, konu veya yapay zeka modeline göre filtrele
+• Modele göre gez: GPT Image, Nano Banana, Midjourney, Seedance, Kling, Grok Imagine ve diğerleri
+• Önerilen, en son veya popüler olarak sırala
+• Tek bir fikir etrafında seçilmiş günlük sayıyı aç ya da widget ile ana ekranına koy
+• Konu veya üretici ara
+
+KENDİNE UYARLA
+• Promptun tamamını tek dokunuşla kopyala
+• Boşlukları kendi konun, mekânın veya stilinle doldur
+• Bir ifadeyi değiştir ya da kendi sürümünü yaz; aslının yanında saklanır
+• Eserleri koleksiyonlara kaydet ve çevrimdışı oku
+• Kopyaladığın promptları yeniden bul
+
+Her eserde üreticisi ve kaynağı, varsa lisansı gösterilir. Arayüz İngilizce ve sekiz dilde daha var, henüz Türkçe yok; promptlar özgün dilinde veya mevcut çevirisiyle gösterilir.
+
+BİLMEKTE FAYDA VAR
+Prompix görsel veya video üretmez. Bir promptu kopyala ve istediğin yapay zeka aracında kullan; o araç kendi hesabını veya ödeme isteyebilir, sonuç modele ve ayarlara bağlıdır.
+
+Uygulama ücretsiz ve açık kaynaklıdır, Prompix hesabı gerekmez. Kaydettiğin eserler, koleksiyonlar ve sürümler cihazında kalır.
+
+Prompix bağımsızdır; adı geçen yapay zeka modelleri ve araçlarıyla bağlantısı yoktur. Sorular veya kaldırma talepleri: support@prompix.ai

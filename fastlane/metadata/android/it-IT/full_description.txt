@@ -1,0 +1,35 @@
+Guarda prima il risultato, poi copia il prompt che lo ha creato.
+
+Prompix è una libreria di prompt per foto, immagini e video con l’intelligenza artificiale. Ogni prompt si trova sotto l’opera che ha prodotto, così sai cosa aspettarti prima di incollarlo nel tuo strumento.
+
+PROMPT PER FOTO AI
+Ritratti, selfie, foto di coppia, moda, viaggi e foto in stile cinema. Alcuni prompt partono da una tua foto, e l’opera te lo segnala.
+
+PROMPT PER IMMAGINI E ARTE AI
+Poster, illustrazioni, personaggi anime, foto di prodotto, sfondi e adesivi.
+
+PROMPT PER VIDEO AI
+Corti cinematografici, storyboard, spot e scene animate. Il video si vede sopra il suo prompt.
+
+TROVA SUBITO UN’IDEA
+• Filtra la galleria per uso, stile, soggetto o modello AI senza lasciare la pagina
+• Esplora per modello: GPT Image, Nano Banana, Midjourney, Seedance, Kling, Grok Imagine e altri
+• Ordina per consigliati, recenti o popolari
+• Apri l’edizione del giorno, poche opere attorno a un’idea, o mettila nella schermata Home con il widget
+• Cerca un soggetto o un creatore
+
+RENDILO TUO
+• Copia il prompt completo con un tocco
+• Riempi gli spazi con il tuo soggetto, luogo o stile
+• Cambia una frase o scrivi la tua versione, conservata accanto all’originale
+• Salva le opere in raccolte e leggile offline
+• Ritrova i prompt che hai già copiato
+
+Ogni opera mostra autore e fonte, e la licenza quando c’è. L’interfaccia è in inglese e in altre otto lingue, non ancora in italiano; i prompt si leggono nell’originale o in una traduzione disponibile.
+
+DA SAPERE
+Prompix non genera immagini né video. Copia un prompt e usalo nel generatore AI che preferisci: può richiedere un proprio account o un pagamento, e il risultato dipende dal modello e dalle impostazioni.
+
+L’app è gratuita e open source, senza account Prompix. Opere salvate, raccolte e versioni restano sul tuo dispositivo.
+
+Prompix è indipendente e non è affiliata ai modelli e agli strumenti AI che cita. Domande o richieste di rimozione: support@prompix.ai
