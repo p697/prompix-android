@@ -1,0 +1,35 @@
+Xem kết quả trước, rồi sao chép prompt đã tạo ra nó.
+
+Prompix là thư viện prompt AI cho ảnh, hình minh họa và video. Mỗi prompt (câu lệnh) nằm ngay dưới tác phẩm mà nó tạo ra, nên bạn biết sẽ nhận được gì trước khi dán vào công cụ của mình.
+
+PROMPT TẠO ẢNH AI
+Chân dung, selfie, ảnh cặp đôi, thời trang, du lịch và ảnh phong cách điện ảnh. Một số prompt cần ảnh của chính bạn, trang tác phẩm sẽ báo trước.
+
+PROMPT TRANH VÀ THIẾT KẾ AI
+Poster, minh họa, nhân vật anime, ảnh sản phẩm, hình nền và nhãn dán.
+
+PROMPT VIDEO AI
+Phim ngắn, phân cảnh, quảng cáo và cảnh hoạt hình. Video phát ngay phía trên prompt.
+
+TÌM Ý TƯỞNG NHANH
+• Lọc ngay trên trang theo mục đích, phong cách, chủ đề hoặc mô hình AI
+• Xem theo mô hình: GPT Image, Nano Banana, Midjourney, Seedance, Kling, Grok Imagine và nhiều mô hình khác
+• Sắp xếp theo đề xuất, gần đây hoặc phổ biến
+• Mở số báo hằng ngày, vài tác phẩm quanh một ý tưởng, hoặc đưa ra màn hình chính bằng tiện ích
+• Tìm theo chủ đề hoặc tác giả
+
+BIẾN THÀNH CỦA BẠN
+• Sao chép toàn bộ prompt chỉ với một lần chạm
+• Điền vào chỗ trống: chủ thể, địa điểm hoặc phong cách của bạn
+• Đổi một cụm từ hoặc viết phiên bản riêng, lưu cạnh bản gốc
+• Lưu tác phẩm vào bộ sưu tập và đọc ngoại tuyến
+• Tìm lại những prompt bạn đã sao chép
+
+Mỗi tác phẩm đều ghi tác giả và nguồn, kèm giấy phép nếu có. Giao diện có tiếng Anh và tám ngôn ngữ khác, chưa có tiếng Việt; prompt hiển thị bằng bản gốc hoặc bản dịch có sẵn.
+
+CẦN BIẾT
+Prompix không tạo ảnh hay video. Hãy sao chép prompt và dùng trong công cụ tạo ảnh AI bạn thích; công cụ đó có thể cần tài khoản riêng hoặc trả phí, kết quả tùy vào mô hình và cài đặt.
+
+Ứng dụng miễn phí, mã nguồn mở, không cần tài khoản Prompix. Tác phẩm đã lưu, bộ sưu tập và phiên bản của bạn nằm trên thiết bị.
+
+Prompix là dự án độc lập, không liên kết với các mô hình và công cụ AI được nhắc đến. Câu hỏi hoặc yêu cầu gỡ bỏ: support@prompix.ai

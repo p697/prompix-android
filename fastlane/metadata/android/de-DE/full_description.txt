@@ -1,7 +1,35 @@
-Wie ist dieses Bild entstanden? Öffne ein Bild, Video oder Spiel und lies den Prompt dahinter. Kopiere ihn, wechsle zwischen Original und verfügbarer Übersetzung oder schreibe deine eigene Fassung.
+Erst das Ergebnis ansehen, dann den Prompt dahinter kopieren.
 
-Entdecke Werke nach Modell, Stil oder Einsatzgebiet. Die Tagesausgabe stellt eine Auswahl zusammen. Im Widget auf dem Startbildschirm kannst du sie direkt öffnen.
+Prompix ist eine Prompt-Bibliothek für KI-Fotos, KI-Bilder und KI-Videos. Jeder Prompt steht direkt unter dem Werk, das daraus entstanden ist. So weißt du, was dich erwartet, bevor du ihn in dein Tool einfügst.
 
-Gespeicherte Prompts und eigene Versionen bleiben auf deinem Gerät und lassen sich offline lesen. Über einen Werklink können andere das Original auch im Browser ansehen.
+KI-FOTO-PROMPTS
+Porträts, Selfies, Paarfotos, Mode, Reisebilder und Fotos im Filmlook. Manche Prompts brauchen ein eigenes Foto; das steht beim Werk.
 
-Der Android-Client ist Open Source. Die Nutzung ist kostenlos und ohne Konto möglich.
+PROMPTS FÜR KI-BILDER UND KUNST
+Poster, Illustrationen, Anime-Figuren, Produktfotos, Hintergrundbilder und Sticker.
+
+KI-VIDEO-PROMPTS
+Kurzfilme, Storyboards, Werbespots und animierte Szenen. Das Video läuft direkt über seinem Prompt.
+
+SCHNELL FÜNDIG WERDEN
+• Galerie nach Verwendung, Stil, Motiv oder KI-Modell filtern, ohne die Seite zu verlassen
+• Nach Modell stöbern: GPT Image, Nano Banana, Midjourney, Seedance, Kling, Grok Imagine und weitere
+• Nach Empfehlung, Neuheit oder Beliebtheit sortieren
+• Die Tagesausgabe öffnen, ein paar Werke rund um eine Idee, auch als Widget auf dem Startbildschirm
+• Nach Motiven oder Kreativen suchen
+
+MACH IHN ZU DEINEM
+• Den ganzen Prompt mit einem Tipp kopieren
+• Lücken mit deinem Motiv, Ort oder Stil füllen
+• Eine Formulierung ändern oder eine eigene Version schreiben, die neben dem Original bleibt
+• Werke in Sammlungen speichern und offline lesen
+• Schon kopierte Prompts wiederfinden
+
+Lies jeden Prompt im Original oder in einer verfügbaren Übersetzung. Jedes Werk nennt Urheber und Quelle, dazu die Lizenz, wenn es eine gibt.
+
+GUT ZU WISSEN
+Prompix erstellt selbst keine Bilder oder Videos. Kopiere einen Prompt und nutze ihn im KI-Generator deiner Wahl. Dieser kann ein eigenes Konto oder eine Bezahlung verlangen; das Ergebnis hängt von Modell und Einstellungen ab.
+
+Die App ist kostenlos und Open Source, ohne Prompix-Konto. Gespeicherte Werke, Sammlungen und eigene Versionen bleiben auf deinem Gerät.
+
+Prompix ist unabhängig und steht in keiner Verbindung zu den genannten KI-Modellen und Tools. Fragen oder Löschanfragen: support@prompix.ai

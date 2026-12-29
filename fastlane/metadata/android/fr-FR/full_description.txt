@@ -1,7 +1,35 @@
-Une image vous plaît ? Ouvrez-la pour découvrir son prompt. Explorez aussi des vidéos et des jeux, copiez le texte ou adaptez-le dans une version personnelle. Passez de l’original à sa traduction lorsqu’elle est disponible.
+Regardez d’abord le résultat, puis copiez le prompt qui l’a créé.
 
-Parcourez la galerie par modèle, usage ou style. L’édition du jour est également accessible depuis un widget sur votre écran d’accueil.
+Prompix est une bibliothèque de prompts pour vos photos, images et vidéos IA. Chaque prompt se trouve sous l’œuvre qu’il a produite : vous savez à quoi vous attendre avant de le coller dans votre outil.
 
-Vos collections et vos versions restent sur votre appareil. Retrouvez vos prompts enregistrés hors connexion et partagez le lien d’une œuvre avec une personne qui utilise le site.
+PROMPTS PHOTO IA
+Portraits, selfies, photos de couple, mode, voyage et photos au style cinéma. Certains prompts partent d’une photo de vous, et l’œuvre vous le signale.
 
-Le client Android est open source. La découverte est gratuite et sans compte.
+PROMPTS IMAGE ET ART IA
+Affiches, illustrations, personnages d’anime, photos de produit, fonds d’écran et autocollants.
+
+PROMPTS VIDÉO IA
+Courts métrages, storyboards, publicités et scènes animées. La vidéo se lit au-dessus de son prompt.
+
+TROUVER VITE UNE IDÉE
+• Filtrez la galerie par usage, style, sujet ou modèle d’IA sans quitter la page
+• Parcourez par modèle : GPT Image, Nano Banana, Midjourney, Seedance, Kling, Grok Imagine et d’autres
+• Triez par recommandés, récents ou populaires
+• Ouvrez l’édition du jour, quelques œuvres autour d’une idée, ou placez-la sur l’écran d’accueil avec le widget
+• Cherchez un sujet ou un créateur
+
+À VOTRE FAÇON
+• Copiez le prompt entier d’un geste
+• Remplissez les blancs avec votre sujet, votre lieu ou votre style
+• Changez une expression ou écrivez votre version, gardée à côté de l’original
+• Enregistrez des œuvres dans des collections et lisez-les hors ligne
+• Retrouvez les prompts déjà copiés
+
+Lisez chaque prompt dans sa langue d’origine ou dans une traduction disponible. Chaque œuvre indique son auteur et sa source, ainsi que sa licence quand elle existe.
+
+BON À SAVOIR
+Prompix ne génère ni images ni vidéos. Copiez un prompt pour l’IA de votre choix : ce générateur peut demander son propre compte ou un paiement, et le résultat dépend du modèle et des réglages.
+
+L’application est gratuite et open source, sans compte Prompix. Vos œuvres enregistrées, vos collections et vos versions restent sur votre appareil.
+
+Prompix est indépendant et n’est pas affilié aux modèles et outils d’IA qu’il mentionne. Questions ou demandes de retrait : support@prompix.ai

@@ -1,0 +1,35 @@
+Lihat hasilnya dulu, lalu salin prompt yang membuatnya.
+
+Prompix adalah kumpulan prompt AI untuk foto, gambar, dan video. Setiap prompt ada tepat di bawah karya yang dihasilkannya, jadi kamu tahu hasilnya seperti apa sebelum menempelkannya ke alat favoritmu.
+
+PROMPT FOTO AI
+Potret, selfie, foto pasangan, fashion, liburan, dan foto bergaya film. Beberapa prompt memerlukan fotomu sendiri, dan halaman karya akan memberi tahu.
+
+PROMPT GAMBAR DAN SENI AI
+Poster, ilustrasi, karakter anime, foto produk, wallpaper, dan stiker.
+
+PROMPT VIDEO AI
+Film pendek sinematik, storyboard, iklan, dan adegan animasi. Videonya diputar di atas prompt.
+
+CEPAT MENEMUKAN IDE
+• Filter galeri menurut kegunaan, gaya, subjek, atau model AI tanpa pindah halaman
+• Jelajahi per model: GPT Image, Nano Banana, Midjourney, Seedance, Kling, Grok Imagine, dan lainnya
+• Urutkan menurut rekomendasi, terbaru, atau populer
+• Buka edisi harian, beberapa karya seputar satu ide, atau pasang widget di layar utama
+• Cari subjek atau kreator
+
+JADIKAN MILIKMU
+• Salin seluruh prompt dengan sekali ketuk
+• Isi bagian kosong dengan subjek, tempat, atau gayamu
+• Ubah satu frasa atau tulis versimu sendiri, tersimpan di samping aslinya
+• Simpan karya ke koleksi dan baca secara offline
+• Temukan lagi prompt yang pernah kamu salin
+
+Setiap karya menampilkan kreator dan sumbernya, serta lisensi jika ada. Antarmuka tersedia dalam bahasa Inggris dan delapan bahasa lain, belum dalam bahasa Indonesia; prompt ditampilkan dalam bahasa asli atau terjemahan yang tersedia.
+
+PERLU DIKETAHUI
+Prompix tidak membuat gambar atau video. Salin prompt dan pakai di generator AI pilihanmu; layanan itu mungkin memerlukan akun sendiri atau pembayaran, dan hasilnya bergantung pada model dan pengaturan.
+
+Aplikasi ini gratis dan open source, tanpa akun Prompix. Karya tersimpan, koleksi, dan versimu tetap ada di perangkatmu.
+
+Prompix bersifat independen dan tidak berafiliasi dengan model dan alat AI yang disebutkan. Pertanyaan atau permintaan penghapusan: support@prompix.ai

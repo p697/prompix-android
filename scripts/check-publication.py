@@ -39,7 +39,8 @@ def check_strings():
 
 
 def check_listings():
-    locales = {"de-DE", "en-US", "es-ES", "fr-FR", "ja-JP", "ko-KR", "pt-BR", "zh-CN", "zh-TW"}
+    locales = {"ar", "de-DE", "en-IN", "en-US", "es-419", "es-ES", "es-US", "fr-CA", "fr-FR", "hi-IN", "id", "it-IT",
+               "ja-JP", "ko-KR", "pt-BR", "pt-PT", "ru-RU", "th", "tr-TR", "vi", "zh-CN", "zh-HK", "zh-TW"}
     listings = sorted(folder for folder in STORE.iterdir() if folder.is_dir())
     actual = {folder.name for folder in listings}
     if actual != locales:

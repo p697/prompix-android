@@ -1,0 +1,35 @@
+Mira primero el resultado y copia después el prompt que lo creó.
+
+Prompix es una biblioteca de prompts para fotos, imágenes y videos con IA. Cada prompt aparece debajo de la obra que produjo, así sabes qué esperar antes de pegarlo en tu herramienta.
+
+PROMPTS PARA FOTOS CON IA
+Retratos, selfies, fotos de pareja, moda, viajes y fotos con estilo de cine. Algunos prompts parten de una foto tuya, y la obra te avisa cuando la necesitas.
+
+PROMPTS PARA IMÁGENES Y ARTE CON IA
+Pósters, ilustración, personajes de anime, fotos de producto, fondos de pantalla y stickers.
+
+PROMPTS PARA VIDEOS CON IA
+Cortos cinematográficos, storyboards, anuncios y escenas animadas. El video se reproduce encima de su prompt.
+
+ENCUENTRA IDEAS RÁPIDO
+• Filtra la galería por uso, estilo, tema o modelo de IA sin salir de la página
+• Explora por modelo: GPT Image, Nano Banana, Midjourney, Seedance, Kling, Grok Imagine y más
+• Ordena por recomendados, recientes o populares
+• Abre la edición diaria, unas pocas obras en torno a una idea, o ponla en tu pantalla de inicio con el widget
+• Busca un tema o un creador
+
+HAZLO TUYO
+• Copia el prompt completo con un toque
+• Completa los espacios con tu sujeto, lugar o estilo
+• Cambia una frase o escribe tu versión, guardada junto al original
+• Guarda obras en colecciones y léelas sin conexión
+• Recupera en Guardado los prompts que ya copiaste
+
+Lee cada prompt en el idioma original o en una traducción disponible. Cada obra muestra su autor y su fuente, y la licencia cuando existe.
+
+TEN EN CUENTA
+Prompix no genera imágenes ni videos. Copia un prompt y úsalo en el generador de IA que prefieras; puede requerir su propia cuenta o un pago, y el resultado depende del modelo y de los ajustes.
+
+La app es gratis y de código abierto, sin cuenta de Prompix. Tus obras guardadas, colecciones y versiones se quedan en tu dispositivo.
+
+Prompix es independiente y no está afiliado a los modelos y herramientas de IA que menciona. Consultas o solicitudes de retirada: support@prompix.ai
