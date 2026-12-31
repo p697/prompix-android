@@ -129,7 +129,7 @@ The full visual pass covered a short English phone and a 1220 × 2656, 520-dpi S
 
 The preview updated an existing installation on a Xiaomi 25113PN0EC running Android 16 using the previous preview signing certificate. The original install timestamp and saved interest selections were retained. The Chinese replay, swipe, interest step and Back action worked. A five-second on-device recording contained 138 decoded frames and no near-black central film frames. A separate API 35 emulator recording showed intermittent black film frames during playback. The two recordings describe different devices. The phone also exposed a small clip at the bottom of the interest grid. Its row height now accounts for the localized heading and the actual number of rows. The repeated Chinese 1220 × 2656 check measured 594 px for every tile and 52 px from the last row to the primary action. Previously the last row lost 25 px at this density.
 
-The on-device flows to repeat after changing the introduction are a fresh offline launch, drag and side-tap navigation, copying a complete prompt, choosing one and three interests, returning with system Back, and replaying from Settings after a preview update. Compare a short and tall phone, both appearances and 200% type. Reserve clearing app data for a dedicated test installation.
+The on-device flows to repeat after changing the introduction are a fresh offline launch, drag and side-tap navigation, copying a complete prompt, entering Discover with one press, returning with system Back during a replay, and replaying from Settings after a preview update. Compare a short and tall phone, both appearances and 200% type. Reserve clearing app data for a dedicated test installation.
 
 ## Earlier candidate 1.0.0-rc.1 on 6 December 2026
 

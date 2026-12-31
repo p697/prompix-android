@@ -61,8 +61,6 @@
     <string name="discover_failed">Die Aktion konnte nicht abgeschlossen werden.</string>
     <string name="discover_welcome">Gefällt dir was?\nKopier den Prompt.</string>
     <string name="discover_start">Entdecken</string>
-    <string name="discover_choose">Wähle 1 bis 3 Interessen</string>
-    <string name="discover_enter">Entdecken starten</string>
     <string name="discover_portrait">Porträts &amp; Figuren</string>
     <string name="discover_fashion">Mode &amp; Stil</string>
     <string name="discover_illustration">Illustration &amp; Kunst</string>
@@ -74,7 +72,6 @@
     <string name="discover_sort">Sortierung</string>
     <string name="discover_apply">Fertig</string>
     <string name="discover_reset_hidden">Ausgeblendete Werke wieder anzeigen</string>
-    <string name="discover_select_three">%1$d / 3 ausgewählt</string>
     <string name="discover_search_creators">Kreative suchen</string>
     <string name="discover_offline">Eine gespeicherte Kopie wird angezeigt.</string>
     <string name="discover_learn">Aus dem Verlauf lernen</string>

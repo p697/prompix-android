@@ -61,8 +61,6 @@
     <string name="discover_failed">Impossible de terminer cette action.</string>
     <string name="discover_welcome">Un coup de cœur ?\nCopiez son prompt.</string>
     <string name="discover_start">Explorer</string>
-    <string name="discover_choose">Choisissez 1 à 3 envies</string>
-    <string name="discover_enter">Commencer à explorer</string>
     <string name="discover_portrait">Portraits et personnages</string>
     <string name="discover_fashion">Mode et style</string>
     <string name="discover_illustration">Illustration et art</string>
@@ -74,7 +72,6 @@
     <string name="discover_sort">Tri</string>
     <string name="discover_apply">Terminé</string>
     <string name="discover_reset_hidden">Réafficher les œuvres masquées</string>
-    <string name="discover_select_three">%1$d / 3 sélectionnés</string>
     <string name="discover_search_creators">Rechercher des créateurs</string>
     <string name="discover_offline">Une copie enregistrée est affichée.</string>
     <string name="discover_learn">Apprendre de ma navigation</string>

@@ -33,7 +33,7 @@ class DiscoveryInteractionTest {
     }
 
     @Test fun carouselOffersNamedNonGestureActionsAndDescribesTheCurrentFilm() {
-        compose.setContent { MaterialTheme { WelcomeTour() { } } }
+        compose.setContent { MaterialTheme { WelcomeTour { } } }
         compose.onNodeWithContentDescription(label(R.string.discover_previous_work)).assertIsEnabled()
         compose.onNodeWithContentDescription(label(R.string.discover_next_work)).performScrollTo().performClick()
         compose.onNodeWithContentDescription(label(OnboardingCatalog.works[1].title)).assertIsDisplayed()

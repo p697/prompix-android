@@ -305,30 +305,30 @@ internal class ExploreModel(
         prefs.edit().putString("theme", value).apply()
     }
 
-    fun updateInterests(value: Set<String>, finishTour: Boolean = false) {
+    fun finishTour() {
+        tourComplete = true
+        prefs.edit().putBoolean("tour", true).apply()
+    }
+
+    fun updateInterests(value: Set<String>) {
+        if (savingInterests) return
         val chosen = value.intersect(interestLabels.keys)
-        if (savingInterests || (finishTour && chosen.size !in 1..3)) return
         val previous = interests
-        val wasComplete = tourComplete
-        val complete = wasComplete || finishTour
         savingInterests = true
         failedInterests = null
         viewModelScope.launch {
             try {
                 val saved = withContext(Dispatchers.IO) {
-                    fun persist(topics: Set<String>, completed: Boolean): Boolean = try {
-                        prefs.edit().putStringSet("interests", topics).putBoolean("tour", completed).commit()
+                    fun persist(topics: Set<String>): Boolean = try {
+                        prefs.edit().putStringSet("interests", topics).commit()
                     } catch (_: RuntimeException) { false }
-                    val written = persist(chosen, complete)
+                    val written = persist(chosen)
                     // SharedPreferences changes its in-memory map even when its disk write fails.
-                    // Restore the last accepted pair so another preference write cannot publish it later.
-                    if (!written) persist(previous, wasComplete)
+                    // Restore the last accepted choice so another preference write cannot publish it later.
+                    if (!written) persist(previous)
                     written
                 }
-                if (saved) {
-                    interests = chosen
-                    tourComplete = complete
-                } else failedInterests = chosen
+                if (saved) interests = chosen else failedInterests = chosen
             } finally { savingInterests = false }
         }
     }
@@ -384,7 +384,7 @@ internal class ExploreModel(
     /** The topics of the first page that was asked for early, so that it can be shown in its first frame. */
     fun preparedTopics(): List<String>? = prepared?.takeIf { it.first == interests }?.second
 
-    /** Asks for the gallery these interests will open with, while the visitor is still choosing them. */
+    /** Asks for the gallery the introduction will end on, while the visitor is still looking at it. */
     suspend fun prepareHome(chosen: Set<String>) {
         val current = generation
         val topics = prepared?.takeIf { it.first == chosen }?.second ?: newSessionTopics(chosen)
