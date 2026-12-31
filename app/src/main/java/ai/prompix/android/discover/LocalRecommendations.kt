@@ -192,8 +192,6 @@ private fun relevance(work: Work, topics: Set<String>, bits: ByteArray?, example
         }
         return factor * when {
             key == "style:photorealistic" -> .28
-            // Who is pictured says little about what a reader came for. Style and use say more.
-            key in peopleSubjects -> .2
             key.startsWith("subject:") -> 1.1
             key.startsWith("useCase:") -> .84
             else -> 1.0
