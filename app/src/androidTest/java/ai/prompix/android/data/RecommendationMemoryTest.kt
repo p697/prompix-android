@@ -86,7 +86,7 @@ class RecommendationMemoryTest {
     @Test fun aNewSessionRefinesLegacyHistoryUntilLearningIsDisabledOrCleared() = runBlocking {
         val storage = context.getSharedPreferences("local-recommendations", Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
-        val legacy = """{"topics":["illustration"],"primary":["style:anime"],"events":{"OPENED":$now},"card":true}"""
+        val legacy = """{"topics":["illustration"],"primary":["style:anime"],"events":{"COPIED":$now},"card":true}"""
         storage.edit().putString("older", legacy).putString("recent", legacy).apply()
         val recommendations = LocalRecommendations(context)
         val model = ExploreModel(PrompixRepository(context), context, recommendations)
