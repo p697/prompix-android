@@ -23,7 +23,6 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
@@ -54,11 +53,7 @@ class SectionChangeTest {
     /** The bar is made while the introduction covers it, and must not go on believing that it is covered. */
     @Test fun theBarAnswersRightAfterTheIntroduction() = gallery(DpSize(400.dp, 700.dp), tour = false) { app ->
         compose.onNodeWithText(app.getString(R.string.discover_start)).performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText(app.getString(R.string.discover_enter)).fetchSemanticsNodes().isNotEmpty() }
-        compose.waitForIdle()
-        compose.onNodeWithText(app.getString(interestLabels.values.first())).performScrollTo().performClick()
-        compose.onNodeWithText(app.getString(R.string.discover_enter)).performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText(app.getString(R.string.discover_enter)).fetchSemanticsNodes().isEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(app.getString(R.string.discover_start)).fetchSemanticsNodes().isEmpty() }
         compose.onNode(hasText(app.getString(R.string.discover_search)) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
             .performClick().assertIsSelected()
     }

@@ -17,21 +17,6 @@ The 3 December 2026 edition uses the same cuts and sequence on Android and iPhon
 
 The Android cuts are silent 720 × 900 MP4s at 24 frames per second, with H.264 Main Profile, level 3.1 and 4:2:0 color. The six films together occupy 7.82 MiB. Each bundled JPEG comes from its film's opening frame. Preserve the cut and framing when changing video encoding so the transition from the poster stays aligned. The Kotlin catalogue binds each resource to its model, swatch, accessible title and localized prompt. [Catalogue](../app/src/main/java/ai/prompix/android/discover/OnboardingCatalog.kt) · [Posters](../app/src/main/res/drawable-nodpi) · [Films](../app/src/main/res/raw) · [English prompts](../app/src/main/res/values/tour_art.xml)
 
-## The six interest covers
-
-| Interest | Prompix Studio work | What appears in the tile |
-| --- | --- | --- |
-| Portrait | Auntie coming ashore after a winter swim | A swimmer in an orange cap smiles at the camera. [Work](https://prompix.ai/prompts/fp-dawn-sea-swimmer) |
-| Fashion | High-Fashion Editorial in Everyday Materials | A model wears a sculptural floral-quilt dress. [Work](https://prompix.ai/prompts/fp-humble-material-couture) |
-| Illustration | Two-Color Risograph City Poster | A seaside pool rendered in two inks. [Work](https://prompix.ai/prompts/fp-two-ink-riso-city-poster) |
-| Product | Object Poster, studio example `object-poster` | A folded paper airplane photographed as a sculptural object on limestone. |
-| Cinema | Night Noodle Stall, from the tour | A figure in a yellow jacket at a noodle stall on a rain-soaked street. |
-| Lifestyle | Tiny Island, studio example `tiny-island` | A red-roofed cabin among conifers and misty mountains. |
-
-The three catalogue thumbnails were selected from the public creator directory with creator ID `prompix-studio`, permission basis `license`, license `CC0-1.0` and image export enabled on each work. Object Poster and Tiny Island are from the Studio's original image edition, also released under CC0-1.0. The cinema tile reuses the local film poster. These credits apply only to the listed works.
-
-When updating the selection, verify both the author and the individual work's redistribution license, check the actual image with the tile crop, and update this list. Keep the six covers available without network access. Check the compiled resources on a device when changing language resources or film encodings. [Resource tests](../app/src/androidTest/java/ai/prompix/android/discover/OnboardingCatalogTest.kt)
-
 ## Studio selection on the first Discover wall
 
 An installation without a cached recommended page can immediately show four complete Studio works on the All or Images wall. Their local JPEGs match the SHA-256 fingerprints of the original catalogue images. Each work carries its published revision, model, license, optional template fields, original prompt and nine translations. The checked-in edition is self-contained. [Selected revisions](../app/src/main/res/raw/studio_edition.json)

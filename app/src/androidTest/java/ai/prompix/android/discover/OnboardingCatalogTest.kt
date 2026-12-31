@@ -52,7 +52,7 @@ class OnboardingCatalogTest {
         }
     }
 
-    @Test fun allLanguagesHaveTheirOwnCompletePromptAndInterestsHaveDistinctCovers() {
+    @Test fun allLanguagesHaveTheirOwnCompletePrompt() {
         val tags = listOf("en", "de", "es", "fr", "ja", "ko", "pt-BR", "zh-CN", "zh-TW")
         for (work in OnboardingCatalog.works) {
             val prompts = tags.map { tag ->
@@ -63,14 +63,6 @@ class OnboardingCatalogTest {
             }
             assertEquals(work.id, tags.size, prompts.distinct().size)
             assertTrue(work.id, prompts.all { it.length >= 100 })
-        }
-        val covers = OnboardingCatalog.interestCovers
-        assertEquals(setOf("portrait", "fashion", "illustration", "product", "cinema", "lifestyle"), covers.keys)
-        assertEquals(6, covers.values.toSet().size)
-        covers.values.forEach { id ->
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            context.resources.openRawResource(id).use { BitmapFactory.decodeStream(it, null, bounds) }
-            assertTrue(bounds.outWidth > 0 && bounds.outHeight > 0)
         }
     }
 }

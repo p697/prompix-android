@@ -74,12 +74,6 @@ private fun MacrobenchmarkScope.waitForCard(settled: Boolean): CardTarget {
 
 internal fun MacrobenchmarkScope.completeTour() {
     welcome().click()
-    for (name in listOf("Portraits & characters", "Fashion & style", "Illustration & art")) {
-        val option = device.wait(Until.findObject(By.text(name)), timeout)
-            ?: device.wait(Until.findObject(By.descContains(name)), timeout)
-        requireNotNull(option) { "Missing tour choice: " + name }.click()
-    }
-    requireNotNull(device.wait(Until.findObject(By.text("Start discovering")), timeout)).click()
     gallery()
 }
 

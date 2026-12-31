@@ -5,9 +5,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -24,38 +22,25 @@ class WelcomeTourTest {
     private fun text(resource: Int) =
         compose.onNodeWithText(InstrumentationRegistry.getInstrumentation().targetContext.getString(resource))
 
-    @Test fun originalFilmPromptCopiesOfflineAndThreeSelectionsSurviveSteppingBack() {
-        var chosen = emptySet<String>()
+    @Test fun thePromptCopiesOfflineAndOnePressEndsTheTour() {
+        var finished = 0
         compose.setContent {
-            MaterialTheme { WelcomeTour() { chosen = it } }
+            MaterialTheme { WelcomeTour { finished++ } }
         }
         text(R.string.discover_copy).performScrollTo().performClick()
         text(R.string.discover_copied).assertExists()
         text(R.string.discover_start).performClick()
-        text(R.string.discover_enter).assertIsNotEnabled()
-        text(R.string.discover_portrait).performScrollTo().performClick()
-        text(R.string.discover_enter).assertIsEnabled()
-        text(R.string.discover_fashion).performScrollTo().performClick()
-        text(R.string.discover_cinema).performScrollTo().performClick()
-        text(R.string.discover_enter).assertIsEnabled()
-        text(R.string.discover_illustration).assertIsNotEnabled()
-        compose.onNodeWithContentDescription(InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.discover_back)).performClick()
-        text(R.string.discover_start).performClick()
-        text(R.string.discover_enter).performClick()
-        compose.runOnIdle { assertEquals(setOf("portrait", "fashion", "cinema"), chosen) }
+        compose.runOnIdle { assertEquals(1, finished) }
     }
 
-    @Test fun oversizedTypeLeavesEveryInterestAndThePrimaryActionReachable() {
+    @Test fun oversizedTypeLeavesThePromptAndThePrimaryActionReachable() {
         compose.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f)) {
-                MaterialTheme { WelcomeTour() { } }
+                MaterialTheme { WelcomeTour { } }
             }
         }
-        text(R.string.discover_start).performClick()
-        text(R.string.discover_lifestyle).performScrollTo().performClick()
-        text(R.string.discover_product).performScrollTo().performClick()
-        text(R.string.discover_illustration).performScrollTo().performClick()
-        text(R.string.discover_enter).assertIsDisplayed().assertIsEnabled()
+        text(R.string.discover_copy).performScrollTo().assertIsDisplayed()
+        text(R.string.discover_start).assertIsDisplayed().assertIsEnabled()
     }
 }

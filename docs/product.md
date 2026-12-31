@@ -6,7 +6,7 @@ Prompix is a catalogue of prompts behind images, videos and games. A work connec
 
 | What you want to do | On Android |
 | --- | --- |
-| Find a starting point | Swipe through six original silent films on first launch, copy a complete prompt in your language and choose one to three interests. Discover narrows its wall in place: tap a pictured use, a word on the line above the works, or open the panel for uses, styles, subjects, models, creators and sorting. Choices combine, and the works change behind the panel. Search keeps the full index, and the daily issue has its archive. |
+| Find a starting point | Swipe through six original silent films on first launch, copy a complete prompt in your language and go straight to the gallery. Discover narrows its wall in place: tap a pictured use, a word on the line above the works, or open the panel for uses, styles, subjects, models, creators and sorting. Choices combine, and the works change behind the panel. Search keeps the full index, and the daily issue has its archive. |
 | Find something specific | Search for works and matching creators. If a nearby topic has results, Search names it and lets you repeat the search using your exact words. The search directory also offers uses, styles, subjects and model families. Open a creator to browse more of their work. |
 | Understand and use a prompt | Open the work and zoom its images. A video starts by itself without sound; two buttons on it turn the sound on and give it the whole screen. Switch between the original and available translations. Check whether you need a photo, a product image or another input. Related works can be grouped by technique, style or subject. Copy the full prompt, follow a related work or share its public website link. A playable game opens its author's link when supplied. |
 | Make it your own | Fill in a work’s fields, change a suggested phrase in context or write your own version. Changing a phrase saves a private version automatically. Continue on Discover reopens your latest eligible version after the catalogue checks for removals. You can reopen a filled version and change its fields, rename versions and organize saved works into collections. Saved text and private versions remain usable offline. A downloaded cover can accompany a saved work; videos play from the network. |
@@ -26,7 +26,7 @@ On a first launch with a slow or unavailable connection, Discover can show four 
 
 Both mobile apps can invite a rating after five successful copies from a work's reader. Android asks Google Play to present its own review card after the copy confirmation, while the reader remains active. The app requests it at most once per marketing version, with at least 90 days between attempts on that installation. Google Play controls whether the card appears. [Google Play in-app reviews](https://developer.android.com/guide/playcore/in-app-review)
 
-Both mobile apps carry the same six Prompix Studio films and their prompts in nine languages. Android also bundles six Studio covers for interest selection, so both steps work on a first launch in airplane mode. [First-run artwork and credits](onboarding-art.md)
+Both mobile apps carry the same six Prompix Studio films and their prompts in nine languages. The introduction works on a first launch in airplane mode. [First-run artwork and credits](onboarding-art.md)
 
 The [verification record](verification.md) describes the tested devices and flows. The [architecture guide](architecture.md) maps each feature to its code.
 

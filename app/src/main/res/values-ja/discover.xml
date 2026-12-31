@@ -61,8 +61,6 @@
     <string name="discover_failed">操作を完了できませんでした。</string>
     <string name="discover_welcome">気に入った作品の\nプロンプトをコピー</string>
     <string name="discover_start">はじめる</string>
-    <string name="discover_choose">好きなものを1〜3つ</string>
-    <string name="discover_enter">見つけにいこう</string>
     <string name="discover_portrait">ポートレート・キャラクター</string>
     <string name="discover_fashion">ファッション・コーデ</string>
     <string name="discover_illustration">イラスト・アート</string>
@@ -74,7 +72,6 @@
     <string name="discover_sort">並べ替え</string>
     <string name="discover_apply">完了</string>
     <string name="discover_reset_hidden">非表示の作品を再表示</string>
-    <string name="discover_select_three">%1$d / 3 選択済み</string>
     <string name="discover_search_creators">クリエイターを探す</string>
     <string name="discover_offline">保存済みのコピーを表示しています。</string>
     <string name="discover_learn">閲覧から学習</string>

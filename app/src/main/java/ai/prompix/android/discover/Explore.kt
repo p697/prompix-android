@@ -133,22 +133,10 @@ fun Explore(repository: PrompixRepository, library: LibraryState, onOpen: (Work)
     val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
     val activeEntry = LocalGalleryBackEnabled.current
     var finishing by remember { mutableStateOf(false) }
-    var submittedChoices by rememberSaveable { mutableStateOf<List<String>?>(null) }
-    LaunchedEffect(submittedChoices, model.savingInterests, model.failedInterests, model.interests) {
-        if (route == "welcome" && submittedChoices?.toSet() == model.interests &&
-            !model.savingInterests && model.failedInterests == null) {
-            submittedChoices = null
-            route = ""
-            trail = emptyList()
-            tab = "home"
-        }
-    }
+    LaunchedEffect(effectiveRoute) { if (effectiveRoute == "welcome") model.prepareHome(model.interests) }
     BackHandler(activeEntry && model.tourComplete && (route.isNotEmpty() || tab != "home") &&
-        (route != "welcome" || !model.savingInterests && !finishing)) {
-        if (route.isNotEmpty()) {
-            submittedChoices = null
-            back()
-        } else tab = "home"
+        (route != "welcome" || !finishing)) {
+        if (route.isNotEmpty()) back() else tab = "home"
     }
     val showTabs = effectiveRoute.isEmpty()
     val railRoom = remember { RailRoom() }
@@ -197,16 +185,16 @@ fun Explore(repository: PrompixRepository, library: LibraryState, onOpen: (Work)
                         Box((if (wide && page.depth == 0) railRoom.page() else Modifier.fillMaxSize()).background(ground)
                             .windowInsetsPadding(WindowInsets.ime)) {
                             if (route == "welcome") {
-                                // A replay starts at its first artwork. Only a currently open tour restores its step.
-                                Box(Modifier.padding(bottom = LocalPageFoot.current)) { WelcomeTour(initialInterests = model.interests, saving = model.savingInterests || finishing,
-                                    failedInterests = model.failedInterests, onChoose = model::prepareHome) { choices ->
+                                Box(Modifier.padding(bottom = LocalPageFoot.current)) { WelcomeTour(leaving = finishing) {
                                     finishing = true
                                     scope.launch {
                                         try {
                                             // Rather a moment more here than a gallery of empty frames.
-                                            withTimeoutOrNull(450) { model.prepareHome(choices) }
-                                            if (model.tourComplete) submittedChoices = choices.toList()
-                                            model.updateInterests(choices, finishTour = true)
+                                            withTimeoutOrNull(450) { model.prepareHome(model.interests) }
+                                            model.finishTour()
+                                            route = ""
+                                            trail = emptyList()
+                                            tab = "home"
                                         } finally { finishing = false }
                                     }
                                 } }

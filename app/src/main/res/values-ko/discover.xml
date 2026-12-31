@@ -61,8 +61,6 @@
     <string name="discover_failed">작업을 완료하지 못했습니다.</string>
     <string name="discover_welcome">마음에 드는 작품,\n프롬프트를 바로 복사</string>
     <string name="discover_start">둘러보기</string>
-    <string name="discover_choose">좋아하는 주제 1~3가지</string>
-    <string name="discover_enter">발견 시작하기</string>
     <string name="discover_portrait">인물과 캐릭터</string>
     <string name="discover_fashion">패션과 스타일</string>
     <string name="discover_illustration">일러스트와 예술</string>
@@ -74,7 +72,6 @@
     <string name="discover_sort">정렬 기준</string>
     <string name="discover_apply">완료</string>
     <string name="discover_reset_hidden">숨긴 작품 다시 표시</string>
-    <string name="discover_select_three">%1$d / 3 선택</string>
     <string name="discover_search_creators">크리에이터 찾기</string>
     <string name="discover_offline">저장한 사본을 표시하고 있습니다.</string>
     <string name="discover_learn">탐색 기록으로 학습</string>

@@ -4,7 +4,6 @@ Discover an image, video or game, copy the prompt behind it, and adapt a persona
 
 <p>
   <img width="24%" alt="Six silent Studio films with a prompt to copy" src="fastlane/metadata/android/en-US/images/phoneScreenshots/05-copy-your-first-prompt.png">
-  <img width="24%" alt="Choosing visual interests" src="fastlane/metadata/android/en-US/images/phoneScreenshots/04-choose-interests.png">
   <img width="24%" alt="A saved gallery of six artworks" src="fastlane/metadata/android/en-US/images/phoneScreenshots/01-saved-gallery.png">
   <img width="24%" alt="Reading the prompt for a misty island scene" src="fastlane/metadata/android/en-US/images/phoneScreenshots/02-read-a-prompt.png">
 </p>

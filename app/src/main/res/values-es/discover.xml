@@ -61,8 +61,6 @@
     <string name="discover_failed">No se pudo completar la acción.</string>
     <string name="discover_welcome">¿Te gusta una?\nCopia su prompt.</string>
     <string name="discover_start">Explorar</string>
-    <string name="discover_choose">Elige de 1 a 3 que te gusten</string>
-    <string name="discover_enter">Empezar a descubrir</string>
     <string name="discover_portrait">Retratos y personajes</string>
     <string name="discover_fashion">Moda y estilo</string>
     <string name="discover_illustration">Ilustración y arte</string>
@@ -74,7 +72,6 @@
     <string name="discover_sort">Orden</string>
     <string name="discover_apply">Listo</string>
     <string name="discover_reset_hidden">Volver a mostrar obras ocultas</string>
-    <string name="discover_select_three">%1$d / 3 seleccionados</string>
     <string name="discover_search_creators">Buscar creadores</string>
     <string name="discover_offline">Se muestra una copia guardada.</string>
     <string name="discover_learn">Aprender de mis visitas</string>

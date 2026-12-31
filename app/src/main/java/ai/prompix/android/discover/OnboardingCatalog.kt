@@ -50,13 +50,4 @@ internal object OnboardingCatalog {
             prompt = R.string.tour_phoenix_prompt, title = R.string.tour_phoenix_title
         ),
     )
-
-    val interestCovers = mapOf(
-        "portrait" to R.drawable.tour_interest_portrait,
-        "fashion" to R.drawable.tour_interest_fashion,
-        "illustration" to R.drawable.tour_interest_illustration,
-        "product" to R.drawable.tour_interest_product,
-        "cinema" to R.drawable.tour_noodle_stall,
-        "lifestyle" to R.drawable.tour_interest_lifestyle
-    )
 }
