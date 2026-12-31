@@ -133,6 +133,12 @@ fun Explore(repository: PrompixRepository, library: LibraryState, onOpen: (Work)
     val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
     val activeEntry = LocalGalleryBackEnabled.current
     var finishing by remember { mutableStateOf(false) }
+    fun enterGallery() {
+        model.finishTour()
+        route = ""
+        trail = emptyList()
+        tab = "home"
+    }
     LaunchedEffect(effectiveRoute) { if (effectiveRoute == "welcome") model.prepareHome(model.interests) }
     BackHandler(activeEntry && model.tourComplete && (route.isNotEmpty() || tab != "home") &&
         (route != "welcome" || !finishing)) {
@@ -191,10 +197,7 @@ fun Explore(repository: PrompixRepository, library: LibraryState, onOpen: (Work)
                                         try {
                                             // Rather a moment more here than a gallery of empty frames.
                                             withTimeoutOrNull(450) { model.prepareHome(model.interests) }
-                                            model.finishTour()
-                                            route = ""
-                                            trail = emptyList()
-                                            tab = "home"
+                                            enterGallery()
                                         } finally { finishing = false }
                                     }
                                 } }
