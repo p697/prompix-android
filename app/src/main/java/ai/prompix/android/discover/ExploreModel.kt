@@ -201,7 +201,7 @@ internal class ExploreModel(
                     val cached = repository.cachedFeed(query)
                     suspend fun showCached() {
                         val display = checkpoint?.ordered(cached!!.items) ?:
-                            if (query.sort == "recommended") recommendations.ranked(cached!!.items, interests) else cached!!.items
+                            if (query.sort == "recommended") recommendations.ranked(cached!!.items, interests, varied = query.open) else cached!!.items
                         walls[query] = Wall(display, release = cached!!.release, matchedTopic = cached.matchedTopic, loading = true, ready = true, offline = true)
                     }
                     // A list in a fixed order hardly changes when the answer comes. One that is mixed anew does as a whole.
@@ -236,7 +236,7 @@ internal class ExploreModel(
                 standIn?.cancel()
                 val window = if (query.sort != "recommended") null else
                     (if (append) old.window else null) ?: RecommendationWindow(recommendations.changes.value)
-                val ranked = if (window != null) recommendations.ranked(page.items, interests, if (append) old.items else emptyList()) else page.items
+                val ranked = if (window != null) recommendations.ranked(page.items, interests, if (append) old.items else emptyList(), query.open) else page.items
                 val display = if (checkpoint != null && checkpoint.release == page.release) checkpoint.ordered(ranked) else ranked
                 if (!page.offline && walls[query]?.bundled == true) {
                     // Bound the first uncached handoff. Coil shares this thumbnail with the live wall.
@@ -366,7 +366,7 @@ internal class ExploreModel(
         val end = minOf(start + 144, wall.items.size)
         val before = wall.items.subList(0, start)
         val unseen = wall.items.subList(start, end)
-        val ranked = recommendations.ranked(unseen, interests, before)
+        val ranked = recommendations.ranked(unseen, interests, before, query.open)
         if (walls[query] !== wall || window.through != start || !idle()) return
         window.revision = revision
         if (ranked == unseen) return

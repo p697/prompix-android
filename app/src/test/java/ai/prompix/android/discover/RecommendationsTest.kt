@@ -39,6 +39,33 @@ class RecommendationsTest {
         assertTrue(profile.weights.getValue("product") > 1.0)
     }
 
+    @Test fun neitherChoicesNorHistoryFillTheWallWithOneKindOfPerson() {
+        fun pictured(id: String, figure: String?) = work(id, if (figure == null) "lifestyle" else "portrait").copy(
+            hints = WorkHints(if (figure == null) setOf("subject:nature") else setOf("subject:character", "style:anime"), figure = figure, fromCard = true))
+        val history = (0 until 6).associate { n ->
+            val seen = pictured("old$n", "woman")
+            seen.id to InterestSignal(mapOf((if (n < 3) LocalAction.OPENED else LocalAction.SAVED) to now), seen.interestTopics(), seen.hints)
+        }
+        val pool = (0 until 60).map { pictured("$it", if (it % 5 < 2) "woman" else if (it % 5 == 2) "man" else null) }
+        val order = rankWorks(pool, history, setOf("portrait", "fashion"), now)
+        assertEquals(pool.toSet(), order.toSet())
+        for (start in 0..16) {
+            val near = order.subList(start, start + 8).map { it.hints.figure }
+            assertTrue("$start: $near", near.take(4).count { it == "woman" } <= 1 && near.count { it != null } <= 5)
+        }
+        val shown = listOf(pictured("shown", "woman"))
+        assertEquals(pool[3], rankWorks(listOf(pool[0], pool[3]), emptyMap(), emptySet(), now, shown).first())
+        // A wall the reader narrowed to one subject keeps its own order.
+        assertEquals(pool[0], rankWorks(listOf(pool[0], pool[3]), emptyMap(), emptySet(), now, shown, varied = false).first())
+    }
+
+    @Test fun cardsSayWhoTheyShowAndOlderOnesFallBackToTheirSubject() {
+        fun read(text: String) = readHints(org.json.JSONObject(text)).figure
+        assertEquals("woman", read("""{"kind":"image","taste":{"figure":"woman","primary":["style:anime"]}}"""))
+        assertEquals("man", read("""{"kind":"image","facets":{"subject":["person","man"]}}"""))
+        assertNull(read("""{"kind":"image","taste":{"figure":"someone"}}"""))
+    }
+
     @Test fun homeShowsOnlyRecentIssuesWithFourRemainingVisibleWorks() {
         val today = LocalDate.parse("2026-01-10")
         val works = (1..4).map { work("id-$it", "cinema") }

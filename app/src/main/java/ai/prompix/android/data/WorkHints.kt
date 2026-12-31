@@ -11,6 +11,8 @@ data class WorkHints(
     val visual: String? = null,
     val fromCard: Boolean = false,
     val cues: Set<String> = emptySet(),
+    /** Who the cover mainly shows, drawn people included. It only spaces recommended works apart. */
+    val figure: String? = null,
 )
 
 private val token = Regex("[a-z0-9-]{1,48}")
@@ -19,6 +21,18 @@ private val contextTag = Regex("(form|visible|kind|mode|inputType|inputNeed):[a-
 private val familyCode = Regex("[0-9a-f]{20}")
 private val coverCode = Regex("[A-Za-z0-9_-]{86}")
 private val people = setOf("subject:woman", "subject:man", "subject:couple", "subject:family", "subject:child")
+
+/** Older cards carry no figure. Their photographic subject still says who it is. */
+private fun figure(item: JSONObject, fields: JSONObject?): String? {
+    fields?.string("figure")?.takeIf { it == "woman" || it == "man" || it == "people" }?.let { return it }
+    val subject = item.optJSONObject("facets")?.strings("subject").orEmpty()
+    return when {
+        "woman" in subject -> "woman"
+        "man" in subject -> "man"
+        subject.any { it == "couple" || it == "family" || it == "child" } -> "people"
+        else -> null
+    }
+}
 
 private val visualVocabulary = setOf(
     "direction:portrait", "direction:illustration", "direction:anime", "direction:cartoon", "direction:landscape",
@@ -68,5 +82,5 @@ internal fun readHints(item: JSONObject, stored: Boolean = false): WorkHints {
     }
     return WorkHints(primary, words("secondary") - primary, context,
         fields?.string("family")?.takeIf(familyCode::matches), fields?.string("visual")?.takeIf(coverCode::matches),
-        if (stored) item.optBoolean("card") else fields != null, cues)
+        if (stored) item.optBoolean("card") else fields != null, cues, if (stored) null else figure(item, fields))
 }
