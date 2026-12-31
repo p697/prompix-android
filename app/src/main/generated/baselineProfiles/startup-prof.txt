@@ -931,11 +931,6 @@ SPLai/prompix/android/discover/TouchKt;->gives_942rkJo$lambda$7$0(Landroidx/comp
 SPLai/prompix/android/discover/TouchKt;->gives_942rkJo$lambda$8$0(JFLandroidx/compose/runtime/MutableState;Landroidx/compose/ui/graphics/drawscope/ContentDrawScope;)Lkotlin/Unit;
 Lai/prompix/android/discover/WallKt;
 SPLai/prompix/android/discover/WallKt;->visible(Lai/prompix/android/data/LibraryState;Lai/prompix/android/data/Work;)Z
-Lai/prompix/android/discover/WelcomeDealKt;
-SPLai/prompix/android/discover/WelcomeDealKt;-><clinit>()V
-SPLai/prompix/android/discover/WelcomeDealKt;->access$getDealt$p()Landroidx/compose/animation/core/CubicBezierEasing;
-SPLai/prompix/android/discover/WelcomeDealKt;->interestOf(I)I
-SPLai/prompix/android/discover/WelcomeDealKt;->rememberDeal(ILandroidx/compose/runtime/Composer;I)Lai/prompix/android/discover/Deal;
 Lai/prompix/android/discover/WelcomeFilmKt$$ExternalSyntheticLambda0;
 SPLai/prompix/android/discover/WelcomeFilmKt$$ExternalSyntheticLambda0;-><init>(Landroid/content/Context;)V
 SPLai/prompix/android/discover/WelcomeFilmKt$$ExternalSyntheticLambda0;->invoke(Ljava/lang/Object;)Ljava/lang/Object;
