@@ -89,7 +89,7 @@ class InterestLearningTest {
         val first = card("old", "subject:nature")
         val recent = card("new", "style:anime")
         val history = mapOf(first.id to signal(first, LocalAction.SAVED, now - 28 * signalDay),
-            recent.id to signal(recent, LocalAction.OPENED))
+            recent.id to signal(recent, LocalAction.OPENED).let { it.copy(events = it.events + (LocalAction.READ to now)) })
         val ranked = rankWorks(listOf(card("a", "style:cartoon"), first.copy(id = "b"), recent.copy(id = "c")),
             history, emptySet(), now)
         assertEquals(listOf("c", "b", "a"), ranked.map(Work::id))

@@ -39,7 +39,9 @@ class VisualPreferencesTest {
         val one = opened.copy(events = opened.events + (LocalAction.READ to now) + (LocalAction.REVISIT to now))
         val picks = setOf("portrait", "illustration", "product")
         assertEquals(picks.sorted(), SessionTopics(listOf(one), now).select(picks))
-        val profile = SessionTopics(listOf(opened, opened), now)
+        // Opening twice is still curiosity; the third time it is a direction.
+        assertEquals(picks.sorted(), SessionTopics(listOf(opened, opened), now).select(picks))
+        val profile = SessionTopics(listOf(opened, opened, opened), now)
         assertEquals(listOf("anime", "portrait", "product"), profile.select(picks))
         val unrelated = setOf("portrait", "fashion", "product")
         assertEquals(unrelated.sorted(), profile.select(unrelated))
@@ -72,7 +74,7 @@ class VisualPreferencesTest {
     }
 
     @Test fun repeatedThemesAndVisualEvidenceChangeUnseenPositionsAndReduceRecentRepeats() {
-        val rows = mapOf("first" to history("direction:anime", LocalAction.OPENED),
+        val rows = mapOf("first" to history("direction:anime", LocalAction.COPIED),
             "second" to history("direction:anime", LocalAction.OPENED))
         val cards = List(20) { i ->
             Work("work-$i", hints = when (i) {

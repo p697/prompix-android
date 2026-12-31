@@ -17,6 +17,14 @@ import kotlin.math.sqrt
 private fun decay(now: Long, time: Long, days: Double) =
     .5.pow((now - time).coerceAtLeast(0).toDouble() / signalDay / days)
 
+// At most one woman, photographed or drawn, in any four neighbouring works, and five works that
+// show anyone in any eight. Neither chosen interests nor past opens lift it.
+private const val WOMAN_EVERY = 4
+private const val CAST_SPAN = 8
+private const val ANYONE = 5
+private val peopleSubjects = listOf("person", "group", "character", "woman", "man", "couple", "family", "child")
+    .mapTo(mutableSetOf()) { "subject:$it" }
+
 private data class Example(val signal: InterestSignal, val weight: Double, val active: Double = 0.0, val last: Long = 0L) {
     val cover by lazy(LazyThreadSafetyMode.NONE) { signal.hints.coverBits() }
 }
@@ -39,14 +47,15 @@ private fun examples(records: Collection<InterestSignal>, now: Long): List<Examp
                 LocalAction.LINGER -> .14
                 LocalAction.REVISIT -> .32
                 LocalAction.READ -> .7
-                LocalAction.OPENED -> 1.0
+                // Opening is curiosity. Copying and saving say what someone wants.
+                LocalAction.OPENED -> .5
                 LocalAction.VERSION -> 1.5
                 LocalAction.COPIED -> 2.4
                 LocalAction.SAVED -> 3.0
                 else -> continue
             }
             val days = when {
-                gain < .7 -> 1.0
+                gain < .5 -> 1.0
                 gain <= 1 -> 7.0
                 else -> 28.0
             }
@@ -158,7 +167,7 @@ private fun corroboration(profile: List<Example>): Map<String, Double> {
     for ((signal, weight, active) in profile) {
         if (active == 0.0) continue
         for (key in signal.hints.primary) {
-            if (key == "subject:person" || key == "style:photorealistic") continue
+            if (key in peopleSubjects || key == "style:photorealistic") continue
             totals[key] = totals.getOrDefault(key, 0.0) + weight
             peaks[key] = maxOf(weight, peaks.getOrDefault(key, 0.0))
         }
@@ -206,8 +215,8 @@ private data class Candidate(val work: Work, val base: Double, val interest: Dou
 
 /** Rank only a bounded, unseen window. Keep text and media in the slots supplied by the catalogue. */
 internal fun rankWorks(candidates: List<Work>, records: Map<String, InterestSignal>, explicit: Set<String>, now: Long,
-                       prefix: List<Work> = emptyList()): List<Work> {
-    if (candidates.size < 2 || records.isEmpty() && explicit.isEmpty()) return candidates
+                       prefix: List<Work> = emptyList(), varied: Boolean = true): List<Work> {
+    if (candidates.size < 2 || !varied && records.isEmpty() && explicit.isEmpty()) return candidates
     val profile = examples(records.values, now)
     val corroborated = corroboration(profile)
     val pool = candidates.take(144).mapIndexed { index, work ->
@@ -230,7 +239,7 @@ internal fun rankWorks(candidates: List<Work>, records: Map<String, InterestSign
         val events = records[work.id]?.current(now)?.events
         val last = maxOf(events?.get(LocalAction.SEEN) ?: 0, events?.get(LocalAction.OPENED) ?: 0)
         val repeat = if (last > 0) 2.6 * decay(now, last, 2.0) + 2 * decay(now, last, .5) else 0.0
-        val chosen = if (topics.any(explicit::contains)) .75 else 0.0
+        val chosen = if (topics.any(explicit::contains)) .45 else 0.0
         val recurring = work.hints.primary.maxOfOrNull { corroborated[it] ?: 0.0 } ?: 0.0
         val base = .52 / (1 + index / 9.0) - 1.4 * avoid - repeat
         Candidate(work, base, .6 * strongest + .62 * ln1p(support) + chosen + recurring)
@@ -241,6 +250,9 @@ internal fun rankWorks(candidates: List<Work>, records: Map<String, InterestSign
         val visual = candidates[output.size].imageUrl != null
         val explore = (prefix.size + output.size + 1) % 5 == 0
         val recentAuthors = preceding.takeLast(4).mapNotNull { it.creator?.id }
+        val near = if (varied) preceding.takeLast(CAST_SPAN - 1).map { it.hints.figure } else emptyList()
+        val again = "woman" in near.takeLast(WOMAN_EVERY - 1)
+        val crowded = near.count { it != null } >= ANYONE
         var best = Double.NEGATIVE_INFINITY
         var chosen = -1
         for (index in pool.indices) {
@@ -250,7 +262,9 @@ internal fun rankWorks(candidates: List<Work>, records: Map<String, InterestSign
             val creator = work.creator?.id
             val templateCost = if (family != null && preceding.any { it.hints.family == family }) 6.0 else 0.0
             val authorCost = if (creator != null && creator in recentAuthors) 3.0 else 0.0
-            val score = base - templateCost - authorCost + if (explore) 0.0 else boost
+            val figure = work.hints.figure
+            val castCost = (if (again && figure == "woman") 30.0 else 0.0) + if (crowded && figure != null) 12.0 else 0.0
+            val score = base - templateCost - authorCost - castCost + if (explore) 0.0 else boost
             if (score > best) {
                 best = score
                 chosen = index
@@ -290,9 +304,10 @@ class LocalRecommendations internal constructor(context: Context) {
         }
     }
 
-    suspend fun ranked(items: List<Work>, explicit: Set<String>, prefix: List<Work> = emptyList()): List<Work> = withContext(worker) {
+    suspend fun ranked(items: List<Work>, explicit: Set<String>, prefix: List<Work> = emptyList(),
+                       varied: Boolean = true): List<Work> = withContext(worker) {
         val now = System.currentTimeMillis()
-        rankWorks(items, if (enabled) memory.snapshot(now) else emptyMap(), explicit, now, prefix)
+        rankWorks(items, if (enabled) memory.snapshot(now) else emptyMap(), explicit, now, prefix, varied)
     }
 
     suspend fun suggestedTopics(chosen: Set<String> = emptySet()): List<String> = withContext(worker) {

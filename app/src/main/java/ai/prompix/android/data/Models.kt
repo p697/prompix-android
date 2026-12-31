@@ -27,6 +27,9 @@ data class FeedQuery(
     val model: String? = null,
     val recoverTopic: Boolean = false,
 ) {
+    /** Not narrowed to a subject, a maker or a search: the walls whose cast is kept varied. */
+    internal val open get() = q.isBlank() && creator == null && facet == null && like == null && collection == null && tag == null
+
     internal fun parameters(): Map<String, String?> = mapOf(
         "kind" to kind, "q" to q.trim().replace(Regex("\\s+"), " ").ifEmpty { null },
         "sort" to sort, "creator" to creator, "facet" to facet, "modelFamily" to modelFamily,
